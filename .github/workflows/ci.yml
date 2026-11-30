@@ -52,9 +52,18 @@ jobs:
         run: scripts/ci/playwright-image.sh | tee -a "$GITHUB_OUTPUT"
 
   # The admin pages in Chromium, with an axe run (WCAG 2.2 A and AA): not a check of section 15
-  # that the reusable workflow runs, so it is a job of its own (`npm run test:admin`, AGENTS.md).
-  admin:
-    name: Admin pages
+  # that the reusable workflow runs, so it has jobs of its own (`npm run test:admin`, AGENTS.md).
+  #
+  # `admin-shards` splits the files of test/admin/ in three with Vitest's `--shard`, which puts a file
+  # in a shard by a hash of its path. Each shard builds the plugin and the admin itself; no build is
+  # passed between jobs. `fail-fast: false` lets every shard report.
+  #
+  # `admin` is the verdict and the one that keeps the required status `Admin pages`: `always()` makes
+  # it run when a shard failed, was cancelled or was skipped (as when `playwright-image` fails), and it
+  # passes only when the result of the whole matrix is `success`. A skipped required job would count as
+  # passed, so it must never be skipped on a pull request. test/ci-workflow.test.ts checks both jobs.
+  admin-shards:
+    name: Admin pages (${{ matrix.shard }}/3)
     if: ${{ github.event_name != 'schedule' }}
     needs: playwright-image
     runs-on: ubuntu-latest
@@ -64,6 +73,10 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -80,7 +93,22 @@ jobs:
         run: npm ci
 
       - name: Test the admin pages
-        run: npm run test:admin
+        run: npm run test:admin -- --shard=${{ matrix.shard }}/3
+
+  admin:
+    name: Admin pages
+    if: ${{ always() && github.event_name != 'schedule' }}
+    needs: admin-shards
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Check that every shard passed
+        env:
+          SHARDS: ${{ needs.admin-shards.result }}
+        run: |
+          echo "admin-shards: $SHARDS"
+          test "$SHARDS" = success
 
   # The stack of compose.dev.yml (`npm run dev:docker`): it must build, boot, seed and answer on both
   # services. The CMS has `/_health`; the frontend has none, so it is asked for `/`, as its image's own
