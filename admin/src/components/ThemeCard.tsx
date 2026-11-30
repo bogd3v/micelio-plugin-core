@@ -17,6 +17,8 @@ import {
 
 type Tone = 'neutral' | 'success' | 'danger' | 'warning' | 'secondary' | 'alternative'
 
+type Chip = { key: string; tone: Tone; text: string }
+
 // The active theme's card has a border in the success colour; the others keep the same space.
 const CardBox = styled(Box)<{ $isActive: boolean }>`
   border: 2px solid
@@ -184,37 +186,31 @@ function CardBadge({ card, isActive }: { card: ThemeCardModel; isActive: boolean
 
 function Chips({ card, rebuild }: { card: ThemeCardModel; rebuild: boolean }) {
   const { t } = useMessages()
-  const chips: { key: string; tone: Tone; text: string }[] = []
+  const chips: Chip[] = []
   if (card.modes?.length) {
     chips.push({ key: 'modes', tone: 'neutral', text: modeNames(card.modes).join(' · ') })
   }
   if (card.layout) {
     chips.push({ key: 'layout', tone: 'neutral', text: layoutVariants(card.layout).join(' · ') })
   }
-  if (!card.report) {
-    chips.push({ key: 'admission', tone: 'neutral', text: t('themes.report.none') })
-  } else if (!card.report.ok) {
-    chips.push({ key: 'admission', tone: 'danger', text: t('themes.report.failed') })
-  } else {
-    const { aa, budgets } = admissionPasses(card.report)
-    const text = [
-      t('themes.report.ok'),
-      aa ? t('themes.report.aa') : '',
-      budgets ? t('themes.report.budgets') : '',
-    ]
-    chips.push({ key: 'admission', tone: 'success', text: text.filter(Boolean).join(' · ') })
-  }
-  const checked = manualCheckDate(card.report)
-  if (checked !== null) {
-    chips.push({
-      key: 'a11y',
-      tone: 'success',
-      text: checked ? t('themes.a11y', { date: checked }) : t('themes.a11y.undated'),
-    })
-  }
+  chips.push(...admissionChipsOf(card.report, t))
   if (!card.code) chips.push({ key: 'rebuild', tone: 'secondary', text: t('themes.noRebuild') })
   else if (rebuild) chips.push({ key: 'rebuild', tone: 'warning', text: t('themes.needsImage') })
   if (!card.runs) chips.push({ key: 'runs', tone: 'neutral', text: t('themes.runs.not') })
+  return <ChipRow chips={chips} />
+}
+
+/**
+ * The admission chips of a theme, as its card on the Themes page shows them: the admission result
+ * and, when the report records one for that version, the manual accessibility check. The theme
+ * preview shows them under "Checks".
+ */
+export function AdmissionChips({ report }: { report: CatalogueReport | undefined }) {
+  const { t } = useMessages()
+  return <ChipRow chips={admissionChipsOf(report, t)} />
+}
+
+function ChipRow({ chips }: { chips: Chip[] }) {
   return (
     <Flex gap="0.6rem" wrap="wrap">
       {chips.map(({ key, tone, text }) => (
@@ -224,6 +220,35 @@ function Chips({ card, rebuild }: { card: ThemeCardModel; rebuild: boolean }) {
       ))}
     </Flex>
   )
+}
+
+function admissionChipsOf(
+  report: CatalogueReport | undefined,
+  t: (id: string, values?: Record<string, string | number>) => string
+): Chip[] {
+  const chips: Chip[] = []
+  if (!report) {
+    chips.push({ key: 'admission', tone: 'neutral', text: t('themes.report.none') })
+  } else if (!report.ok) {
+    chips.push({ key: 'admission', tone: 'danger', text: t('themes.report.failed') })
+  } else {
+    const { aa, budgets } = admissionPasses(report)
+    const text = [
+      t('themes.report.ok'),
+      aa ? t('themes.report.aa') : '',
+      budgets ? t('themes.report.budgets') : '',
+    ]
+    chips.push({ key: 'admission', tone: 'success', text: text.filter(Boolean).join(' · ') })
+  }
+  const checked = manualCheckDate(report)
+  if (checked !== null) {
+    chips.push({
+      key: 'a11y',
+      tone: 'success',
+      text: checked ? t('themes.a11y', { date: checked }) : t('themes.a11y.undated'),
+    })
+  }
+  return chips
 }
 
 function PreviewLink(props: { card: ThemeCardModel; site: string; to: string }) {

@@ -277,7 +277,7 @@ describe('the Themes page in the admin', () => {
       .click()
     await page.waitForURL(/\/plugins\/micelio\/themes\/preview\?/)
     await page
-      .getByRole('heading', { level: 1, name: `Preview starter 1.2.0 on ${siteName}` })
+      .getByRole('heading', { level: 1, name: `Preview Starter 1.2.0 on ${siteName}`, exact: true })
       .waitFor()
     const current = page.frameLocator(
       'section[aria-label="Current · bogota 1.0.0"] iframe >> nth=-1'
@@ -471,7 +471,11 @@ describe('the Themes page in the admin', () => {
     await page
       .getByRole('heading', { level: 1, name: `Preview mosaico 0.9.0 on ${siteName}` })
       .waitFor()
-    await page.getByText('Needs a rebuild', { exact: true }).waitFor()
+    // The notice: the side column's "If you activate" also reads "Needs a rebuild" (#289).
+    await page
+      .getByRole('status')
+      .filter({ has: page.getByText('Needs a rebuild', { exact: true }) })
+      .waitFor()
     await expect(page.getByRole('button', { name: /^Activate/ }).count()).resolves.toBe(0)
     // The page wrote nothing: test/strapi/themes.test.ts covers the server's refusal.
     expect((await defaultSite()).theme?.themeId).toBe('bogota')

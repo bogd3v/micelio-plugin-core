@@ -2,7 +2,7 @@ import { Box, Typography } from '@strapi/design-system'
 import { Layouts, Page, SubNav, useAuth } from '@strapi/strapi/admin'
 import { Suspense, lazy, useMemo, type ComponentType } from 'react'
 import { useIntl } from 'react-intl'
-import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation, useMatch, useParams } from 'react-router-dom'
 import { styled } from 'styled-components'
 
 import type { AboutReport } from '../../../server/src/types/about'
@@ -80,7 +80,8 @@ const FullWidth = styled.div`
  * and its customizer (`customize/live?site=<slug>`, no item) the accent of each mode beside a live
  * preview.
  * The gallery of templates (`new/:uid`), the template editor (`templates/:id/edit`) and the preview page (`preview/:uid/:documentId`) have no item: the entry's edit view
- * opens it, and its own permission protects it. The theme preview (`themes/preview`) has none either: the Themes page opens it.
+ * opens it, and its own permission protects it. The theme preview (`themes/preview`) has none either: the Themes page opens it,
+ * and it is the one page shown full screen, without the sub-navigation (issue #289); Strapi's main navigation stays.
  */
 export default function MicelioLayout() {
   const { t } = useMessages()
@@ -99,6 +100,7 @@ export default function MicelioLayout() {
   const { pathname } = useLocation()
   const canReadReview = permissions.some(({ action }) => action === REVIEW_READ_PERMISSION.action)
   const inReview = useInReviewCount(!isLoadingPermissions && canReadReview, pathname)
+  const isFullScreen = useMatch(`/plugins/${PLUGIN_ID}/themes/preview`) !== null
   const linksOf = (group: NavGroup) => [
     ...coreItems
       .filter((item) => item.group === group)
@@ -148,52 +150,54 @@ export default function MicelioLayout() {
   return (
     <Layouts.Root
       sideNav={
-        <SubNav.Main aria-label={t('nav.label')}>
-          <Box
-            borderColor="neutral150"
-            borderStyle="solid"
-            borderWidth="0 0 1px 0"
-            paddingBottom={4}
-            paddingLeft={5}
-            paddingRight={5}
-            paddingTop={4}
-          >
-            <Typography variant="beta" tag="h2">
-              {t('nav.title')}
-            </Typography>
-            {version ? (
-              <Typography tag="p" textColor="neutral600">
-                {t('nav.version', { version })}
+        isFullScreen ? undefined : (
+          <SubNav.Main aria-label={t('nav.label')}>
+            <Box
+              borderColor="neutral150"
+              borderStyle="solid"
+              borderWidth="0 0 1px 0"
+              paddingBottom={4}
+              paddingLeft={5}
+              paddingRight={5}
+              paddingTop={4}
+            >
+              <Typography variant="beta" tag="h2">
+                {t('nav.title')}
               </Typography>
-            ) : null}
-          </Box>
-          <SubNav.Sections>
-            {NAV_GROUPS.map((group) => ({ group, links: linksOf(group) }))
-              .filter(({ links }) => links.length > 0)
-              .map(({ group, links }) =>
-                group === 'about' ? (
-                  // No heading: the item sits under a divider (the artboards).
-                  <ActiveBar key={group}>
-                    <Box paddingLeft={5} paddingRight={5}>
-                      <Box
-                        paddingTop={2}
-                        borderColor="neutral150"
-                        borderStyle="solid"
-                        borderWidth="1px 0 0 0"
-                      >
-                        <FullWidth>{links}</FullWidth>
+              {version ? (
+                <Typography tag="p" textColor="neutral600">
+                  {t('nav.version', { version })}
+                </Typography>
+              ) : null}
+            </Box>
+            <SubNav.Sections>
+              {NAV_GROUPS.map((group) => ({ group, links: linksOf(group) }))
+                .filter(({ links }) => links.length > 0)
+                .map(({ group, links }) =>
+                  group === 'about' ? (
+                    // No heading: the item sits under a divider (the artboards).
+                    <ActiveBar key={group}>
+                      <Box paddingLeft={5} paddingRight={5}>
+                        <Box
+                          paddingTop={2}
+                          borderColor="neutral150"
+                          borderStyle="solid"
+                          borderWidth="1px 0 0 0"
+                        >
+                          <FullWidth>{links}</FullWidth>
+                        </Box>
                       </Box>
-                    </Box>
-                  </ActiveBar>
-                ) : (
-                  <ActiveBar key={group}>
-                    <SubNav.Section label={t(`nav.group.${group}`)}>{links}</SubNav.Section>
-                  </ActiveBar>
-                )
-              )}
-            {hasFailed ? <Typography textColor="neutral600">{t('nav.error')}</Typography> : null}
-          </SubNav.Sections>
-        </SubNav.Main>
+                    </ActiveBar>
+                  ) : (
+                    <ActiveBar key={group}>
+                      <SubNav.Section label={t(`nav.group.${group}`)}>{links}</SubNav.Section>
+                    </ActiveBar>
+                  )
+                )}
+              {hasFailed ? <Typography textColor="neutral600">{t('nav.error')}</Typography> : null}
+            </SubNav.Sections>
+          </SubNav.Main>
+        )
       }
     >
       <Routes>
