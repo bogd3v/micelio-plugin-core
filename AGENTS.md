@@ -217,7 +217,8 @@ never`; a CMS-wide one is a row of its owner site with `scope: cms`), the `pageT
   Save as template dialog, `ReviewPage` (the In review page), `ThemesPage` at `themes` (#288: three tabs of
   cards, `components/ThemeCard.tsx`, built by `themeCards` of `utils/themes.ts`) and `ThemePreviewPage` at
   `themes/preview` (#59: two `PreviewFrame`s, the candidate's token with `theme`; `hooks/useThemes.ts`,
-  `hooks/useThemeChange.ts`, `utils/themes.ts`), `TemplatesManagePage` at `templates`
+  `hooks/useThemeChange.ts`, `utils/themes.ts`; #289: full screen, `MicelioLayout` renders it without
+  the sub-navigation, its top bar, views and side column in `components/themePreview/`), `TemplatesManagePage` at `templates`
   and `TemplateBuilderPage` at `templates/:id/edit`; the SEO and social tab of the page settings is
   `components/builder/SeoTab.tsx`, with `SeoPreviews.tsx` and `SeoFields.tsx`),
   the editorial panel in the side of the Content Manager's edit view (`components/EditorialPanel.tsx`,

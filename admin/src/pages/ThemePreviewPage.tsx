@@ -1,82 +1,60 @@
-import { Box, Button, Flex, Link, Typography } from '@strapi/design-system'
-import { Layouts, Page } from '@strapi/strapi/admin'
-import { useEffect, useRef, useState } from 'react'
-import { NavLink, useSearchParams } from 'react-router-dom'
-import styled from 'styled-components'
+import { Button, Flex, Typography } from '@strapi/design-system'
+import { Page } from '@strapi/strapi/admin'
+import { useId, useState, type ReactNode } from 'react'
+import { useSearchParams } from 'react-router-dom'
 
 import type { PreviewThemeOverride } from '../../../server/src/types/preview'
-import type { ThemePreviewPage as PreviewablePage } from '../../../server/src/types/themes'
-import { AdmissionReport } from '../components/AdmissionReport'
+import { ChevronLeftIcon } from '../components/builder/icons'
+import { Shell } from '../components/builder/layout'
+import { Close } from '../components/customize/customizerLayout'
 import { Notice } from '../components/Notice'
 import { ThemeChangeNotice } from '../components/ThemeChangeNotice'
-import { PreviewFrame, type FrameState } from '../components/PreviewFrame'
-import { useLoaded } from '../hooks/useAsync'
-import { usePreviewSource } from '../hooks/usePreviewSource'
+import {
+  Band,
+  Body,
+  Controls,
+  DESKTOP_FRAME_PX,
+  Notices,
+  PageSelect,
+  PHONE_FRAME_PX,
+  PREVIEW_VIEWS,
+  TitleBlock,
+  TopBar,
+  ViewButton,
+  ViewGroup,
+  type PreviewView,
+} from '../components/themePreview/layout'
+import { FrameLabel, ThemeFrame } from '../components/themePreview/ThemeFrame'
+import { WhatChanges } from '../components/themePreview/WhatChanges'
+import { useSiteCustomization } from '../hooks/useSiteCustomization'
+import { useSites } from '../hooks/useSites'
 import { useThemeChange } from '../hooks/useThemeChange'
 import { useThemes } from '../hooks/useThemes'
 import { useMessages } from '../messages'
 import { THEMES_MANAGE_PERMISSION } from '../permissions'
 import { PLUGIN_ID } from '../pluginId'
 import type { PreviewMode } from '../utils/previewPane'
+import { DEFAULT_LOCALES } from '../utils/sitesPage'
 import {
+  activationRebuild,
+  installedTheme,
   isActive,
   isInstalled,
   needsRebuild,
   reportOf,
   themeLabel,
+  themeName,
+  unappliedOverrides,
   type ThemeRef,
 } from '../utils/themes'
 
-// The widest each frame lays the page out at; a frame never grows past its column.
-const FRAME_WIDTH = 1280
-
-const Columns = styled.div`
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 1rem;
-  align-items: start;
-  @media (max-width: 62rem) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-`
-
-// The comparison and, beside it, the checks (the artboard's side column).
-const Body = styled.div`
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 20rem;
-  gap: 1.5rem;
-  align-items: start;
-  @media (max-width: 75rem) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-`
-
-// The candidate's frame is outlined in the primary colour, as the artboard draws it.
-const StageBox = styled.div<{ $isCandidate?: boolean }>`
-  border-radius: 4px;
-  outline: ${({ $isCandidate, theme }) =>
-    $isCandidate ? `2px solid ${theme.colors.primary600}` : 'none'};
-  outline-offset: 2px;
-  position: relative;
-  height: calc(100vh - 24rem);
-  min-height: 28rem;
-`
-
-const Select = styled.select`
-  min-height: 2rem;
-  padding: 0 0.5rem;
-  border: 1px solid #8e8ea9;
-  border-radius: 4px;
-  background: #ffffff;
-  color: #32324d;
-  font: inherit;
-`
-
 /**
- * The theme preview (issue #59): a page of the site in its active theme and in a candidate, side by
- * side, each frame with a token of its own; the candidate's token carries the theme (ADR-0019 of
- * `micelio`, amendment of 2026-11-25), never its URL. Opened from the Themes page with `?site=`,
- * `?theme=` and `?version=`.
+ * The theme preview (issues #59 and #289): a page of the site in its active theme and in a candidate,
+ * side by side, each frame with a token of its own; the candidate's token carries the theme (ADR-0019
+ * of `micelio`, amendment of 2026-11-25), never its URL. Opened from the Themes page with `?site=`,
+ * `?theme=` and `?version=`, full screen (`MicelioLayout` renders it without the sub-navigation), laid
+ * out as the artboard `ThemePreview.dc.html`: a top bar, the comparison in three views and the side
+ * column "What changes".
  */
 export default function ThemePreviewPage() {
   const { t } = useMessages()
@@ -92,6 +70,7 @@ export default function ThemePreviewPage() {
 
 function ThemePreviewContent() {
   const { t } = useMessages()
+  const selectId = useId()
   const [searchParams] = useSearchParams()
   const slug = searchParams.get('site')
   const candidate: ThemeRef = {
@@ -100,55 +79,57 @@ function ThemePreviewContent() {
   }
   const { state, reload, refresh } = useThemes(slug)
   const data = state.kind === 'ready' ? state.data : undefined
-  const pageTypes = useLoaded<{ id: string }[]>(
-    data ? `/micelio/budget/page-types?site=${encodeURIComponent(data.site.slug)}` : null
-  )
-  const [pageType, setPageType] = useState<string | null>(null)
+  const siteSlug = data?.site.slug ?? slug ?? ''
+  const unapplied = useSiteOverrides(data ? siteSlug : null)
+  const [pageKey, setPageKey] = useState<string | null>(null)
   const [mode, setMode] = useState<PreviewMode>('live')
+  const [view, setView] = useState<PreviewView>('compare')
   // The page and mode the current theme's frame has loaded: the candidate's asks for its token after it.
   const [loadedKey, setLoadedKey] = useState<string | null>(null)
-  const { change, activate } = useThemeChange(data?.site.slug ?? slug ?? '', data?.status, refresh)
-  const backPath = `/plugins/${PLUGIN_ID}/themes${slug ? `?site=${encodeURIComponent(slug)}` : ''}`
+  const { change, activate } = useThemeChange(siteSlug, data?.status, refresh)
+  const siteQuery = slug ? `?site=${encodeURIComponent(slug)}` : ''
+  const backPath = `/plugins/${PLUGIN_ID}/themes${siteQuery}`
+  const back = (
+    <Close to={backPath} aria-label={t('themePreview.back')}>
+      <ChevronLeftIcon />
+    </Close>
+  )
 
-  if (state.kind === 'loading') {
-    return (
-      <>
-        <Layouts.Header title={t('themePreview.title')} />
-        <Page.Loading>{t('themes.loading')}</Page.Loading>
-      </>
-    )
-  }
+  if (state.kind === 'loading') return <Page.Loading>{t('themes.loading')}</Page.Loading>
   if (state.kind === 'error' || !data) {
     return (
-      <>
-        <Layouts.Header title={t('themePreview.title')} />
-        <Layouts.Content>
+      <Shell>
+        <TopBar>
+          {back}
+          <Typography variant="delta" tag="h1">
+            {t('themePreview.title')}
+          </Typography>
+        </TopBar>
+        <Notices>
           <Flex direction="column" alignItems="flex-start" gap={2}>
             <Typography textColor="neutral600">{t('themes.error')}</Typography>
             <Button variant="secondary" size="S" onClick={reload}>
               {t('status.retry')}
             </Button>
           </Flex>
-        </Layouts.Content>
-      </>
+        </Notices>
+      </Shell>
     )
   }
 
   const { site, status, catalogue, pages } = data
-  // The page types the budgets name, and `standard` for a page that has none: those with a page here first.
-  const types = [
-    ...new Set([
-      ...pages.map((page) => page.pageType),
-      ...(pageTypes.resource.kind === 'ready' ? pageTypes.resource.data.map(({ id }) => id) : []),
-    ]),
-  ]
-  const chosenType = pageType ?? pages[0]?.pageType ?? types[0] ?? null
-  const page = pages.find((each) => each.pageType === chosenType)
+  const keyOf = (page: (typeof pages)[number]) =>
+    `${page.uid}:${page.documentId}:${page.locale ?? ''}`
+  const page = pages.find((each) => keyOf(each) === pageKey) ?? pages[0]
   const installed = isInstalled(candidate, catalogue)
   const candidateVersion =
     candidate.version ??
     catalogue?.installed.find(({ id }) => id === candidate.id)?.version ??
     status?.available.builtIn.find(({ id }) => id === candidate.id)?.version
+  const candidateRef = {
+    id: candidate.id,
+    ...(candidateVersion ? { version: candidateVersion } : {}),
+  }
   const override: PreviewThemeOverride | undefined =
     installed && candidateVersion ? { id: candidate.id, version: candidateVersion } : undefined
   const listed =
@@ -160,220 +141,166 @@ function ThemePreviewContent() {
       ?.versions.find(({ version }) => version === candidateVersion)
   const code = listed?.code ?? false
   const report = reportOf(listed?.report, catalogue)
-  const rebuild = needsRebuild({ ...candidate, code }, status)
+  const rebuild = needsRebuild({ ...candidateRef, code }, status)
   const isBusy = change.kind === 'sending' || change.kind === 'waiting'
-  const candidateRef = {
-    id: candidate.id,
-    ...(candidateVersion ? { version: candidateVersion } : {}),
-  }
-  const loadKey = page ? `${page.uid}:${page.documentId}:${page.locale ?? ''}:${mode}` : ''
+  const loadKey = page ? `${keyOf(page)}:${mode}` : ''
+  const frameWidth = view === 'phone' ? PHONE_FRAME_PX : DESKTOP_FRAME_PX
+  const candidateLabel = t('themePreview.candidate', { theme: themeLabel(candidateRef) })
+  const title = t('themePreview.heading', {
+    theme: [themeName(candidate.id, catalogue), candidateVersion].filter(Boolean).join(' '),
+    site: site.name,
+  })
 
   return (
-    <>
-      <Layouts.Header
-        title={t('themePreview.heading', { theme: themeLabel(candidateRef), site: site.name })}
-        subtitle={t('themePreview.subtitle')}
-        navigationAction={
-          <Link tag={NavLink} to={backPath}>
-            {t('themePreview.back')}
-          </Link>
-        }
-        primaryAction={
-          rebuild || isActive(candidateRef, status) ? undefined : (
-            <Button disabled={isBusy || !status} onClick={() => void activate(candidateRef)}>
+    <Shell>
+      <TopBar>
+        {back}
+        <TitleBlock>
+          <Typography variant="delta" tag="h1" fontWeight="bold">
+            {title}
+          </Typography>
+          <Typography variant="pi" textColor="neutral600">
+            {t('themePreview.subtitle')}
+          </Typography>
+        </TitleBlock>
+        <Controls>
+          <Flex gap={2} alignItems="center">
+            <Typography tag="label" htmlFor={selectId} variant="pi" fontWeight="bold">
+              {t('themePreview.page')}
+            </Typography>
+            <PageSelect
+              id={selectId}
+              value={page ? keyOf(page) : ''}
+              onChange={(event) => setPageKey(event.target.value)}
+            >
+              {pages.map((each) => (
+                <option key={keyOf(each)} value={keyOf(each)}>
+                  {t('themePreview.page.option', { title: each.title, type: each.pageType })}
+                </option>
+              ))}
+            </PageSelect>
+          </Flex>
+          <ViewGroup role="group" aria-label={t('themePreview.view')}>
+            {PREVIEW_VIEWS.map((each) => (
+              <ViewButton
+                key={each}
+                type="button"
+                aria-pressed={view === each}
+                onClick={() => setView(each)}
+              >
+                {t(`themePreview.view.${each}`)}
+              </ViewButton>
+            ))}
+          </ViewGroup>
+          <Flex tag="label" gap={2} alignItems="center">
+            <input
+              type="checkbox"
+              checked={mode === 'static'}
+              onChange={(event) => setMode(event.target.checked ? 'static' : 'live')}
+            />
+            <Typography variant="pi">{t('preview.static')}</Typography>
+          </Flex>
+          {rebuild || isActive(candidateRef, status) ? null : (
+            <Button
+              size="L"
+              disabled={isBusy || !status}
+              onClick={() => void activate(candidateRef)}
+            >
               {t('themePreview.activate', { site: site.name })}
             </Button>
-          )
-        }
-      />
-      <Layouts.Content>
-        <Flex direction="column" alignItems="stretch" gap={4}>
-          <Flex gap={4} alignItems="center" wrap="wrap">
-            <Flex tag="label" gap={2} alignItems="center">
-              <Typography>{t('themePreview.pageType')}</Typography>
-              <Select
-                value={chosenType ?? ''}
-                onChange={(event) => setPageType(event.target.value)}
-              >
-                {types.map((type) => (
-                  <option key={type} value={type}>
-                    {type}
-                  </option>
-                ))}
-              </Select>
-            </Flex>
-            <Flex tag="label" gap={2} alignItems="center">
-              <input
-                type="checkbox"
-                checked={mode === 'static'}
-                onChange={(event) => setMode(event.target.checked ? 'static' : 'live')}
+          )}
+        </Controls>
+      </TopBar>
+      <Notices>
+        {site.isDefault ? null : (
+          <Notice role="status" text={t('themes.notDefault', { site: site.name })} />
+        )}
+        {rebuild ? (
+          <Notice
+            role="status"
+            title={t('themes.rebuild.title')}
+            text={t('themePreview.rebuild', { theme: themeLabel(candidateRef) })}
+          />
+        ) : null}
+        <ThemeChangeNotice change={change} origin={site.origin} />
+      </Notices>
+      <Body>
+        <Band aria-label={t('themePreview.comparison')} $columns={view === 'candidate' ? 1 : 2}>
+          {page ? (
+            <>
+              <ThemeFrame
+                label={t('themePreview.current', {
+                  theme: status ? themeLabel(status.active) : '—',
+                })}
+                page={page}
+                mode={mode}
+                width={frameWidth}
+                isHidden={view === 'candidate'}
+                onLoaded={() => setLoadedKey(loadKey)}
               />
-              <Typography>{t('preview.static')}</Typography>
-            </Flex>
-          </Flex>
-          <Box>
-            {site.isDefault ? null : (
-              <Notice role="status" text={t('themes.notDefault', { site: site.name })} />
-            )}
-            {rebuild ? (
-              <Notice
-                role="status"
-                title={t('themes.rebuild.title')}
-                text={t('themePreview.rebuild', { theme: themeLabel(candidateRef) })}
-              />
-            ) : null}
-            <ThemeChangeNotice change={change} origin={site.origin} />
-          </Box>
-          <Body>
-            {page ? (
-              <Columns>
+              {override ? (
                 <ThemeFrame
-                  label={t('themePreview.current', {
-                    theme: status ? themeLabel(status.active) : '—',
-                  })}
+                  label={candidateLabel}
                   page={page}
                   mode={mode}
-                  onLoaded={() => setLoadedKey(loadKey)}
+                  width={frameWidth}
+                  theme={override}
+                  isWaiting={loadedKey !== loadKey}
+                  isCandidate
                 />
-                {override ? (
-                  <ThemeFrame
-                    label={t('themePreview.candidate', { theme: themeLabel(candidateRef) })}
-                    page={page}
-                    mode={mode}
-                    theme={override}
-                    isWaiting={loadedKey !== loadKey}
-                    isCandidate
+              ) : (
+                <NotInstalled label={candidateLabel}>
+                  <Notice
+                    role="alert"
+                    title={t('themePreview.notInstalled.title')}
+                    text={t('themePreview.notInstalled', { theme: themeLabel(candidateRef) })}
                   />
-                ) : (
-                  <Flex direction="column" alignItems="stretch" gap={2}>
-                    <Typography variant="sigma" tag="h2" textColor="primary600">
-                      {t('themePreview.candidate', { theme: themeLabel(candidateRef) })}
-                    </Typography>
-                    <Notice
-                      role="alert"
-                      title={t('themePreview.notInstalled.title')}
-                      text={t('themePreview.notInstalled', { theme: themeLabel(candidateRef) })}
-                    />
-                  </Flex>
-                )}
-              </Columns>
-            ) : (
-              <Typography textColor="neutral600">
-                {t('themePreview.noPage', { type: chosenType ?? '—', site: site.name })}
-              </Typography>
-            )}
-            <Box tag="aside" padding={4} background="neutral0" hasRadius shadow="tableShadow">
-              <Typography variant="delta" tag="h2">
-                {t('themePreview.checks')}
-              </Typography>
-              <Typography tag="p">
-                {report
-                  ? t(report.ok ? 'themes.report.ok' : 'themes.report.failed')
-                  : t('themes.report.none')}
-              </Typography>
-              {report ? <AdmissionReport report={report} /> : null}
-              <Typography tag="p" textColor="neutral600">
-                {t('themePreview.checks.note')}
-              </Typography>
-              <Box
-                paddingTop={4}
-                marginTop={4}
-                borderColor="neutral150"
-                borderStyle="solid"
-                borderWidth="1px 0 0 0"
-              >
-                <Typography tag="p" textColor="neutral600">
-                  {t('themePreview.recorded')}
-                </Typography>
-              </Box>
-            </Box>
-          </Body>
-        </Flex>
-      </Layouts.Content>
-    </>
+                </NotInstalled>
+              )}
+            </>
+          ) : (
+            <Typography textColor="neutral600">
+              {t('themePreview.noPage', { site: site.name })}
+            </Typography>
+          )}
+        </Band>
+        <WhatChanges
+          rebuild={activationRebuild({ ...candidateRef, code }, status)}
+          candidate={themeLabel(candidateRef)}
+          candidateId={candidate.id}
+          unapplied={unapplied(installedTheme(candidateRef, catalogue)?.modes)}
+          customizePath={`/plugins/${PLUGIN_ID}/customize${siteQuery}`}
+          report={report}
+        />
+      </Body>
+    </Shell>
+  )
+}
+
+/** The candidate's column when no store of the frontend holds it: its label over the reason. */
+function NotInstalled({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <Flex direction="column" alignItems="stretch" gap={2}>
+      <FrameLabel label={label} isCandidate />
+      {children}
+    </Flex>
   )
 }
 
 /**
- * One frame of the comparison: the page, with its own token, in the site's theme or in `theme`.
- *
- * @remarks
- * The frontend keeps one preview grant per browser, in one cookie of its origin, so two frames that
- * exchange their tokens at once can each render with the other's grant. The candidate's frame waits
- * (`isWaiting`) until the current one has loaded (`onLoaded`: its `ready`, or no answer, a refusal or a
- * frame the admin's CSP blocks), and asks for its token then. Neither asks for a new token before
- * its grant expires: a frame loads again only when the page type or the mode changes.
+ * The site's accent overrides, read as the Customize page reads them (`useSiteCustomization`), as a
+ * function of a theme's modes: the modes of the overrides it does not have (`unappliedOverrides`).
+ * It answers `null`, and the page says nothing of the overrides, while the site's entry loads or when
+ * it cannot be read.
  */
-function ThemeFrame(props: {
-  label: string
-  page: PreviewablePage
-  mode: PreviewMode
-  theme?: PreviewThemeOverride
-  onLoaded?: () => void
-  isWaiting?: boolean
-  /** The candidate's frame: its label and outline in the primary colour. */
-  isCandidate?: boolean
-}) {
-  const { t } = useMessages()
-  const { page, mode, theme, isWaiting } = props
-  const { source } = usePreviewSource(
-    isWaiting ? undefined : { uid: page.uid, documentId: page.documentId, locale: page.locale },
-    mode,
-    theme,
-    // No new token on a timer: each frame would load again on its own, in no fixed order.
-    { refreshGrant: false }
-  )
-  const [isBlocked, setIsBlocked] = useState(false)
-  const [frameState, setFrameState] = useState<FrameState | undefined>()
-  const onLoadedRef = useRef(props.onLoaded)
-  onLoadedRef.current = props.onLoaded
-  useEffect(() => {
-    if (source.kind === 'error' || isBlocked || frameState?.isSilent) onLoadedRef.current?.()
-  }, [source.kind, isBlocked, frameState?.isSilent])
-  return (
-    <Flex tag="section" direction="column" alignItems="stretch" gap={2} aria-label={props.label}>
-      <Typography
-        variant="sigma"
-        tag="h2"
-        textColor={props.isCandidate ? 'primary600' : 'neutral800'}
-      >
-        {props.label}
-      </Typography>
-      {source.kind === 'error' ? (
-        <Notice role="alert" text={t(`preview.error.${source.reason}`)} />
-      ) : null}
-      {isBlocked ? (
-        <Notice
-          role="alert"
-          title={t('preview.blocked.title')}
-          text={t('preview.blocked.body', {
-            origin: source.kind === 'ready' ? source.origin : '',
-          })}
-        />
-      ) : null}
-      {frameState?.isSilent ? <Notice role="status" text={t('themePreview.silent')} /> : null}
-      {isWaiting && source.kind === 'loading' ? (
-        <Typography role="status" textColor="neutral600">
-          {t('themePreview.waiting')}
-        </Typography>
-      ) : null}
-      <StageBox $isCandidate={props.isCandidate}>
-        {isBlocked || source.kind === 'error' ? null : (
-          <PreviewFrame
-            src={source.kind === 'ready' ? source.src : undefined}
-            origin={source.kind === 'ready' ? source.origin : undefined}
-            documentId={page.documentId}
-            locale={page.locale}
-            title={t('themePreview.frame', { title: page.title, theme: props.label })}
-            width={FRAME_WIDTH}
-            onChange={setFrameState}
-            onBlocked={() => setIsBlocked(true)}
-            onMessage={(message) => {
-              if (message.type === 'ready') onLoadedRef.current?.()
-            }}
-          />
-        )}
-      </StageBox>
-    </Flex>
-  )
+function useSiteOverrides(
+  slug: string | null
+): (modes: Parameters<typeof unappliedOverrides>[1]) => string[] | null {
+  const { state: sites } = useSites()
+  const site =
+    slug && sites.kind === 'ready' ? sites.data.sites.find((each) => each.slug === slug) : undefined
+  // The overrides are not localised: any locale of the site's entry holds them.
+  const { state } = useSiteCustomization(site?.documentId, DEFAULT_LOCALES[0] ?? 'en')
+  return (modes) =>
+    state.kind === 'ready' ? unappliedOverrides(state.values.accents, modes) : null
 }

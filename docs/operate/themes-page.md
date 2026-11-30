@@ -24,9 +24,22 @@ A card shows the theme's name (its id when the catalogue has none), the line `<i
 
 The buttons of a card: the active theme has **Customize**, which opens the [Customize page](../guide/customize.md) of the site (`customize?site=<slug>`), and **Admission report**, which opens the report's summary in a dialog; another installed theme has **Preview on <site>** and **Admission report**; a registry theme **Preview on <site>**; an update **Preview the update**. No card activates a theme: that is done from its preview.
 
-## Preview
+## The theme preview
 
-**Preview on <site>** opens the theme preview: a page of the site, the newest draft of the page type chosen above the frames, in the active theme and in the candidate, side by side. **As static site** shows both as the static site renders them. Each frame is loaded with a preview token of its own (`POST /micelio/preview/token`, [docs/operate/preview.md](preview.md)); the candidate's token carries the theme, never the frame's address (ADR-0019 of `micelio`, amendment of 2026-11-25). The frontend keeps one preview grant per browser, in one cookie, so the candidate's frame asks for its token only once the current one has loaded, and the page reloads neither frame on its own: after the grant's 15 minutes, a link inside a frame no longer opens a draft, and changing the page type or the mode loads both again. A preview installs and activates nothing, so a theme in none of the frontend's stores cannot be previewed: the page says so instead of loading a frame. A code theme the image was not built with is previewed on the core's default slots. The preview needs what any preview needs: the permission `plugin::micelio.preview` and the right to read the page.
+**Preview on <site>** opens the theme preview, full screen: the Micelio sub-navigation gives way to the page, and Strapi's main navigation stays. Its top bar has **Back to themes** (the chevron, to the Themes page of the site), the title **Preview <name> <version> on <site>** (the theme's id when the catalogue has no name), and on the right:
+
+- **Page**: the page both frames show, one option per page type of the site (`<title> · <page type>`), the newest draft of each; the newest of all is shown first.
+- **View**: **Compare** shows the current theme and the candidate in two equal columns, **Candidate only** the candidate alone over the whole width, and **Phone** each frame 390 px wide. A view changes the frames' width only: it loads no frame again and asks for no token.
+- **As static site**: both frames as the static site renders them.
+- **Activate on <site>** (below), unless the candidate is the active theme or needs a rebuild.
+
+The frames sit on a grey band, each under its label: **Current · <id> <version>** and **Candidate · <id> <version>**, the candidate's outlined in the primary colour. Each frame is loaded with a preview token of its own (`POST /micelio/preview/token`, [docs/operate/preview.md](preview.md)); the candidate's token carries the theme, never the frame's address (ADR-0019 of `micelio`, amendment of 2026-11-25). The frontend keeps one preview grant per browser, in one cookie, so the candidate's frame asks for its token only once the current one has loaded, and the page reloads neither frame on its own: after the grant's 15 minutes, a link inside a frame no longer opens a draft, and changing the page or the mode loads both again. A preview installs and activates nothing, so a theme in none of the frontend's stores cannot be previewed: the page says so instead of loading a frame. A code theme the image was not built with is previewed on the core's default slots. The preview needs what any preview needs: the permission `plugin::micelio.preview` and the right to read the page.
+
+The column **What changes**, on the right, says:
+
+- **If you activate**: whether it needs a rebuild (**No rebuild** for a data-only theme, which the frontend switches at runtime and the static site picks up on its next publish, and for a code theme the frontend's image is built with; **Needs a rebuild** for a code theme it lacks); and, when the site has accent overrides (**Customize**) for modes the candidate does not have, how many do not apply and which modes, with a link to **Customize**. The frontend applies an override by mode id, so an override of a mode the candidate has still applies. The page reads the overrides from the site's entry through the Content Manager's admin API, as the Customize page does: a role that cannot read the **Site** type, or a frontend whose catalogue does not list the candidate's modes (one before bogd3v/micelio#1018, or a theme in none of its stores), gets no such item.
+- **Checks**: the candidate's admission chips, as on its card. Contrast and axe were proven at admission and do not depend on the site's content.
+- That an activation is recorded and can be reverted from the Themes page.
 
 ## Activate
 

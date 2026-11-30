@@ -171,6 +171,53 @@ export function needsRebuild(
   )
 }
 
+/**
+ * What activating a theme takes, as the theme preview's "If you activate" says it: `none` for a
+ * data-only theme (the frontend switches at runtime), `builtIn` for a code theme the frontend's image
+ * was built with, `rebuild` for a code theme it lacks (`needsRebuild`).
+ */
+export function activationRebuild(
+  theme: ThemeRef & { code: boolean },
+  status: FrontendThemeStatus | null
+): 'none' | 'builtIn' | 'rebuild' {
+  if (!theme.code) return 'none'
+  return needsRebuild(theme, status) ? 'rebuild' : 'builtIn'
+}
+
+/**
+ * The modes of a site's accent overrides that a theme does not have, in the overrides' order: the
+ * frontend applies an override by mode id (`resolveTheme` of `micelio`), so these would not apply.
+ *
+ * @param overrides - The site's overrides, by mode (`accents` of `CustomizeValues`).
+ * @param modes - The theme's modes; `undefined` when the catalogue does not list them.
+ * @returns `null` when the catalogue does not list the theme's modes: nothing can be said.
+ */
+export function unappliedOverrides(
+  overrides: Record<string, string>,
+  modes: CatalogueMode[] | undefined
+): string[] | null {
+  if (!modes) return null
+  return Object.keys(overrides).filter((mode) => !modes.some(({ id }) => id === mode))
+}
+
+/**
+ * The catalogue's entry of an installed theme at that version, which names its modes and, for its id,
+ * its name; `undefined` when no store of the frontend holds it.
+ */
+export function installedTheme(
+  theme: ThemeRef,
+  catalogue: FrontendThemeCatalogue | null
+): FrontendThemeCatalogue['installed'][number] | undefined {
+  return catalogue?.installed.find(
+    ({ id, version }) => id === theme.id && (!theme.version || version === theme.version)
+  )
+}
+
+/** The catalogue's `name` of a theme, from an installed theme of its id; the id when it has none. */
+export function themeName(id: string, catalogue: FrontendThemeCatalogue | null): string {
+  return catalogue?.installed.find((theme) => theme.id === id)?.name ?? id
+}
+
 /** Whether the frontend renders that theme now. */
 export function isActive(theme: ThemeRef, status: FrontendThemeStatus | null): boolean {
   if (!status || status.active.id !== theme.id) return false
