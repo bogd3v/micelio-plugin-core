@@ -2,6 +2,8 @@ name: CI
 
 # The required checks of section 15 of the engineering standard, called from the reusable workflows of
 # micelio-engineering (docs/workflows.md there). The workflows are pinned by commit SHA.
+# A new push to a pull request cancels the run before it. A run of `main`, of the schedule or started by
+# hand has a group of its own (`github.run_id`): it is never cancelled and never waits behind another.
 
 on:
   pull_request:
@@ -11,6 +13,10 @@ on:
   schedule:
     - cron: '23 4 * * 1'
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 permissions: {}
 
