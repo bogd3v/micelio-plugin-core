@@ -14,6 +14,8 @@ import { OPTIONS } from '../contract/options'
 import { strapiComponents, type StrapiAttributes } from '../contract/strapi'
 import { blockJsonSchema, iconFieldsOf, iconIssues, type JsonSchema } from '../contract/strapi'
 import { costBytes } from '../contract/blocks'
+import { triggerOf } from '../contract/islands'
+import { findMissingAlternatives } from '../server/src/islands/rules'
 import modulesComponent from '../server/src/components/site/modules.json'
 import fixture from './fixtures/micelio-cms-components-with-ids.json'
 
@@ -30,12 +32,11 @@ const CATALOGUE: [string, string, string[]][] = [
   ['cta', 'section.cta', ['banner', 'card']],
   ['post-list', 'section.post-list', ['cards', 'list', 'featured']],
   ['newsletter', 'section.newsletter', ['inline', 'card']],
-  ['gallery', 'section.gallery', ['grid', 'masonry']],
+  ['gallery', 'section.gallery', ['grid', 'masonry', 'slider']],
   ['scene', 'section.scene', ['background', 'inline']],
   ['prose', 'shared.rich-text', []],
   ['quote', 'shared.quote', []],
   ['media', 'shared.media', []],
-  ['slider', 'shared.slider', []],
   ['playground', 'shared.playground', []],
   // micelio-cms#448: code with a file name, highlighted lines and a caption.
   ['code', 'shared.code', []],
@@ -46,7 +47,7 @@ const CATALOGUE: [string, string, string[]][] = [
 ]
 
 // "Parts and fields": each part and the blocks it is nested in. `section.link` reaches `pricing`
-// through `section.plan`; `shared.image-credit` reaches `slider` through `shared.slide`.
+// through `section.plan`; `shared.image-credit` reaches `gallery` through `shared.slide`.
 const PARTS: Record<string, string[]> = {
   'section.link': ['hero', 'media-showcase', 'cta', 'pricing'],
   'section.feature-item': ['feature-grid'],
@@ -55,14 +56,15 @@ const PARTS: Record<string, string[]> = {
   'section.plan': ['pricing'],
   'section.stat': ['stats'],
   'section.testimonial': ['testimonials'],
-  'shared.slide': ['slider'],
-  'shared.image-credit': ['media', 'slider'],
+  'shared.slide': ['gallery'],
+  'shared.image-credit': ['media', 'gallery'],
 }
 
 // Fields of a content type, not of a block: they are in no block's schema.
 const FIELDS = ['shared.seo', 'shared.meta-social', 'shared.reference', 'shared.tech-item']
 
 const ISLANDS: Record<string, { id: string; budget: string }> = {
+  gallery: { id: 'lightbox', budget: 'lightbox' },
   scene: { id: 'scene', budget: 'scene' },
   playground: { id: 'playground', budget: 'playground' },
 }
@@ -90,8 +92,12 @@ const ENTRY = z.object({
 
 const components = fixture.components as Record<string, { attributes: StrapiAttributes }>
 
+// Fields micelio-cms keeps for one release after the catalogue drops them, emptied and closed to
+// writes: in no block's schema, as `section.rich-text` is in no block (micelio-cms#446).
+const RETIRED: Record<string, string[]> = { 'section.gallery': ['images'] }
+
 describe('the block catalogue', () => {
-  it('has exactly the 21 blocks of the catalogue (ADR-0018, section 6, less `rich-text`, and `reusable` of ADR-0022, `code` and `table`), in its order', () => {
+  it('has exactly the 20 blocks of the catalogue (ADR-0018, section 6, less `rich-text` and `slider`, and `reusable` of ADR-0022, `code` and `table`), in its order', () => {
     expect(BLOCKS.map((block) => [block.id, block.schema.component])).toEqual(
       CATALOGUE.map(([id, component]) => [id, component])
     )
@@ -112,8 +118,14 @@ describe('the block catalogue', () => {
   })
 
   it("every page section offers tone and align with the vocabulary's defaults", () => {
-    // `reusable` has no presentation options of its own (ADR-0022, section 1).
-    const sections = BLOCKS.filter((block) => block.group === 'section' && block.id !== 'reusable')
+    // `reusable` has no presentation options of its own (ADR-0022, section 1); `gallery` is a page
+    // section in both zones (micelio-cms#446).
+    const sections = BLOCKS.filter(
+      (block) =>
+        block.group !== 'article' &&
+        block.schema.component.startsWith('section.') &&
+        block.id !== 'reusable'
+    )
     expect(sections.map((block) => block.id)).toEqual(CATALOGUE.slice(0, 13).map(([id]) => id))
     for (const block of sections) {
       expect(block.options.tone, `${block.id}.tone`).toEqual({
@@ -151,7 +163,12 @@ describe('the block catalogue', () => {
       expect(described[component]).toBeDefined()
       for (const [uid, attributes] of Object.entries(described)) {
         expect(components[uid], `${uid} is in the fixture`).toBeDefined()
-        expect(normalized(attributes), uid).toEqual(normalized(components[uid].attributes))
+        const stored = Object.fromEntries(
+          Object.entries(components[uid].attributes).filter(
+            ([name]) => !(RETIRED[uid] ?? []).includes(name)
+          )
+        )
+        expect(normalized(attributes), uid).toEqual(normalized(stored))
       }
     }
   )
@@ -170,7 +187,8 @@ describe('the block catalogue', () => {
     }
   })
 
-  // `section.rich-text` is left out with its block; it stays a component of the host until it is retired.
+  // `section.rich-text` and `shared.slider` are left out with their blocks; they stay components of the
+  // host until they are retired.
   it('accounts for the 38 components of the fixture', () => {
     const described = new Set(
       BLOCKS.flatMap((block) => Object.keys(strapiComponents(block).components))
@@ -180,7 +198,7 @@ describe('the block catalogue', () => {
       Object.keys(components)
         .filter((uid) => !described.has(uid))
         .sort()
-    ).toEqual([...FIELDS, 'section.rich-text'].sort())
+    ).toEqual([...FIELDS, 'section.rich-text', 'shared.slider'].sort())
   })
 
   it('the reusable block has one relation and no presentation options', () => {
@@ -204,7 +222,8 @@ describe('the block catalogue', () => {
   it('gives every page section an optional group key with a required groupId and tone, and no default', () => {
     for (const block of BLOCKS) {
       const { component, components: own } = strapiComponents(block)
-      if (block.group !== 'section') {
+      // By component: `section.gallery` keeps its key in both zones (micelio-cms#446).
+      if (!component.startsWith('section.')) {
         expect(own[component].group, block.id).toBeUndefined()
         continue
       }
@@ -247,7 +266,7 @@ describe('the block catalogue', () => {
     })
   })
 
-  it('declares an island for scene and playground only, with their registry id and budget', () => {
+  it('declares an island for gallery, scene and playground only, with their registry id and budget', () => {
     const islands = BLOCKS.filter((block) => block.cost.island)
     expect(Object.fromEntries(islands.map((block) => [block.id, pick(block)]))).toEqual(ISLANDS)
   })
@@ -264,6 +283,7 @@ describe('the block catalogue', () => {
         ])
       )
     ).toEqual({
+      gallery: { kind: 'media', loadKb: 2.6, alternative: ['items'] },
       scene: { kind: '3d', loadKb: 151.3, alternative: ['poster', 'alt'] },
       playground: { kind: 'runtime', loadKb: 406.7, alternative: ['expectedOutput'] },
     })
@@ -292,6 +312,69 @@ describe('the block catalogue', () => {
     expect(
       schema.safeParse({ ...content, primaryLink: { label: 'x', url: 'javascript:x' } }).success
     ).toBe(false)
+  })
+})
+
+// micelio-cms#446: `gallery` absorbs `slider`, takes `items` of `shared.slide` in place of `images`
+// and declares the `lightbox` island.
+describe('the gallery block', () => {
+  const file = { url: '/uploads/a.png', mime: 'image/png', name: 'a.png' }
+
+  it('gallery offers the variants grid, masonry and slider and takes items', () => {
+    const gallery = blockOf('gallery')
+    expect(gallery.options.variant).toEqual({
+      values: ['grid', 'masonry', 'slider'],
+      default: 'grid',
+    })
+    expect(gallery.group).toBe('both')
+    expect(BLOCKS.map((block) => block.id)).not.toContain('slider')
+    const { components: own } = strapiComponents(gallery)
+    expect(own['section.gallery'].items).toEqual({
+      type: 'component',
+      repeatable: true,
+      component: 'shared.slide',
+      required: true,
+    })
+    expect(own['section.gallery'].images).toBeUndefined()
+    expect(own['shared.slide'].file).toMatchObject({ type: 'media', required: true })
+    expect(Object.keys(own['shared.slide']).sort()).toEqual(['caption', 'credit', 'file', 'itemId'])
+
+    const schema = blockContentSchema(gallery)
+    const content = {
+      variant: 'slider',
+      items: [{ file, caption: 'A caption', credit: { kind: 'photo', license: 'cc0' } }],
+    }
+    expect(schema.safeParse(content).success).toBe(true)
+    expect(schema.safeParse({ ...content, variant: 'carousel' }).success).toBe(false)
+    expect(schema.safeParse({ variant: 'grid', images: [file] }).success).toBe(false)
+    expect(schema.safeParse({ ...content, items: [{ caption: 'No file' }] }).success).toBe(false)
+  })
+
+  it('gallery declares the lightbox island with its budget key and the link to the file as its alternative', () => {
+    const gallery = blockOf('gallery')
+    expect(gallery.cost).toEqual({
+      css: 1970,
+      js: 3866,
+      island: {
+        id: 'lightbox',
+        budget: 'lightbox',
+        js: 2615,
+        kind: 'media',
+        loadKb: 2.6,
+        alternative: ['items'],
+      },
+    })
+    // Small enough to load when it scrolls into view, never on a click.
+    expect(triggerOf(gallery.cost.island?.loadKb ?? 0)).toBe('view')
+    // The alternative is the items, each with its required file: the link to the image file.
+    expect(strapiComponents(gallery).components['shared.slide'].file.required).toBe(true)
+    expect(gallery.static).toContain('link to its file')
+    expect(findMissingAlternatives([{ __component: 'section.gallery', items: [] }])).toEqual([
+      { block: 'gallery', position: 0, fields: ['items'] },
+    ])
+    expect(
+      findMissingAlternatives([{ __component: 'section.gallery', items: [{ file }] }])
+    ).toEqual([])
   })
 })
 

@@ -289,7 +289,7 @@ export const CODE_LANGUAGES = [
 
 /**
  * The block catalogue, read only: the blocks of ADR-0018, section 6 (`rich-text` left it for `prose`,
- * micelio-cms#445), `reusable` of ADR-0022, section 1, `code` (micelio-cms#448) and `table` (micelio-cms#449). Every page section may carry a `group` key.
+ * micelio-cms#445, and `slider` for the `slider` variant of `gallery`, micelio-cms#446), `reusable` of ADR-0022, section 1, `code` (micelio-cms#448) and `table` (micelio-cms#449). Every page section may carry a `group` key.
  */
 export const BLOCKS: readonly Block[] = [
   {
@@ -515,22 +515,41 @@ export const BLOCKS: readonly Block[] = [
       'module is off.',
   },
   {
+    // Images with their captions and credits, in a page and in an article (micelio-cms#446): it
+    // absorbs `slider`, whose layout is its `slider` variant. `items` replaces the bare `images` list.
     id: 'gallery',
-    group: 'section',
+    group: 'both',
     schema: part('section.gallery', {
       blockId: BLOCK_ID,
       eyebrow: EYEBROW,
       anchor: ANCHOR,
       title: string(),
-      images: media(['images'], { required: true, multiple: true }),
+      items: component(slide, { repeatable: true, required: true }),
       group: GROUP,
     }),
     options: {
-      variant: variant('grid', 'masonry'),
-      ...presentation('gallery', 'section', 'width', 'density', 'align', 'tone'),
+      variant: variant('grid', 'masonry', 'slider'),
+      ...presentation('gallery', 'both', 'width', 'density', 'align', 'tone'),
     },
-    cost: { css: 425, js: 1251, island: null },
-    static: ITSELF,
+    // Not measured yet (the renderer is micelio's third pull request of micelio-cms#446): one renderer
+    // draws both layouts, so the CSS and JS of the old `gallery` and `slider` added, and the lightbox
+    // the JS of `slider`, which also shows one image at a time with its caption. `docs/blocks.md`, "Gallery".
+    cost: {
+      css: 425 + 1545,
+      js: 1251 + 2615,
+      island: {
+        id: 'lightbox',
+        budget: 'lightbox',
+        js: 2615,
+        kind: 'media',
+        loadKb: 2.6,
+        alternative: ['items'],
+      },
+    },
+    static:
+      'Every image as a link to its file, with its caption and credit; the `slider` variant shows ' +
+      'its first slide, and its controls work once hydrated. The lightbox opens from a thumbnail ' +
+      'once the island loads.',
   },
   {
     id: 'scene',
@@ -601,18 +620,6 @@ export const BLOCKS: readonly Block[] = [
     options: { ...presentation('media', 'article', 'width', 'ratio') },
     cost: { css: 543, js: 1400, island: null },
     static: ITSELF,
-  },
-  {
-    id: 'slider',
-    group: 'article',
-    schema: part('shared.slider', {
-      blockId: BLOCK_ID,
-      items: component(slide, { repeatable: true }),
-      files: media(['images'], { multiple: true }),
-    }),
-    options: { ...presentation('slider', 'article', 'ratio') },
-    cost: { css: 1545, js: 2615, island: null },
-    static: 'The first slide, with its caption and credit; the controls work once hydrated.',
   },
   {
     id: 'playground',

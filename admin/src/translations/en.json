@@ -494,6 +494,7 @@
   "builder.toast.filled": "Expected output filled from the run",
   "builder.island.alternative.poster": "poster",
   "builder.island.alternative.expectedOutput": "expected output",
+  "builder.island.alternative.items": "images",
   "builder.toast.added": "{name} added",
   "builder.toast.moved": "Block moved",
   "builder.toast.duplicated": "Block duplicated",

@@ -230,7 +230,6 @@ const SHAPES: Record<string, ThumbnailShape> = {
   'media-showcase': 'media',
   gallery: 'media',
   scene: 'media',
-  slider: 'media',
   media: 'media',
   cta: 'cta',
   newsletter: 'cta',

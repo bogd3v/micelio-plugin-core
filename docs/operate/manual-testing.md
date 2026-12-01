@@ -595,10 +595,10 @@ stack's `page` is site-scoped and holds every block, so it shows what the page d
      -d "{\"data\":{\"title\":\"$1\",\"slug\":\"$1\",\"sections\":[$2]}}"; }
    ```
 
-2. Open the page. The table lists the 21 blocks of the catalogue, all on, and the line above it
-   reads "0 disabled on default · 21 enabled". `PALETTE` lists 21 ids, `hero` among them.
-3. Switch **Hero** off. The row turns grey and the line reads "1 disabled on default · 20
-   enabled". `PALETTE` lists 20 ids and no `hero`. **Disabled only** leaves that one row.
+2. Open the page. The table lists the 20 blocks of the catalogue, all on, and the line above it
+   reads "0 disabled on default · 20 enabled". `PALETTE` lists 20 ids, `hero` among them.
+3. Switch **Hero** off. The row turns grey and the line reads "1 disabled on default · 19
+   enabled". `PALETTE` lists 19 ids and no `hero`. **Disabled only** leaves that one row.
 4. Try to add the disabled block:
 
    ```bash
@@ -692,6 +692,36 @@ stack's `page` is site-scoped and holds every block, so it shows what the page d
    `"body":"## One\n\n# Again"` answers `"reason":"h1"`. A heading inside a fenced code block is not a heading.
 
 5. In Content Manager → Page, add a **Prose** section to a page and type `### Deep` as its first line: **Save** answers Strapi's `ValidationError`, with the code in `error.details`, and nothing is saved.
+
+## Try the gallery
+
+`gallery` (`section.gallery`) is a page section in both zones: the stack allows it in a page's `sections` and in an article's `blocks`. It takes `items`, each a `shared.slide` (an image `file`, `caption` and `credit`), offers the variants `grid`, `masonry` and `slider`, and declares the `lightbox` island, whose static alternative is `items`: each image as a link to its file ([`docs/blocks.md`](../blocks.md#gallery)). `slider` is no block of the catalogue any more: the stack keeps `shared.slider` in the article zone and the plugin does not know it.
+
+1. Create the first admin and an API token of type **Full access**, as in [Try the block options](#try-the-block-options): `read -rs TOKEN && export TOKEN`, and `ADMIN` as in [Try the block catalogue](#try-the-block-catalogue).
+2. The catalogue lists `gallery` in both zones, with the island, and no `slider`:
+
+   ```bash
+   curl -s localhost:1337/micelio/blocks -H "Authorization: Bearer $ADMIN" \
+     | jq -c '(.data[] | select(.id == "gallery") | [.group, .options.variant.values, .cost.island.id, .cost.island.alternative]), ([.data[].id] | index("slider"))'
+   # ["both",["grid","masonry","slider"],"lightbox",["items"]]
+   # null
+   ```
+
+3. An article takes a gallery of variant `slider`; with no items it is saved as a draft and refused at send to review, naming the gallery and `items`:
+
+   ```bash
+   DOC=$(curl -s -X POST 'localhost:1337/api/articles?status=draft' \
+     -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+     -d '{"data":{"title":"Gallery","slug":"gallery","blocks":[{"__component":"section.gallery","variant":"slider","items":[]}]}}' | jq -r .data.documentId)
+   curl -s -X POST localhost:1337/micelio/transitions \
+     -H "Authorization: Bearer $ADMIN" -H 'Content-Type: application/json' \
+     -d "{\"uid\":\"api::article.article\",\"documentId\":\"$DOC\",\"locale\":\"en\",\"to\":\"in_review\"}" | jq -c '.status, .code, .blocks'
+   # 409
+   # "islandAlternativeMissing"
+   # [{"block":"gallery","position":0,"fields":["items"],"zone":"blocks"}]
+   ```
+
+4. In Content Manager → Article, open "Gallery": the **Gallery** block has **items**, with **file**, **caption** and **credit**, and **variant** offers _grid_, _masonry_ and _slider_. Add an item with an image and **Save**, then run the `curl` of `/micelio/transitions` again: the article moves to `in_review` (the gallery's `items` are its static alternative).
 
 ## Try the groups of a page
 

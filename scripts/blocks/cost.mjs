@@ -95,10 +95,6 @@ const OWNERS = {
     js: ['components/strapi/MediaBlock.vue', FIGURE_CREDIT, FIGURES],
     css: ['.myc-fig', '.myc-credit'],
   },
-  slider: {
-    js: ['components/strapi/SliderBlock.vue', FIGURE_CREDIT, FIGURES],
-    css: ['.myc-slider', '.myc-fig', '.myc-credit'],
-  },
   playground: {
     js: [
       'components/strapi/PlaygroundBlock.vue',

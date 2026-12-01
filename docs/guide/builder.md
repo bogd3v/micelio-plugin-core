@@ -82,8 +82,8 @@ a second one is refused when the page is saved.
   and the builder sends it again.
 - **In the panel.** _What this costs the visitor_ says what the island adds and when it loads.
   The fields of its static alternative (a Scene's poster and alt text, a Playground's expected
-  output) are marked required: a page cannot be sent to review while one is empty, and the panel
-  says which. A poster is chosen in the Content Manager's form, as every file is.
+  output, a Gallery's items) are marked required: a page cannot be sent to review while one is
+  empty, and the panel says which. A poster is chosen in the Content Manager's form, as every file is.
 - **Run here and fill expected output** (Playground): the preview runs the block's saved code, as
   a reader's **Run** button does, and what it prints fills **Expected output**. The admin never
   runs the code. Unsaved edits are saved first; the panel says _Saving the page before the run…_,

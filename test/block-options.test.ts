@@ -9,8 +9,12 @@ const featureGrid = block('feature-grid')
 
 // The fourteen components of `page.sections`: each offers `tone` and `align`.
 // `reusable` is a page section with no presentation options of its own (ADR-0022, section 1).
+// The page sections, by component: `gallery` is one in both zones (micelio-cms#446).
 const PAGE_SECTIONS = BLOCKS.filter(
-  (entry) => entry.group === 'section' && entry.id !== 'reusable'
+  (entry) =>
+    entry.group !== 'article' &&
+    entry.schema.component.startsWith('section.') &&
+    entry.id !== 'reusable'
 ).map((entry) => entry.id)
 
 function block(id: string): Block {
@@ -126,7 +130,7 @@ describe('the options of the catalogue', () => {
     ],
     ['align', ['quote', ...PAGE_SECTIONS]],
     ['tone', PAGE_SECTIONS],
-    ['ratio', ['media', 'slider', 'media-showcase']],
+    ['ratio', ['media', 'media-showcase']],
     ['height', ['scene', 'playground', 'hero']],
   ])('%s is exposed by the blocks of the artboard and no others', (name, ids) => {
     expect(

@@ -1674,15 +1674,116 @@
         "title": {
           "anyOf": [{ "type": "string", "x-strapi": { "type": "string" } }, { "type": "null" }]
         },
-        "images": {
+        "items": {
           "type": "array",
           "items": {
             "type": "object",
-            "properties": { "url": { "type": "string" }, "mime": { "type": "string" } },
-            "required": ["url", "mime"],
-            "additionalProperties": {}
+            "properties": {
+              "itemId": {
+                "anyOf": [
+                  { "type": "string", "x-strapi": { "type": "string" } },
+                  { "type": "null" }
+                ]
+              },
+              "file": {
+                "type": "object",
+                "properties": { "url": { "type": "string" }, "mime": { "type": "string" } },
+                "required": ["url", "mime"],
+                "additionalProperties": {},
+                "x-strapi": { "type": "media", "multiple": false, "allowedTypes": ["images"] }
+              },
+              "caption": {
+                "anyOf": [{ "type": "string", "x-strapi": { "type": "text" } }, { "type": "null" }]
+              },
+              "credit": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": ["photo", "illustration", "diagram", "screenshot"],
+                        "x-strapi": { "type": "enumeration" },
+                        "default": "photo"
+                      },
+                      "author": {
+                        "anyOf": [
+                          { "type": "string", "x-strapi": { "type": "string" } },
+                          { "type": "null" }
+                        ]
+                      },
+                      "authorUrl": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^https?:\\/\\/\\S+$",
+                            "x-strapi": { "type": "string" }
+                          },
+                          { "type": "null" }
+                        ]
+                      },
+                      "source": {
+                        "anyOf": [
+                          { "type": "string", "x-strapi": { "type": "string" } },
+                          { "type": "null" }
+                        ]
+                      },
+                      "sourceUrl": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^https?:\\/\\/\\S+$",
+                            "x-strapi": { "type": "string" }
+                          },
+                          { "type": "null" }
+                        ]
+                      },
+                      "license": {
+                        "type": "string",
+                        "enum": [
+                          "own-work",
+                          "cc0",
+                          "public-domain",
+                          "cc-by-4.0",
+                          "cc-by-sa-4.0",
+                          "cc-by-nc-4.0",
+                          "unsplash",
+                          "permission",
+                          "other"
+                        ],
+                        "x-strapi": { "type": "enumeration" }
+                      },
+                      "licenseUrl": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^https?:\\/\\/\\S+$",
+                            "x-strapi": { "type": "string" }
+                          },
+                          { "type": "null" }
+                        ]
+                      },
+                      "modifications": {
+                        "anyOf": [
+                          { "type": "string", "x-strapi": { "type": "string" } },
+                          { "type": "null" }
+                        ]
+                      }
+                    },
+                    "required": ["kind", "license"],
+                    "x-strapi": {
+                      "type": "component",
+                      "component": "shared.image-credit",
+                      "repeatable": false
+                    }
+                  },
+                  { "type": "null" }
+                ]
+              }
+            },
+            "required": ["file"]
           },
-          "x-strapi": { "type": "media", "multiple": true, "allowedTypes": ["images"] }
+          "x-strapi": { "type": "component", "component": "shared.slide", "repeatable": true }
         },
         "group": {
           "anyOf": [
@@ -1704,7 +1805,7 @@
         },
         "variant": {
           "type": "string",
-          "enum": ["grid", "masonry"],
+          "enum": ["grid", "masonry", "slider"],
           "x-strapi": { "type": "enumeration" },
           "default": "grid"
         },
@@ -1753,7 +1854,7 @@
           ]
         }
       },
-      "required": ["images", "variant"],
+      "required": ["items", "variant"],
       "x-strapi": { "type": "component", "component": "section.gallery", "repeatable": false }
     },
     "scene": {
@@ -2040,160 +2141,6 @@
         }
       },
       "x-strapi": { "type": "component", "component": "shared.media", "repeatable": false }
-    },
-    "slider": {
-      "type": "object",
-      "properties": {
-        "blockId": {
-          "anyOf": [{ "type": "string", "x-strapi": { "type": "string" } }, { "type": "null" }]
-        },
-        "items": {
-          "anyOf": [
-            {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "properties": {
-                  "itemId": {
-                    "anyOf": [
-                      { "type": "string", "x-strapi": { "type": "string" } },
-                      { "type": "null" }
-                    ]
-                  },
-                  "file": {
-                    "type": "object",
-                    "properties": { "url": { "type": "string" }, "mime": { "type": "string" } },
-                    "required": ["url", "mime"],
-                    "additionalProperties": {},
-                    "x-strapi": { "type": "media", "multiple": false, "allowedTypes": ["images"] }
-                  },
-                  "caption": {
-                    "anyOf": [
-                      { "type": "string", "x-strapi": { "type": "text" } },
-                      { "type": "null" }
-                    ]
-                  },
-                  "credit": {
-                    "anyOf": [
-                      {
-                        "type": "object",
-                        "properties": {
-                          "kind": {
-                            "type": "string",
-                            "enum": ["photo", "illustration", "diagram", "screenshot"],
-                            "x-strapi": { "type": "enumeration" },
-                            "default": "photo"
-                          },
-                          "author": {
-                            "anyOf": [
-                              { "type": "string", "x-strapi": { "type": "string" } },
-                              { "type": "null" }
-                            ]
-                          },
-                          "authorUrl": {
-                            "anyOf": [
-                              {
-                                "type": "string",
-                                "pattern": "^https?:\\/\\/\\S+$",
-                                "x-strapi": { "type": "string" }
-                              },
-                              { "type": "null" }
-                            ]
-                          },
-                          "source": {
-                            "anyOf": [
-                              { "type": "string", "x-strapi": { "type": "string" } },
-                              { "type": "null" }
-                            ]
-                          },
-                          "sourceUrl": {
-                            "anyOf": [
-                              {
-                                "type": "string",
-                                "pattern": "^https?:\\/\\/\\S+$",
-                                "x-strapi": { "type": "string" }
-                              },
-                              { "type": "null" }
-                            ]
-                          },
-                          "license": {
-                            "type": "string",
-                            "enum": [
-                              "own-work",
-                              "cc0",
-                              "public-domain",
-                              "cc-by-4.0",
-                              "cc-by-sa-4.0",
-                              "cc-by-nc-4.0",
-                              "unsplash",
-                              "permission",
-                              "other"
-                            ],
-                            "x-strapi": { "type": "enumeration" }
-                          },
-                          "licenseUrl": {
-                            "anyOf": [
-                              {
-                                "type": "string",
-                                "pattern": "^https?:\\/\\/\\S+$",
-                                "x-strapi": { "type": "string" }
-                              },
-                              { "type": "null" }
-                            ]
-                          },
-                          "modifications": {
-                            "anyOf": [
-                              { "type": "string", "x-strapi": { "type": "string" } },
-                              { "type": "null" }
-                            ]
-                          }
-                        },
-                        "required": ["kind", "license"],
-                        "x-strapi": {
-                          "type": "component",
-                          "component": "shared.image-credit",
-                          "repeatable": false
-                        }
-                      },
-                      { "type": "null" }
-                    ]
-                  }
-                },
-                "required": ["file"]
-              },
-              "x-strapi": { "type": "component", "component": "shared.slide", "repeatable": true }
-            },
-            { "type": "null" }
-          ]
-        },
-        "files": {
-          "anyOf": [
-            {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "properties": { "url": { "type": "string" }, "mime": { "type": "string" } },
-                "required": ["url", "mime"],
-                "additionalProperties": {}
-              },
-              "x-strapi": { "type": "media", "multiple": true, "allowedTypes": ["images"] }
-            },
-            { "type": "null" }
-          ]
-        },
-        "ratio": {
-          "anyOf": [
-            {
-              "type": "string",
-              "enum": ["16:9", "4:3", "1:1", "auto"],
-              "x-strapi": { "type": "enumeration" },
-              "default": "16:9"
-            },
-            { "type": "null" }
-          ]
-        }
-      },
-      "x-strapi": { "type": "component", "component": "shared.slider", "repeatable": false }
     },
     "playground": {
       "type": "object",

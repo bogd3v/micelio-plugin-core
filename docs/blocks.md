@@ -2,7 +2,7 @@
 
 The blocks a page is made of, as a contract ([ADR-0018](https://github.com/bogd3v/micelio/blob/main/docs/adr/0018-blocks-as-a-contract.md)): each block has a stable `id`, the `schema` of the Strapi component that stores its content, its presentation `options`, its `cost` and its `static` alternative, and optionally the `module` of `site.modules` it needs. The catalogue is the builder's palette and the theme creator's reference.
 
-The first catalogue was the 19 blocks of ADR-0018, section 6, read from `micelio-cms` `v0.4.0`; it has 21 now: `rich-text` (`section.rich-text`, the page's Markdown section) left it and `prose` (`shared.rich-text`) is the one Markdown block, allowed in a page and in an article ([Prose](#prose), micelio-cms#445), `reusable` (`section.reusable`) references a reusable block ([Reusable](#reusable), ADR-0022), `code` (`shared.code`) shows code with a file name, highlighted lines and a caption ([Code](#code), micelio-cms#448), and `table` (`shared.table`) is a table of data with a caption and header cells ([Table](#table), micelio-cms#449). It changes no block's content: the components stay in `micelio-cms` until the cut-over of release line 0.7. The presentation options of the vocabulary ([below](#presentation-options)) are the one addition.
+The first catalogue was the 19 blocks of ADR-0018, section 6, read from `micelio-cms` `v0.4.0`; it has 20 now: `rich-text` (`section.rich-text`, the page's Markdown section) left it and `prose` (`shared.rich-text`) is the one Markdown block, allowed in a page and in an article ([Prose](#prose), micelio-cms#445), `slider` (`shared.slider`) left it for the `slider` variant of `gallery`, which takes captions and credits and is allowed in both zones ([Gallery](#gallery), micelio-cms#446), `reusable` (`section.reusable`) references a reusable block ([Reusable](#reusable), ADR-0022), `code` (`shared.code`) shows code with a file name, highlighted lines and a caption ([Code](#code), micelio-cms#448), and `table` (`shared.table`) is a table of data with a caption and header cells ([Table](#table), micelio-cms#449). It changes no block's content: the components stay in `micelio-cms` until the cut-over of release line 0.7. The presentation options of the vocabulary ([below](#presentation-options)) are the one addition.
 
 ## Where it lives
 
@@ -35,7 +35,7 @@ A block's `options` are a closed set of presentation values (ADR-0018, section 1
 | `density`      | **`comfortable`**, `compact`                      | `feature-grid`, `gallery`, `logo-cloud`, `testimonials`, `faq`, `post-list`                  |
 | `align`        | **`start`**, `center` (there is no `end`)         | `quote` and the thirteen page sections other than `reusable`                                 |
 | `tone`         | **`default`**, `raised`, `accent`                 | the thirteen page sections other than `reusable`                                             |
-| `ratio`        | **`16:9`**, `4:3`, `1:1`, `auto`                  | `media`, `slider`, `media-showcase`                                                          |
+| `ratio`        | **`16:9`**, `4:3`, `1:1`, `auto`                  | `media`, `media-showcase`                                                                    |
 | `height`       | `s`, **`m`**, `l`, `full`                         | `hero`, `scene`, `playground`                                                                |
 | `iconStyle`    | **`outline`**, `filled`                           | every block with an icon field ([Icons](#icons)): `hero`, `media-showcase`, `pricing`, `cta` |
 | `iconPosition` | **`start`**, `end`, `only`                        | no block: a field of the `section.link` part ([Link](#link))                                 |
@@ -89,7 +89,7 @@ The twelve sections whose renderer uses `SectionHead` (`hero`, `feature-grid`, `
 
 ## Groups
 
-Every page section (the blocks whose `group` is `section`, `reusable` included) has an optional `group` key, the part `section.group` with two required fields: `groupId`, an opaque string unique in the page, and `tone`, a value of the `tone` option (`default`, `raised`, `accent`) with no default (ADR-0022, section 2). Consecutive blocks that share a `groupId` form one band on the surface of its `tone`; the sequence stays one flat list, so a block keeps its `blockId` and position (ADR-0019 is unaffected). Groups are one level: a block has one key, so a member is never a group. The article blocks and `prose` take no key. Adding it is a MINOR of the contract; a block without it renders as before.
+Every page section (the blocks whose `group` is `section`, `reusable` included, and `gallery`, a `section.*` component in both zones) has an optional `group` key, the part `section.group` with two required fields: `groupId`, an opaque string unique in the page, and `tone`, a value of the `tone` option (`default`, `raised`, `accent`) with no default (ADR-0022, section 2). Consecutive blocks that share a `groupId` form one band on the surface of its `tone`; the sequence stays one flat list, so a block keeps its `blockId` and position (ADR-0019 is unaffected). Groups are one level: a block has one key, so a member is never a group. The article blocks, `prose`, `code` and `table` take no key; `gallery` keeps its key in an article too, since it is one component. Adding it is a MINOR of the contract; a block without it renders as before.
 
 **Validation at save.** On `create`, `update` and `clone` the plugin refuses with `blockGroupInvalid` ([`docs/api.md`](api.md#errors)) a save where a `groupId` appears in two separate runs (a block of another group, of none, or a host's own component sits between its members, or it is in two zones) or two members of one `groupId` set different `tone`s; the problem detail names the position of the refused block and the earlier member. A key that is absent, `null` or has an empty `groupId` makes no member. A group of one is valid, so removing a block never makes a save fail. A member's own `tone` option is ignored while it is in the group, not refused: it keeps its value. The dry run and the apply of an import check it too. Stored content is not re-checked.
 
@@ -108,6 +108,14 @@ Its `cost` is not measured yet (the renderer is the third pull request of miceli
 **Cells at save.** On `create`, `update` and `clone`, and in the dry run and the apply of an import, the plugin refuses with `tableCellsInvalid` ([`docs/api.md`](api.md#errors)) a row whose number of cells is not the number of the block's columns, naming the row. A `cells` that is `null`, absent or not a list is a row of no cells, and a block with no `columns` has none. A block with no rows, or with no `rows` at all, is accepted.
 
 Its `cost` is not measured yet (the renderer is the third pull request of micelio-cms#449): it declares that of `pricing`, whose `table` variant renders a table too, until `npm run perf` of `micelio` measures it.
+
+## Gallery
+
+`gallery` (`section.gallery`) is images with their captions and credits, allowed in a page's zone and in an article's (its `group` is `both`; micelio-cms#446). It absorbs `slider` (`shared.slider`), which left the catalogue: its layout is the `slider` variant (`grid`, `masonry`, `slider`; default `grid`). `items` replaces the bare `images` list: a required, repeatable `shared.slide`, each with a required image `file`, a `caption` and a `credit` (`shared.image-credit`). `shared.slider` and `images` stay registered in `micelio-cms` for one release, emptied by its boot migration, and the plugin no longer knows them (no block setting, cost line or palette entry for `slider`). Removing a block and replacing a field is a MAJOR of the contract (ADR-0018, section 2).
+
+It renders the `lightbox` island (budget `lightbox`, kind `media`), opened from a thumbnail. Its static alternative is `items`: every image is a link to its file, with its caption and credit, so the page is complete without JavaScript, and the `slider` variant shows its first slide until its controls are hydrated. A page whose gallery has no items is refused at send to review, publish and republish with `islandAlternativeMissing` ([Islands](#islands)).
+
+Its `cost` is not measured yet (the renderer and the island are the third pull request of micelio-cms#446). One renderer draws both layouts, so it declares the CSS and JS of the old `gallery` and `slider` added (1970 B and 3866 B), and the island the JS of `slider` (2615 B, 2.6 kB, so it loads in view), which also shows one image at a time with its caption, until `npm run perf` of `micelio` measures them.
 
 ## Reusable
 
@@ -132,8 +140,8 @@ registry, its `budget`, the `js` it loads, and three more things the editor sees
 checks (the badge of [the builder](guide/builder.md)):
 
 - **`kind`**: `3d`, `runtime`, `media`, `diagram` or `data`, one icon each. Today `scene` is
-  `3d` and `playground` is `runtime`; the other kinds are in the vocabulary and no block declares
-  them yet.
+  `3d`, `playground` is `runtime` and `gallery` is `media` (its `lightbox`); the other kinds are in
+  the vocabulary and no block declares them yet.
 - **`loadKb`**: what the island loads once it is used, in kB (its script and the runtime's files; a
   model the editor picks is content and not counted). Above 1024 kB (`ON_CLICK_ABOVE_KB`) the island
   loads on a click, below it when it scrolls into view. The frontend applies the rule
@@ -199,7 +207,7 @@ Each block's JSON Schema describes its content as the content API answers it, it
 | `component`, with `component` and `repeatable`          | The part's object, or a list of them with `minItems`, `maxItems`                |
 | `customField`, with `customField: plugin::micelio.icon` | A string: a name of the icon catalogue, with `x-micelio-icon` ([Icons](#icons)) |
 
-`default` is Strapi's default, filled in when an entry is created. `test/blocks.test.ts` reads every schema back as Strapi attributes (`contract/strapi.ts`) and compares them, less the options of the vocabulary that `v0.4.0` does not store yet, with the component JSON of `micelio-cms` in `test/fixtures/micelio-cms-components-with-ids.json`: the components of `v0.4.0` plus the `blockId` and `itemId` attributes as `micelio-cms` stores them since #477 (its `source` names the commit and the tag it derives from). That fixture is test data, never registered as a component; a catalogue update regenerates it from the new tag in the same pull request:
+`default` is Strapi's default, filled in when an entry is created. `test/blocks.test.ts` reads every schema back as Strapi attributes (`contract/strapi.ts`) and compares them, less the options of the vocabulary that `v0.4.0` does not store yet and the field `micelio-cms` keeps retired for one release (`images` of `section.gallery`), with the component JSON of `micelio-cms` in `test/fixtures/micelio-cms-components-with-ids.json`: the components of `v0.4.0` plus the `blockId` and `itemId` attributes as `micelio-cms` stores them since #477 (its `source` names the commit and the tag it derives from). That fixture is test data, never registered as a component; a catalogue update regenerates it from the new tag in the same pull request:
 
 ```bash
 node test/fixtures/micelio-cms-components.mjs <micelio-cms checkout> <tag>
@@ -257,7 +265,7 @@ The measurement of 2026-10-23, in gzip bytes:
 | `slider`         | 1545          | 1545           | 2601         | 2615          |
 | `playground`     | 633           | 633            | 1757         | 1758          |
 
-`prose` carries the Markdown styles (`.myc-prose`, code blocks, callouts), which an article page loads anyway. A higher declared cost is a PATCH with the reason and the numbers (ADR-0018, section 2).
+`prose` carries the Markdown styles (`.myc-prose`, code blocks, callouts), which an article page loads anyway. `slider` is no block any more ([Gallery](#gallery)); its row is that measurement. A higher declared cost is a PATCH with the reason and the numbers (ADR-0018, section 2).
 
 <!-- blocks:reference:start (npm run blocks:generate) -->
 
@@ -276,12 +284,11 @@ The measurement of 2026-10-23, in gzip bytes:
 | `cta`            | `section.cta`            | `banner`, `card`                  | `layout`, `align`, `tone`, `iconStyle`           | 483          | 803         | No                     |
 | `post-list`      | `section.post-list`      | `cards`, `list`, `featured`       | `columns`, `density`, `align`, `tone`            | 376          | 768         | No                     |
 | `newsletter`     | `section.newsletter`     | `inline`, `card`                  | `align`, `tone`                                  | 763          | 1822        | No                     |
-| `gallery`        | `section.gallery`        | `grid`, `masonry`                 | `width`, `density`, `align`, `tone`              | 425          | 1251        | No                     |
+| `gallery`        | `section.gallery`        | `grid`, `masonry`, `slider`       | `width`, `density`, `align`, `tone`              | 1970         | 3866        | `lightbox` (media)     |
 | `scene`          | `section.scene`          | `background`, `inline`            | `align`, `tone`, `height`                        | 601          | 1303        | `scene` (3d)           |
 | `prose`          | `shared.rich-text`       |                                   |                                                  | 1895         | 610         | No                     |
 | `quote`          | `shared.quote`           |                                   | `width`, `align`                                 | 293          | 259         | No                     |
 | `media`          | `shared.media`           |                                   | `width`, `ratio`                                 | 543          | 1400        | No                     |
-| `slider`         | `shared.slider`          |                                   | `ratio`                                          | 1545         | 2615        | No                     |
 | `playground`     | `shared.playground`      |                                   | `height`                                         | 633          | 1758        | `playground` (runtime) |
 | `code`           | `shared.code`            |                                   | `width`                                          | 1895         | 610         | No                     |
 | `table`          | `shared.table`           |                                   | `width`, `density`                               | 805          | 1186        | No                     |
@@ -534,24 +541,26 @@ The measurement of 2026-10-23, in gzip bytes:
 
 ### `gallery`
 
-- **Component:** `section.gallery` (page sections)
+- **Component:** `section.gallery` (page sections, and article and About blocks)
 - **Options:**
-  - `variant`: `grid`, `masonry`; default `grid`
+  - `variant`: `grid`, `masonry`, `slider`; default `grid`
   - `width`: `prose`, `wide`, `full`; default `prose`
   - `density`: `comfortable`, `compact`; default `comfortable`
   - `align`: `start`, `center`; default `start`
   - `tone`: `default`, `raised`, `accent`; default `default`
-- **Cost:** 425 B of CSS and 1251 B of JS, gzip
-- **Static:** Itself: the block needs no JavaScript.
+- **Cost:** 1970 B of CSS and 3866 B of JS, gzip; the `lightbox` island (budget `lightbox`) loads 2615 B of JS, gzip, once used
+- **Island:** `media`; loads 2.6 kB once used, when it scrolls into view
+- **Static alternative needs:** `items`, filled in before the page is sent to review
+- **Static:** Every image as a link to its file, with its caption and credit; the `slider` variant shows its first slide, and its controls work once hydrated. The lightbox opens from a thumbnail once the island loads.
 
-| Field     | Type                    | Required | Details |
-| --------- | ----------------------- | -------- | ------- |
-| `blockId` | string                  | No       |         |
-| `eyebrow` | string                  | No       |         |
-| `anchor`  | string                  | No       |         |
-| `title`   | string                  | No       |         |
-| `images`  | media, several (images) | Yes      |         |
-| `group`   | `section.group`         | No       |         |
+| Field     | Type                       | Required | Details |
+| --------- | -------------------------- | -------- | ------- |
+| `blockId` | string                     | No       |         |
+| `eyebrow` | string                     | No       |         |
+| `anchor`  | string                     | No       |         |
+| `title`   | string                     | No       |         |
+| `items`   | `shared.slide`, repeatable | Yes      |         |
+| `group`   | `section.group`            | No       |         |
 
 ### `scene`
 
@@ -620,20 +629,6 @@ The measurement of 2026-10-23, in gzip bytes:
 | `file`    | media (images, files, videos) | No       |         |
 | `caption` | text                          | No       |         |
 | `credit`  | `shared.image-credit`         | No       |         |
-
-### `slider`
-
-- **Component:** `shared.slider` (article and About blocks)
-- **Options:**
-  - `ratio`: `16:9`, `4:3`, `1:1`, `auto`; default `16:9`
-- **Cost:** 1545 B of CSS and 2615 B of JS, gzip
-- **Static:** The first slide, with its caption and credit; the controls work once hydrated.
-
-| Field     | Type                       | Required | Details |
-| --------- | -------------------------- | -------- | ------- |
-| `blockId` | string                     | No       |         |
-| `items`   | `shared.slide`, repeatable | No       |         |
-| `files`   | media, several (images)    | No       |         |
 
 ### `playground`
 
@@ -801,7 +796,7 @@ Nested in `testimonials`.
 
 ### `shared.image-credit`
 
-Nested in `media`, `slider`.
+Nested in `gallery`, `media`.
 
 | Field           | Type        | Required | Details                                                                                                            |
 | --------------- | ----------- | -------- | ------------------------------------------------------------------------------------------------------------------ |
@@ -816,7 +811,7 @@ Nested in `media`, `slider`.
 
 ### `shared.slide`
 
-Nested in `slider`.
+Nested in `gallery`.
 
 | Field     | Type                  | Required | Details |
 | --------- | --------------------- | -------- | ------- |
