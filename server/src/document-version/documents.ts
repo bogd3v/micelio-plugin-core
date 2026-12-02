@@ -11,8 +11,11 @@ type Params = Record<string, unknown> & { documentId?: string; locale?: string }
 const held = new AsyncLocalStorage<Set<string>>()
 const queues = new Map<string, Promise<unknown>>()
 
-/** Runs `task` after the earlier tasks of `key` finished, one at a time. */
-async function inTurn<T>(key: string, task: () => Promise<T>): Promise<T> {
+/**
+ * Runs `task` after the earlier tasks of `key` finished, one at a time; a task that nests another of
+ * the same key does not wait for itself. The key of a document is `<uid>|<documentId>`.
+ */
+export async function inTurn<T>(key: string, task: () => Promise<T>): Promise<T> {
   const mine = held.getStore() ?? new Set<string>()
   if (mine.has(key)) return task()
   const previous = queues.get(key) ?? Promise.resolve()

@@ -1,9 +1,14 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AddressInfo } from 'node:net'
 import type { Core, UID } from '@strapi/strapi'
 import { SITE_UID } from '../../server/src/constants/site'
 import { THEME_ACTIVATION_UID, THEMES_MANAGE_PERMISSION } from '../../server/src/constants/themes'
-import type { ThemesAnswer, ThemePin } from '../../server/src/types/themes'
+import type {
+  ThemeInstallActivationAnswer,
+  ThemeListAnswer,
+  ThemesAnswer,
+  ThemePin,
+} from '../../server/src/types/themes'
 import { closedOrigin } from './frontend'
 import { cleanupStrapi, setupStrapi } from './harness'
 import { newThemeBehaviour, startThemeSite, type ThemeSite } from './theme-site'
@@ -80,6 +85,29 @@ describe('the themes routes', () => {
     }
   }
 
+  async function installedOf(slug: string): Promise<ThemePin[]> {
+    const row = (await strapi.db.query(SITE_UID).findOne({
+      where: { slug },
+      populate: { theme: { populate: { installed: true } } },
+    })) as { theme: { installed: ThemePin[] } | null }
+    return (row.theme?.installed ?? []).map(({ themeId, themeVersion, themeDigest }) => ({
+      themeId,
+      themeVersion,
+      themeDigest,
+    }))
+  }
+
+  /** The pin the stub's registry gives a theme. */
+  function registryPin(id: string): ThemePin {
+    const { version, digest } = frontend.themes.behaviour.catalogue.registry!.find(
+      (theme) => theme.id === id
+    )!.versions[0]!
+    return { themeId: id, themeVersion: version, themeDigest: digest }
+  }
+
+  const read = async () =>
+    ((await (await call('/micelio/themes')).json()) as { data: ThemesAnswer }).data
+
   async function setPin(slug: string, theme: Record<string, unknown> | null): Promise<void> {
     const { documentId } = await siteRow(slug)
     await strapi
@@ -107,6 +135,7 @@ describe('the themes routes', () => {
     const behaviour = newThemeBehaviour()
     // The stub's switch reads the default site's pin, as the frontend reads its site settings.
     behaviour.readPin = async () => pinOf('default')
+    behaviour.readInstalled = async () => installedOf('default')
     frontend = await startThemeSite(behaviour)
     unreachable = await closedOrigin()
     const sites = strapi.documents(SITE_UID as UID.ContentType)
@@ -135,6 +164,12 @@ describe('the themes routes', () => {
     await login('strapi-super-admin')
     frontend.themes.behaviour.isDown = false
     await strapi.db.query(THEME_ACTIVATION_UID as UID.ContentType).deleteMany({})
+    await setPin('default', null)
+  })
+
+  // The list is cleared here, before the next test empties the log: clearing it is a change it records.
+  afterEach(async () => {
+    frontend.themes.behaviour.installs = {}
     await setPin('default', null)
   })
 
@@ -543,5 +578,377 @@ describe('the themes routes', () => {
     await login('strapi-super-admin')
     expect((await call('/micelio/themes/revert', {})).status).toBe(200)
     expect(await logRows()).toHaveLength(rows + 1)
+  })
+
+  it("adds a data-only theme of the registry to the site's installed list as a Super Admin, records it, and reads it with the state the frontend reports", async () => {
+    await setPin('default', {
+      themeId: 'bogota',
+      defaultMode: 'dark',
+      accentOverrides: [{ mode: 'light', color: '#123456' }],
+    })
+    const sendero = registryPin('sendero')
+    frontend.themes.behaviour.installs['sendero@2.1.0'] = {
+      state: 'installing',
+      reason: null,
+      retryable: false,
+    }
+    const info = vi.spyOn(strapi.log, 'info')
+    const response = await call('/micelio/themes/add', { id: 'sendero', version: '2.1.0' })
+    const lines = info.mock.calls
+      .map(([line]) => String(line))
+      .filter((line) => line.includes('theme'))
+    info.mockRestore()
+    expect(response.status).toBe(200)
+    expect(((await response.json()) as { data: ThemeListAnswer }).data).toEqual({
+      site: 'default',
+      pin: sendero,
+      installed: [sendero],
+    })
+    expect(await installedOf('default')).toEqual([sendero])
+    // Nothing else of the component changes: the theme is installed, not activated.
+    const { theme } = await siteRow('default')
+    expect(theme).toMatchObject({
+      themeId: 'bogota',
+      defaultMode: 'dark',
+      accentOverrides: [{ mode: 'light', color: '#123456' }],
+    })
+
+    // Who, when and which pin.
+    const superAdmin = (await strapi.db
+      .query('admin::user')
+      .findOne({ where: { email: superAdminEmail } })) as { id: number }
+    const empty = { themeId: null, themeVersion: null, themeDigest: null }
+    const rows = await logRows()
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({
+      action: 'add',
+      pinBefore: empty,
+      pinAfter: sendero,
+      adminUserId: superAdmin.id,
+      site: { slug: 'default' },
+    })
+    expect(Number.isNaN(Date.parse(rows[0]!.createdAt))).toBe(false)
+    expect(lines).toEqual([
+      `[micelio] added theme sendero@2.1.0 to the installed themes of site default, admin user ${superAdmin.id}`,
+    ])
+
+    // The read joins the list with what the frontend reports, whatever it is.
+    expect((await read()).installed).toEqual([
+      { pin: sendero, state: 'installing', reason: null, retryable: false },
+    ])
+    const failed = { state: 'failed', reason: 'the registry did not answer', retryable: true }
+    frontend.themes.behaviour.installs['sendero@2.1.0'] = failed as never
+    expect((await read()).installed).toEqual([{ pin: sendero, ...failed }])
+    frontend.themes.behaviour.installs = {}
+    expect((await read()).installed).toMatchObject([{ pin: sendero, state: 'installed' }])
+
+    // A theme already on the list: the same answer, nothing written.
+    const again = await call('/micelio/themes/add', { id: 'sendero', version: '2.1.0' })
+    expect(((await again.json()) as { data: ThemeListAnswer }).data.installed).toEqual([sendero])
+    expect(await logRows()).toHaveLength(1)
+
+    const removed = await call('/micelio/themes/remove', { id: 'sendero', version: '2.1.0' })
+    expect(((await removed.json()) as { data: ThemeListAnswer }).data).toEqual({
+      site: 'default',
+      pin: sendero,
+      installed: [],
+    })
+    expect(await installedOf('default')).toEqual([])
+    expect((await logRows())[1]).toMatchObject({
+      action: 'remove',
+      pinBefore: sendero,
+      pinAfter: empty,
+      adminUserId: superAdmin.id,
+    })
+  })
+
+  it('refuses each change of the installed list the rules forbid with its code, and writes nothing', async () => {
+    const refused = async (path: string, body: unknown, status: number, code: string) => {
+      const list = await installedOf('default')
+      const rows = (await logRows()).length
+      const response = await call(path, body)
+      expect([response.status, code], JSON.stringify(body)).toEqual([status, code])
+      expect(response.headers.get('content-type')).toContain('application/problem+json')
+      expect(await response.json()).toMatchObject({ status, code })
+      expect(await installedOf('default')).toEqual(list)
+      expect(await logRows()).toHaveLength(rows)
+    }
+    const add = '/micelio/themes/add'
+    const remove = '/micelio/themes/remove'
+    await refused(add, { id: 'mosaico', version: '0.9.0' }, 409, 'themeRebuildRequired')
+    await refused(add, { id: 'sendero', version: '9.9.9' }, 404, 'themeUnknown')
+    await refused(add, { id: 'starter', version: '1.2.0' }, 409, 'themeBuiltIn')
+    await refused(remove, { id: 'sendero', version: '2.1.0' }, 404, 'themeNotListed')
+    await refused(
+      add,
+      { site: 'nowhere', id: 'sendero', version: '2.1.0' },
+      404,
+      'themeSiteNotFound'
+    )
+    for (const body of [
+      {},
+      { id: 'sendero' },
+      { id: 'Sendero', version: '2.1.0' },
+      { id: 'sendero', version: '^2.1.0' },
+      { id: 'sendero', version: '2.1.0', site: 3 },
+    ]) {
+      await refused(add, body, 400, 'themeRequestInvalid')
+    }
+
+    // The list is full: eight pins, and the ninth refused.
+    await login('strapi-super-admin')
+    const eight = Array.from({ length: 8 }, (_, position) => ({
+      themeId: `theme-${position}`,
+      themeVersion: '1.0.0',
+      themeDigest: `sha256:${String(position).repeat(64)}`,
+    }))
+    await setPin('default', { installed: eight })
+    await refused(add, { id: 'sendero', version: '2.1.0' }, 409, 'themeListFull')
+
+    // The active theme, then the one a revert goes back to; once neither, it leaves.
+    const sendero = registryPin('sendero')
+    await setPin('default', { ...sendero, installed: [sendero] })
+    await refused(remove, { id: 'sendero', version: '2.1.0' }, 409, 'themeActive')
+    expect((await call('/micelio/themes/activate', { id: 'bogota' })).status).toBe(200)
+    expect(await installedOf('default')).toEqual([sendero])
+    await refused(remove, { id: 'sendero', version: '2.1.0' }, 409, 'themePrevious')
+    // A change of the list is not an activation: the revert is still offered, and the theme still held.
+    expect((await call(add, { id: 'starter', version: '1.3.0' })).status).toBe(200)
+    expect((await read()).revert?.pin).toEqual(sendero)
+    await refused(remove, { id: 'sendero', version: '2.1.0' }, 409, 'themePrevious')
+    expect((await call('/micelio/themes/activate', { id: 'starter' })).status).toBe(200)
+    expect((await call(remove, { id: 'sendero', version: '2.1.0' })).status).toBe(200)
+    expect(await installedOf('default')).toEqual([registryPin('starter')])
+  })
+
+  it('answers 403 to an Editor and 401 to a full-access API token on add and remove, and stores nothing', async () => {
+    const sendero = registryPin('sendero')
+    await setPin('default', { installed: [sendero] })
+    const rows = (await logRows()).length
+    const { accessKey } = (await strapi.service('admin::api-token').create({
+      name: 'full',
+      type: 'full-access',
+      lifespan: null,
+    })) as { accessKey: string }
+    for (const [path, body] of [
+      ['/micelio/themes/add', { id: 'starter', version: '1.3.0' }],
+      ['/micelio/themes/remove', { id: 'sendero', version: '2.1.0' }],
+      ['/micelio/themes/install-and-activate', { id: 'sendero', version: '2.1.0' }],
+    ] as const) {
+      const editor = await call(path, body, 'strapi-editor')
+      expect(editor.status, path).toBe(403)
+      expect(await editor.json()).toMatchObject({ code: 'themesForbidden' })
+      const token = await fetch(`${base}${path}`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${accessKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+      expect(token.status, path).toBe(401)
+    }
+
+    // The content API reads sites with that token, and has no route that writes one.
+    const { documentId } = await siteRow('default')
+    const headers = { Authorization: `Bearer ${accessKey}`, 'Content-Type': 'application/json' }
+    expect((await fetch(`${base}/api/micelio/sites`, { headers })).status).toBe(200)
+    for (const [method, path] of [
+      ['POST', '/api/micelio/sites'],
+      ['PUT', `/api/micelio/sites/${documentId}`],
+      ['DELETE', `/api/micelio/sites/${documentId}`],
+    ] as const) {
+      const response = await fetch(`${base}${path}`, {
+        method,
+        headers,
+        ...(method === 'DELETE' ? {} : { body: JSON.stringify({ data: { theme: null } }) }),
+      })
+      expect([404, 405], `${method} ${path}`).toContain(response.status)
+    }
+    const writes = strapi.plugin('micelio').routes as unknown as Record<
+      string,
+      { type: string; routes: { method: string; handler: unknown }[] }
+    >
+    expect(
+      Object.values(writes)
+        .filter(({ type }) => type === 'content-api')
+        .flatMap(({ routes }) => routes)
+        .filter(({ method, handler }) => method !== 'GET' && String(handler).startsWith('site.'))
+    ).toEqual([])
+
+    expect(await installedOf('default')).toEqual([sendero])
+    expect(await pinOf('default')).toEqual({ themeId: null, themeVersion: null, themeDigest: null })
+    expect(await logRows()).toHaveLength(rows)
+  })
+
+  it('refuses a Content Manager save by an Editor that changes the installed list, and stores nothing', async () => {
+    const sendero = registryPin('sendero')
+    const { documentId } = await siteRow('default')
+    await setPin('default', { themeId: 'bogota', installed: [sendero] })
+    const rows = (await logRows()).length
+    // An Editor who may edit every field of a site: what stops the save is the list, not the role.
+    const role = (await strapi.db
+      .query('admin::role')
+      .findOne({ where: { code: 'strapi-editor' } })) as { id: number }
+    const fields = [
+      'name',
+      'theme.themeId',
+      'theme.defaultMode',
+      'theme.accentOverrides.mode',
+      'theme.accentOverrides.color',
+      'theme.installed.themeId',
+      'theme.installed.themeVersion',
+      'theme.installed.themeDigest',
+    ]
+    const created: { id: number }[] = []
+    for (const action of ['read', 'update']) {
+      created.push(
+        await strapi.db.query('admin::permission').create({
+          data: {
+            action: `plugin::content-manager.explorer.${action}`,
+            subject: SITE_UID,
+            properties: { fields, locales: ['en'] },
+            conditions: [],
+            actionParameters: {},
+            role: role.id,
+          },
+        })
+      )
+    }
+    const save = (data: Record<string, unknown>) =>
+      fetch(`${base}/content-manager/collection-types/${SITE_UID}/${documentId}?locale=en`, {
+        method: 'PUT',
+        headers: {
+          Authorization: `Bearer ${tokens['strapi-editor']}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(data),
+      })
+    try {
+      // The list as stored, and a save that names none: both kept, and the rest of the save written.
+      for (const theme of [
+        { themeId: 'bogota', defaultMode: 'dark', installed: [sendero] },
+        { themeId: 'bogota', defaultMode: 'light' },
+      ]) {
+        expect((await save({ theme })).status).toBe(200)
+        expect((await siteRow('default')).theme?.defaultMode).toBe(theme.defaultMode)
+        expect(await installedOf('default')).toEqual([sendero])
+      }
+      const lienzo = { ...sendero, themeId: 'lienzo' }
+      for (const theme of [
+        { themeId: 'bogota', defaultMode: 'dark', installed: [] },
+        { themeId: 'bogota', defaultMode: 'dark', installed: [sendero, registryPin('starter')] },
+        { themeId: 'bogota', defaultMode: 'dark', installed: [lienzo] },
+        { themeId: 'bogota', defaultMode: 'dark', installed: [sendero, sendero] },
+        null,
+      ]) {
+        const response = await save({ theme })
+        expect(response.status, JSON.stringify(theme)).toBe(403)
+        expect(await response.json()).toMatchObject({
+          error: { details: { code: 'themesForbidden' } },
+        })
+        expect(await installedOf('default')).toEqual([sendero])
+        expect((await siteRow('default')).theme?.defaultMode).toBe('light')
+      }
+      expect(await logRows()).toHaveLength(rows)
+    } finally {
+      await strapi.db
+        .query('admin::permission')
+        .deleteMany({ where: { id: { $in: created.map(({ id }) => id) } } })
+    }
+  })
+
+  it('installs and activates a registry theme: adds the pin and switches only once the frontend reports it installed', async () => {
+    await setPin('default', { themeId: 'bogota' })
+    const sendero = registryPin('sendero')
+    const bogota = { themeId: 'bogota', themeVersion: null, themeDigest: null }
+    const run = async () => {
+      const response = await call('/micelio/themes/install-and-activate', {
+        id: 'sendero',
+        version: '2.1.0',
+      })
+      expect(response.status).toBe(200)
+      return ((await response.json()) as { data: ThemeInstallActivationAnswer }).data
+    }
+    // The frontend reports a pin only after it was added: the first call cannot switch.
+    expect(await run()).toEqual({
+      site: 'default',
+      theme: { pin: sendero, state: 'unknown', reason: null, retryable: false },
+      isActivated: false,
+    })
+    expect(await installedOf('default')).toEqual([sendero])
+    expect(await pinOf('default')).toEqual(bogota)
+
+    const failed = { state: 'failed', reason: 'the registry did not answer', retryable: true }
+    for (const install of [{ state: 'installing', reason: null, retryable: false }, failed]) {
+      frontend.themes.behaviour.installs['sendero@2.1.0'] = install as never
+      expect(await run()).toEqual({
+        site: 'default',
+        theme: { pin: sendero, ...install },
+        isActivated: false,
+      })
+      expect(await pinOf('default')).toEqual(bogota)
+    }
+    expect((await logRows()).map(({ action }) => action)).toEqual(['add'])
+
+    frontend.themes.behaviour.installs = {}
+    expect(await run()).toMatchObject({ theme: { state: 'installed' }, isActivated: true })
+    expect(await pinOf('default')).toEqual(sendero)
+    expect(await installedOf('default')).toEqual([sendero])
+    const data = await read()
+    expect(data.status?.active.id).toBe('sendero')
+    expect(data.revert).toEqual({ pin: bogota, isInstalled: true })
+    // Already active: nothing is written, and the revert still goes back to the theme before it.
+    expect(await run()).toMatchObject({ isActivated: true })
+    const rows = await logRows()
+    expect(rows.map(({ action, pinAfter }) => [action, pinAfter])).toEqual([
+      ['add', sendero],
+      ['activate', sendero],
+    ])
+    expect(rows[1]!.adminUserId).toBe(rows[0]!.adminUserId)
+  })
+
+  it('with the frontend down, reads every installed pin as unknown, still adds and removes, and refuses activate with themesFrontendUnavailable', async () => {
+    // The frontend answered its catalogue once: the CMS keeps the index it checks a pin against.
+    expect((await read()).installed).toEqual([])
+    frontend.themes.behaviour.isDown = true
+    const sendero = registryPin('sendero')
+    const starter = registryPin('starter')
+    for (const { themeId: id, themeVersion: version } of [sendero, starter]) {
+      expect((await call('/micelio/themes/add', { id, version })).status).toBe(200)
+    }
+    const unknown = { state: 'unknown', reason: null, retryable: false }
+    const data = await read()
+    expect([data.status, data.catalogue]).toEqual([null, null])
+    expect(data.installed).toEqual([
+      { pin: sendero, ...unknown },
+      { pin: starter, ...unknown },
+    ])
+    // The rules hold without the frontend too.
+    const code = await call('/micelio/themes/add', { id: 'mosaico', version: '0.9.0' })
+    expect(await code.json()).toMatchObject({ code: 'themeRebuildRequired' })
+    expect((await call('/micelio/themes/remove', { id: 'starter', version: '1.3.0' })).status).toBe(
+      200
+    )
+    expect(await installedOf('default')).toEqual([sendero])
+
+    const rows = (await logRows()).length
+    for (const [path, body] of [
+      ['/micelio/themes/activate', { id: 'sendero', version: '2.1.0' }],
+      ['/micelio/themes/install-and-activate', { id: 'starter', version: '1.3.0' }],
+    ] as const) {
+      const refused = await call(path, body)
+      expect(refused.status, path).toBe(502)
+      expect(await refused.json()).toMatchObject({ code: 'themesFrontendUnavailable' })
+    }
+    expect(await installedOf('default')).toEqual([sendero])
+    expect(await pinOf('default')).toEqual({ themeId: null, themeVersion: null, themeDigest: null })
+    expect(await logRows()).toHaveLength(rows)
+
+    // A site whose frontend never answered an index: no pin can be checked, so none is added.
+    const shop = await call('/micelio/themes/add', {
+      site: 'shop',
+      id: 'sendero',
+      version: '2.1.0',
+    })
+    expect(shop.status).toBe(502)
+    expect(await shop.json()).toMatchObject({ code: 'themeIndexUnavailable' })
   })
 })

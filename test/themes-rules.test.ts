@@ -1,14 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import {
+  changesOf,
   EMPTY_PIN,
+  indexOf,
+  installedFrom,
   isPinInstalled,
   isSamePin,
   parseThemeCatalogue,
   parseThemeStatus,
   pinFrom,
   planActivation,
+  planAddition,
+  refusalOfList,
+  refusalOfRemoval,
+  withStates,
 } from '../server/src/themes/rules'
-import type { FrontendThemeStatus } from '../server/src/types/themes'
+import type { FrontendThemeStatus, ThemePin } from '../server/src/types/themes'
 import { newThemeBehaviour } from './strapi/theme-site'
 
 const DIGEST = `sha256:${'a'.repeat(64)}`
@@ -172,5 +179,124 @@ describe('the rules of the Themes page', () => {
     expect(parseThemeCatalogue(JSON.parse(JSON.stringify(full)))).toEqual(
       JSON.parse(JSON.stringify(full))
     )
+  })
+
+  it('refuses a code theme, a ninth pin, a version the index does not hold, and the removal of the active or the previous theme', () => {
+    const { catalogue } = newThemeBehaviour()
+    const index = indexOf(catalogue)
+    const digest = catalogue.registry!.find(({ id }) => id === 'sendero')!.versions[0]!.digest
+    const sendero = { themeId: 'sendero', themeVersion: '2.1.0', themeDigest: digest }
+    const pins = (count: number): ThemePin[] =>
+      Array.from({ length: count }, (_, position) => ({
+        themeId: `theme-${position}`,
+        themeVersion: '1.0.0',
+        themeDigest: DIGEST,
+      }))
+
+    expect(planAddition({ id: 'sendero', version: '2.1.0' }, pins(7), index)).toEqual({
+      pin: sendero,
+    })
+    expect(planAddition({ id: 'mosaico', version: '0.9.0' }, [], index)).toEqual({
+      refusal: 'themeRebuildRequired',
+    })
+    expect(planAddition({ id: 'sendero', version: '2.1.0' }, pins(8), index)).toEqual({
+      refusal: 'themeListFull',
+    })
+    expect(planAddition({ id: 'sendero', version: '9.9.9' }, [], index)).toEqual({
+      refusal: 'themeUnknown',
+    })
+    expect(planAddition({ id: 'nadie', version: '1.0.0' }, [], index)).toEqual({
+      refusal: 'themeUnknown',
+    })
+    // A version the registry says does not run on this core.
+    const stopped = structuredClone(index!)
+    stopped.themes.find(({ id }) => id === 'sendero')!.versions[0]!.runs = false
+    expect(planAddition({ id: 'sendero', version: '2.1.0' }, [], stopped)).toEqual({
+      refusal: 'themeUnknown',
+    })
+    // A version the registry has yanked still runs, and is not added; one already on the list stays.
+    const yanked = structuredClone(catalogue)
+    yanked.registry!.find(({ id }) => id === 'sendero')!.versions[0]!.status = 'yanked'
+    expect(planAddition({ id: 'sendero', version: '2.1.0' }, [], indexOf(yanked))).toEqual({
+      refusal: 'themeUnknown',
+    })
+    expect(planAddition({ id: 'sendero', version: '2.1.0' }, [sendero], indexOf(yanked))).toEqual({
+      pin: sendero,
+    })
+    // Built into the image at that version, whatever the index lists; another version is another theme.
+    expect(planAddition({ id: 'starter', version: '1.2.0' }, [], index)).toEqual({
+      refusal: 'themeBuiltIn',
+    })
+    expect(planAddition({ id: 'starter', version: '1.3.0' }, [], index)).toMatchObject({
+      pin: { themeId: 'starter', themeVersion: '1.3.0' },
+    })
+    // No index was ever read: nothing can be checked, and a theme already listed needs no check.
+    expect(planAddition({ id: 'sendero', version: '2.1.0' }, [], null)).toEqual({
+      refusal: 'themeIndexUnavailable',
+    })
+    expect(planAddition({ id: 'sendero', version: '2.1.0' }, [sendero], null)).toEqual({
+      pin: sendero,
+    })
+    expect(indexOf({ ...catalogue, registry: null })).toBeNull()
+
+    const other = pins(1)[0]!
+    expect(refusalOfRemoval(sendero, { active: sendero, previous: null })).toBe('themeActive')
+    expect(refusalOfRemoval(sendero, { active: other, previous: sendero })).toBe('themePrevious')
+    expect(refusalOfRemoval(sendero, { active: other, previous: null })).toBeNull()
+    expect(refusalOfRemoval(sendero, { active: EMPTY_PIN, previous: EMPTY_PIN })).toBeNull()
+  })
+
+  it('checks a list written whole by the same rules, and its digests', () => {
+    const { catalogue } = newThemeBehaviour()
+    const index = indexOf(catalogue)
+    const digest = catalogue.registry!.find(({ id }) => id === 'sendero')!.versions[0]!.digest
+    const sendero = { themeId: 'sendero', themeVersion: '2.1.0', themeDigest: digest }
+    const lienzo = { themeId: 'lienzo', themeVersion: '1.0.0', themeDigest: DIGEST }
+    const free = { active: EMPTY_PIN, previous: null }
+    const refusal = (before: ThemePin[], after: ThemePin[], held = free) =>
+      refusalOfList(before, after, index, held)?.refusal ?? null
+
+    expect(refusal([lienzo], [sendero, lienzo])).toBeNull()
+    expect(refusal([lienzo, sendero], [sendero])).toBeNull()
+    expect(refusal([lienzo], [], { ...free, active: lienzo })).toBe('themeActive')
+    expect(refusal([], [lienzo])).toBe('themeUnknown')
+    // The index holds the version, under another digest.
+    expect(refusal([], [{ ...sendero, themeDigest: DIGEST }])).toBe('themeUnknown')
+    expect(refusal([], [sendero, sendero])).toBe('themeRequestInvalid')
+    expect(refusal([lienzo], [lienzo, lienzo])).toBe('themeRequestInvalid')
+    expect(refusalOfList([], [lienzo], index, free)).toEqual({
+      refusal: 'themeUnknown',
+      pin: lienzo,
+    })
+    expect(changesOf([lienzo, sendero], [sendero, lienzo])).toEqual({ added: [], removed: [] })
+    expect(changesOf([lienzo], [sendero])).toEqual({ added: [sendero], removed: [lienzo] })
+  })
+
+  it("joins the installed list with the frontend's pins, and says unknown of a pin the status does not report", () => {
+    const sendero = { themeId: 'sendero', themeVersion: '2.1.0', themeDigest: DIGEST }
+    const reported = { id: 'sendero', version: '2.1.0', digest: DIGEST }
+    const failed = { state: 'failed', reason: 'the slot check failed', retryable: false }
+    const unknown = { pin: sendero, state: 'unknown', reason: null, retryable: false }
+    const read = (pins: unknown) => parseThemeStatus({ ...statusOf(), pins })
+
+    expect(withStates([sendero], read([{ ...reported, ...failed }]))).toEqual([
+      { pin: sendero, ...failed },
+    ])
+    expect(withStates([sendero], null)).toEqual([unknown])
+    // A frontend before bogd3v/micelio#1033 sends no pins; another digest is another package.
+    expect(statusOf()).not.toHaveProperty('pins')
+    expect(parseThemeStatus(statusOf())).not.toHaveProperty('pins')
+    expect(withStates([sendero], statusOf())).toEqual([unknown])
+    const others = [{ ...reported, digest: 'sha256:other', ...failed }]
+    expect(withStates([sendero], read(others))).toEqual([unknown])
+    // An entry of another shape is left out.
+    expect(read([7, { ...reported, state: 'ready' }, { id: 'sendero' }])?.pins).toEqual([])
+    expect(read([{ ...reported, state: 'installed' }])?.pins).toEqual([
+      { ...reported, state: 'installed', reason: null, retryable: false },
+    ])
+
+    expect(installedFrom({ installed: [{ id: 4, ...sendero }] })).toEqual([sendero])
+    expect(installedFrom({ installed: null })).toEqual([])
+    expect(installedFrom(null)).toEqual([])
   })
 })

@@ -189,6 +189,24 @@ export default (): Core.RouterInput => ({
     },
     {
       method: 'POST',
+      path: '/themes/add',
+      handler: 'themes.add',
+      config: { policies: ['admin::isAuthenticatedAdmin'] },
+    },
+    {
+      method: 'POST',
+      path: '/themes/remove',
+      handler: 'themes.remove',
+      config: { policies: ['admin::isAuthenticatedAdmin'] },
+    },
+    {
+      method: 'POST',
+      path: '/themes/install-and-activate',
+      handler: 'themes.installAndActivate',
+      config: { policies: ['admin::isAuthenticatedAdmin'] },
+    },
+    {
+      method: 'POST',
       path: '/preview/token',
       handler: 'preview.token',
       config: { policies: ['admin::isAuthenticatedAdmin'] },

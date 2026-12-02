@@ -13,7 +13,8 @@ The page shows to a role that may read the **Site** type in the Content Manager,
 admin API, as the edit view's does, so the rules of the sites (`server/src/sites/rules.ts`) and
 the role's field and locale permissions apply. It sends only the fields below: every other field
 of the site keeps its value, and the theme's pin (`themeId`, `themeVersion`, `themeDigest`) is
-sent back as it was read: the page never changes the theme.
+sent back as it was read: the page never changes the theme. Its list of installed themes is not
+sent, and the server keeps it.
 
 ## What it edits
 

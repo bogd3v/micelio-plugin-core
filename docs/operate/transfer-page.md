@@ -10,14 +10,14 @@ A role with **Export and import sites** (`plugin::micelio.transfer`, in Settings
 
 Choose the **Site** (one at a time). The checkboxes are:
 
-| Checkbox                    | Off means                                                                                                    |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Content                     | The content types are written with no documents                                                              |
-| Media files                 | No file in the archive, and no media attribute in the documents (an archive never points to a file it lacks) |
-| Site settings and theme pin | The site document keeps its identity (name, slug, hosts, `url`, locale, modules); no theme pin               |
-| Drafts and editorial state  | Only the documents that have a published version are written                                                 |
-| Subscribers and accounts    | (off by default) The types that declare personal data; the archive says `"personal": true`                   |
-| One per personal section    | (off by default) A sibling plugin's section with personal data, such as the fediverse's followers            |
+| Checkbox                    | Off means                                                                                                          |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Content                     | The content types are written with no documents                                                                    |
+| Media files                 | No file in the archive, and no media attribute in the documents (an archive never points to a file it lacks)       |
+| Site settings and theme pin | The site document keeps its identity (name, slug, hosts, `url`, locale, modules); no theme pin or installed themes |
+| Drafts and editorial state  | Only the documents that have a published version are written                                                       |
+| Subscribers and accounts    | (off by default) The types that declare personal data; the archive says `"personal": true`                         |
+| One per personal section    | (off by default) A sibling plugin's section with personal data, such as the fediverse's followers                  |
 
 API tokens, admin users, sessions and environment variables are never in an archive. Every export that holds personal data is logged (the site and the admin user's id, never their name or email).
 
@@ -29,4 +29,4 @@ Choose an archive under **Import into <site>**. The archive is checked whole, as
 
 **On an existing entry** is the policy (`existing` in [export.md](export.md)): **Skip** (the default) leaves what the site has, **Update** replaces it with the file's, **Keep both** adds the file's entries as new ones. Changing it runs the dry run again. An archive written from another site of this CMS has the same `documentId`s as that site's entries: only **Keep both** can import it, and the page says so.
 
-**Import n items** writes only with the policy of the last dry run. The import is one transaction and idempotent; the report (created, updated, skipped, media stored and reused) is kept in the site's history. The site's slug, default flag, name, hosts and `url` are never changed; with _Skip_ and _Keep both_ the rest of its settings are kept too, and _Update_ rewrites them.
+**Import n items** writes only with the policy of the last dry run. The import is one transaction and idempotent; the report (created, updated, skipped, media stored and reused) is kept in the site's history. The site's slug, default flag, name, hosts and `url` are never changed; with _Skip_ and _Keep both_ the rest of its settings are kept too, and _Update_ rewrites them, except the site's [installed themes](themes-page.md#installed-themes) when you do not hold **Change the theme of a site**: the site then keeps its own.

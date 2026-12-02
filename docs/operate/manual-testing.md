@@ -789,6 +789,15 @@ The page reads the frontend's theme status and catalogue, which only a `micelio`
 5. `docker compose -f compose.dev.yml logs cms | grep 'theme'` shows one `info` line for the activation and one for the revert. In **Content Manager → Site → Example Site → Theme**, **Theme id**, **Theme version** and **Theme digest** are empty again.
 6. On **Available in the registry**, a theme that ships code shows **Needs an image built with it** and the note on previewing it; its preview shows **Needs a rebuild** and no **Activate on Example Site**. Choose another site in **Site** (create one in the Content Manager): the page says that the frontend reads the default site's theme only.
 7. As a role without **Change the theme of a site** (Settings → Roles → Plugins → Micelio), the sub-navigation has no **Themes**, and `curl -s localhost:1337/micelio/themes -H "Authorization: Bearer <that user's admin jwt>"` answers `403` `themesForbidden`.
+8. The installed themes have no button yet (#292). As your super admin, with your admin session's token in `$JWT` (the `Authorization` header of any request of the admin) and a data-only version of **Available in the registry**:
+
+   ```bash
+   curl -s -X POST localhost:1337/micelio/themes/add -H "Authorization: Bearer $JWT" \
+     -H 'Content-Type: application/json' -d '{"id":"<id>","version":"<version>"}'
+   curl -s localhost:1337/micelio/themes -H "Authorization: Bearer $JWT" | jq .data.installed
+   ```
+
+   The first answers the list with the theme's pin, and **Content Manager → Site → Example Site → Theme** holds it under **installed**. The second answers it with its state: `unknown` with a frontend before bogd3v/micelio#1033, which reports no pin. The same `add` with the id and version of a theme that **Needs an image built with it** answers `409` `themeRebuildRequired`, and `remove` with the first body takes the theme off. As a role that may edit **Site** and lacks **Change the theme of a site**, removing the entry in the Content Manager and saving is refused.
 
 ## Try the Customize page
 

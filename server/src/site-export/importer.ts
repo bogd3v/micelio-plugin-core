@@ -26,6 +26,7 @@ import { readSections } from './sections'
 import { removeMedia, storeMedia } from './store-media'
 import type { SectionImportReport } from '../types/extensions'
 import { asTemplateWrite } from '../page-templates/documents'
+import { asCheckedList } from '../themes/documents'
 import type { ExportDocument, ExportVersion } from './types'
 
 /** What an import does with a document the target already holds. */
@@ -158,7 +159,7 @@ async function importStaged(
   try {
     await strapi.db.transaction(() =>
       runAsTransition(async () => {
-        await writeContent(strapi, plan, media.files, request, report)
+        await asCheckedList(() => writeContent(strapi, plan, media.files, request, report))
         report.redirects = await importRedirects(strapi, plan.site.documentId, staged.redirects)
         const sections = await readSections(strapi, staged.manifest.plugins, staged.sections, {
           documentId: plan.site.documentId,

@@ -3,6 +3,13 @@ import type { Context } from 'koa'
 import themeSchema from '../components/site/theme.json'
 import { THEMES_MANAGE_PERMISSION } from '../constants/themes'
 import { activateTheme, revertTheme, ThemeChangeError } from '../themes/activate'
+import { isAdminSession } from '../themes/documents'
+import {
+  addTheme,
+  installAndActivateTheme,
+  removeTheme,
+  type InstalledRequest,
+} from '../themes/installed'
 import { readThemes } from '../themes/read'
 import { sendProblem } from '../utils/problem'
 import { createRateLimiter, type RateLimiter } from '../utils/rate-limit'
@@ -27,21 +34,50 @@ const TITLES: Record<number, string> = {
 // user, over activate and revert together, as `POST /micelio/about/refresh` (standard, section 9).
 const CHANGE_LIMIT = 5
 const CHANGE_WINDOW_SECONDS = 60
+// The installed list has a count of its own: installing and activating one theme takes two requests.
+const LIST_LIMIT = 10
 
 // The grammar of the site's pin: the regexes of its theme component.
 const THEME_ID = new RegExp(themeSchema.attributes.themeId.regex)
 const THEME_VERSION = new RegExp(themeSchema.attributes.themeVersion.regex)
 
 /**
- * `GET /micelio/themes`, `POST /micelio/themes/activate` and `POST /micelio/themes/revert`, for an
- * admin user with the themes permission: see `docs/api.md`.
+ * `GET /micelio/themes`, the changes of a site's theme (`activate`, `revert`) and of its installed list
+ * (`add`, `remove`, `install-and-activate`), for an admin user with the themes permission: see
+ * `docs/api.md`.
  */
 export default ({
   strapi,
 }: {
   strapi: Core.Strapi
-}): Record<'find' | 'activate' | 'revert', Handler> => {
+}): Record<'find' | 'activate' | 'revert' | 'add' | 'remove' | 'installAndActivate', Handler> => {
   const limiter = createRateLimiter(CHANGE_LIMIT, CHANGE_WINDOW_SECONDS)
+  const listLimiter = createRateLimiter(LIST_LIMIT, CHANGE_WINDOW_SECONDS)
+
+  /** A handler that changes the installed list: permission, an admin session, the rate, the body. */
+  const listChange =
+    (change: (request: InstalledRequest, adminUserId: number | null) => Promise<unknown>) =>
+    async (ctx: Context): Promise<void> => {
+      if (!isAllowed(ctx) || !isSession(ctx) || isLimited(ctx, listLimiter)) return
+      const { site, id, version } = (ctx.request.body ?? {}) as Record<string, unknown>
+      if (
+        (site !== undefined && typeof site !== 'string') ||
+        typeof id !== 'string' ||
+        !THEME_ID.test(id) ||
+        typeof version !== 'string' ||
+        !THEME_VERSION.test(version)
+      ) {
+        refuse(
+          ctx,
+          400,
+          'themeRequestInvalid',
+          'The body needs id, in the grammar of themeId, and version, an exact SemVer version; site is a slug, and optional.'
+        )
+        return
+      }
+      await answer(ctx, () => change({ site: site ?? null, id, version }, adminUserOf(ctx)))
+    }
+
   return {
     async find(ctx) {
       if (!isAllowed(ctx)) return
@@ -88,11 +124,17 @@ export default ({
       }
       await answer(ctx, () => revertTheme(strapi, { site: site ?? null }, adminUserOf(ctx)))
     },
+
+    add: listChange((request) => addTheme(strapi, request)),
+    remove: listChange((request) => removeTheme(strapi, request)),
+    installAndActivate: listChange((request, adminUserId) =>
+      installAndActivateTheme(strapi, request, adminUserId)
+    ),
   }
 }
 
 /**
- * Whether the admin user made more than five activations and reverts in the minute; answers the
+ * Whether the admin user made more changes in the minute than `limiter` allows; answers the
  * `429` with `Retry-After` itself when so, before anything is read or written.
  */
 function isLimited(ctx: Context, limiter: RateLimiter): boolean {
@@ -120,6 +162,17 @@ function refuse(ctx: Context, status: number, code: string, detail: string): voi
 function adminUserOf(ctx: Context): number | null {
   const id = (ctx.state.user as { id?: unknown } | undefined)?.id
   return typeof id === 'number' ? id : null
+}
+
+/**
+ * Whether the request comes from an admin session: an admin API token has its owner's permissions and
+ * never changes the installed list (ADR-0009 of `micelio`, amendment of 2026-12-01, point 3). Answers the
+ * `403` itself when not.
+ */
+function isSession(ctx: Context): boolean {
+  if (isAdminSession(ctx.state)) return true
+  refuse(ctx, 403, 'themesForbidden', 'An API token cannot change the installed themes of a site.')
+  return false
 }
 
 /** Whether the admin may use the Themes page; answers the `403` itself when not. */

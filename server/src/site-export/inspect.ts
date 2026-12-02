@@ -4,6 +4,7 @@ import type { Core, UID } from '@strapi/strapi'
 import { EDITORIAL_ATTRIBUTE } from '../constants/editorial'
 import { SITE_UID } from '../constants/site'
 import { SITE_ATTRIBUTE } from '../site-scope'
+import { isRecord } from '../themes/rules'
 import { all, type Plan } from './import-plan'
 import { knownData } from './deserialise'
 import { ExportError } from './errors'
@@ -64,7 +65,7 @@ export async function inspectDocument(
   const versions = document.versions.map((version) => ({
     ...version,
     locale: type.isLocalized ? (version.locale ?? plan.defaultLocale ?? null) : null,
-    data: desiredData(type, version, plan, rows),
+    data: desiredData(type, version, plan, rows, existing),
   }))
   const asDraft = isDraftOnly(plan, type) && versions.some(reachesPublication)
   const desired = asDraft ? drafted(versions) : versions
@@ -107,12 +108,16 @@ function drafted(versions: ExportVersion[]): ExportVersion[] {
 
 // What the target should hold for a version: the attributes it knows, and for the site its own
 // default flag, and its slug when the archive is imported into another site; with `keepIdentity`
-// an existing site keeps its name, hosts, url and default locale too.
+// an existing site keeps its name, hosts, url and default locale too. The installed themes are the
+// target's when the archive's `theme` names none (format 1.3 and earlier), which is what
+// `installedListDocuments` stores for it, and with `keepInstalledThemes` whatever the archive says,
+// even when its site has no other theme settings.
 function desiredData(
   type: ExportedType,
   version: ExportVersion,
   plan: Plan,
-  rows: Row[]
+  rows: Row[],
+  existing: ExportDocument | undefined
 ): Record<string, never> {
   const data = knownData(type.attributes, version.data)
   if (type.uid === SITE_UID) {
@@ -121,8 +126,24 @@ function desiredData(
       data.slug = plan.site.slug
       if (plan.keepIdentity) for (const name of KEPT_IDENTITY) delete data[name]
     }
+    const theme = data.theme
+    const namesNone = isRecord(theme) && theme.installed === undefined
+    if (namesNone || (plan.keepInstalledThemes && theme !== undefined)) {
+      const held = existing?.versions[0]?.data.theme as { installed?: unknown[] } | null | undefined
+      const installed = held?.installed ?? []
+      if (theme) data.theme = { ...(theme as object), installed }
+      else if (held && installed.length > 0) data.theme = { ...emptied(held), installed }
+    }
   }
   return data as Record<string, never>
+}
+
+// A stored component with every attribute empty, as it is written to the archive: an import that keeps
+// only a part of it then finds it as it left it.
+function emptied(component: object): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(component).map(([name, value]) => [name, Array.isArray(value) ? [] : null])
+  )
 }
 
 async function checkOwner(
