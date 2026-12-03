@@ -170,8 +170,8 @@ function attributeOf(field: JsonSchema, required: boolean): StrapiAttribute {
   return attribute
 }
 
-// An optional field is `anyOf: [field, { type: 'null' }]`.
-function withoutNull(schema: JsonSchema): JsonSchema {
+/** The field itself: an optional one is `anyOf: [field, { type: 'null' }]`. */
+export function withoutNull(schema: JsonSchema): JsonSchema {
   return schema.anyOf?.find((option) => option.type !== 'null') ?? schema
 }
 

@@ -50,6 +50,7 @@ const CATALOGUE: [string, string, string[]][] = [
 // through `section.plan`; `shared.image-credit` reaches `gallery` through `shared.slide`.
 const PARTS: Record<string, string[]> = {
   'section.link': ['hero', 'media-showcase', 'cta', 'pricing'],
+  'section.hero-badge': ['hero'],
   'section.feature-item': ['feature-grid'],
   'section.faq-item': ['faq'],
   'section.logo': ['logo-cloud'],
@@ -189,11 +190,11 @@ describe('the block catalogue', () => {
 
   // `section.rich-text` and `shared.slider` are left out with their blocks; they stay components of the
   // host until they are retired.
-  it('accounts for the 38 components of the fixture', () => {
+  it('accounts for the 39 components of the fixture', () => {
     const described = new Set(
       BLOCKS.flatMap((block) => Object.keys(strapiComponents(block).components))
     )
-    expect(Object.keys(components)).toHaveLength(38)
+    expect(Object.keys(components)).toHaveLength(39)
     expect(
       Object.keys(components)
         .filter((uid) => !described.has(uid))
@@ -312,6 +313,54 @@ describe('the block catalogue', () => {
     expect(
       schema.safeParse({ ...content, primaryLink: { label: 'x', url: 'javascript:x' } }).success
     ).toBe(false)
+  })
+})
+
+// micelio-cms#460: the badge, and a background apart from the media.
+describe('the hero block', () => {
+  it('hero takes badge and background, and full-bleed reads background', () => {
+    const hero = blockOf('hero')
+    const { components: own } = strapiComponents(hero)
+    expect(own['section.hero'].badge).toEqual({
+      type: 'component',
+      repeatable: false,
+      component: 'section.hero-badge',
+    })
+    expect(own['section.hero-badge']).toEqual({
+      text: { type: 'string' },
+      icon: { type: 'customField', customField: 'plugin::micelio.icon' },
+    })
+    expect(iconFieldsOf(hero)[0]).toEqual({
+      path: 'badge.icon',
+      declaration: { required: false, alone: false },
+    })
+    const file = { type: 'media', multiple: false, allowedTypes: ['images', 'videos'] }
+    expect(own['section.hero'].background).toEqual(file)
+    expect(own['section.hero'].media).toEqual(file)
+
+    // Which variant reads which field: the description in the generated schema.
+    const properties = blockJsonSchema(hero).properties
+    expect(nonNull(properties?.media).description).toBe(
+      'The image or video of the `centered` and `split` variants'
+    )
+    expect(nonNull(properties?.background).description).toBe(
+      'The background of the `full-bleed` variant'
+    )
+
+    const schema = blockContentSchema(hero)
+    const image = { url: '/uploads/a.png', mime: 'image/png' }
+    const content = { variant: 'full-bleed', title: 'Welcome' }
+    // A hero stored before `background` has only `media`: it stays valid.
+    for (const fields of [{ background: image }, { media: image }, {}]) {
+      expect(schema.safeParse({ ...content, ...fields }).success).toBe(true)
+    }
+    expect(schema.safeParse({ ...content, background: 'a.png' }).success).toBe(false)
+    const badge = { text: 'v0.7 released', icon: 'rocket' }
+    expect(schema.safeParse({ ...content, badge }).success).toBe(true)
+    expect(schema.safeParse({ ...content, badge: { icon: 'rocket' } }).success).toBe(true)
+    expect(schema.safeParse({ ...content, badge: { ...badge, icon: 'Not A Name' } }).success).toBe(
+      false
+    )
   })
 })
 
@@ -508,10 +557,10 @@ describe('the cost of a block', () => {
     }
   })
 
-  it('a block declares one sprite entry per link it can hold, and pricing one per plan', () => {
+  it('a block declares one sprite entry per icon it can hold, and pricing one per plan', () => {
     const icons = BLOCKS.filter((block) => block.cost.icons !== undefined)
     expect(Object.fromEntries(icons.map((block) => [block.id, block.cost.icons]))).toEqual({
-      hero: 2 * 97,
+      hero: 3 * 97,
       'media-showcase': 97,
       pricing: 97,
       cta: 2 * 97,

@@ -71,6 +71,14 @@ The twelve sections whose renderer uses `SectionHead` (`hero`, `feature-grid`, `
 
 **Validation at save.** On `create`, `update` and `clone` the plugin refuses a save whose `anchor` is not a kebab-case slug (lowercase letters and digits joined by single hyphens), or that an earlier block of the page already uses, with `sectionAnchorInvalid` ([`docs/api.md`](api.md#errors)): the problem detail names the zone and position of the block. An absent, `null` or empty anchor is no anchor. Stored content is not re-checked.
 
+## Hero
+
+`hero` has two media fields, and the variant says which one it reads (micelio-cms#460): `centered` and `split` read `media`, their image or video; `full-bleed` reads `background`. Both are optional in every variant and the save checks neither against the variant, so a `full-bleed` hero stored with only `media` stays valid; a later release of `micelio-cms` moves that file to `background`.
+
+`badge` (`section.hero-badge`) is a short label above the title: a `text` and an optional `icon`, decorative beside it ([Icons](#icons)). Both are optional, and the badge renders only with a `text`. Adding `badge` and `background` is a MINOR of the contract.
+
+The renderer is the third pull request of micelio-cms#460, in `micelio`: until it ships, `badge` and `background` are stored and not rendered, and `full-bleed` paints `media`.
+
 ## Newsletter consent
 
 `newsletter` (`section.newsletter`) has three optional fields beside `title`, `text` and `buttonLabel`: `consentText`, the legal sentence a visitor accepts beside a checkbox (Ley 1581, GDPR), and `successMessage` and `placeholder`, the sentence after a subscription and the hint of the address field. There is no default for any of them: a consent text is a node's own wording, and an empty `successMessage` or `placeholder` leaves the frontend's own string. Adding them is a MINOR of the contract; a newsletter without them renders as before.
@@ -170,7 +178,7 @@ The generated schema marks the field with `x-micelio-icon`, the declaration (`{ 
 
 **`iconStyle`.** A block with an icon field offers the `iconStyle` option ([above](#presentation-options)), which draws all of its icons, and a block without one does not. `iconIssues` in `contract/strapi.ts` checks it, with the label of an icon that stands alone and the cost below; `npm run blocks:generate` and `lint:blocks` stop on an entry that breaks one of them.
 
-**Cost.** An icon is delivered in one sprite inlined in the page, never as a request (ADR-0021, section 3), so a block with an icon field declares `cost.icons`: the gzip bytes of the sprite entries its icons add, as `docs/performance.md` of `micelio` ("Icons: the cost of a sprite entry") measures an entry. Raw, an entry is 340 bytes at the median and 562 at the 90th percentile of the set; the 16 entries of the specimen's sprite are 1 549 bytes gzip, wrapper included, 97 per entry. The blocks that hold a link declare 97 bytes per link they can hold (`hero` and `cta` 194, `media-showcase` 97) and `pricing` 97 **per plan**, one link each: a value declared before the renderer exists, which the `micelio` pull request of micelio-cms#462 measures. The reference below adds the number to the block's **Cost** line. A block without an icon field declares none. Every total of a block's cost adds it to the CSS and JS (`costBytes`, `contract/cost.ts`): the palette and the block panel of the builder, `costKb` of the Block catalogue page (`GET /micelio/block-settings?site=`) and the weight of a page template.
+**Cost.** An icon is delivered in one sprite inlined in the page, never as a request (ADR-0021, section 3), so a block with an icon field declares `cost.icons`: the gzip bytes of the sprite entries its icons add, as `docs/performance.md` of `micelio` ("Icons: the cost of a sprite entry") measures an entry. Raw, an entry is 340 bytes at the median and 562 at the 90th percentile of the set; the 16 entries of the specimen's sprite are 1 549 bytes gzip, wrapper included, 97 per entry. The blocks that hold a link declare 97 bytes per icon they can hold (`hero` 291, for its two links and its badge, `cta` 194, `media-showcase` 97) and `pricing` 97 **per plan**, one link each: a value declared before the renderer exists, which the `micelio` pull requests of micelio-cms#462 (the links) and micelio-cms#460 (the badge) measure. The reference below adds the number to the block's **Cost** line. A block without an icon field declares none. Every total of a block's cost adds it to the CSS and JS (`costBytes`, `contract/cost.ts`): the palette and the block panel of the builder, `costKb` of the Block catalogue page (`GET /micelio/block-settings?site=`) and the weight of a page template.
 
 **The fields that take one.** The block catalogue plan of `micelio` (`docs/architecture/block-catalogue-plan.md`, "Icons") picks four fields for step 1, each `required: false`. Each lands with its block's line of the plan, with the change of `micelio-cms` that adds the field to the component:
 
@@ -182,6 +190,8 @@ The generated schema marks the field with `x-micelio-icon`, the declaration (`{ 
 | `pricing`      | `plan.features[].icon` | Beside text: decorative                                           | 41        |
 
 A brand's own mark is the one exception, `customIcon` (an upload, ADR-0021, section 7), offered only where a later entry allows it (`logo`, `badge`) and never with `icon` on the same item; none of the four does.
+
+Of the plan's later icons, the hero's badge has one: `badge.icon`, beside its text ([Hero](#hero), plan line 16).
 
 ## Link
 
@@ -304,20 +314,22 @@ The measurement of 2026-10-23, in gzip bytes:
   - `tone`: `default`, `raised`, `accent`; default `default`
   - `height`: `s`, `m`, `l`, `full`; default `m`
   - `iconStyle`: `outline`, `filled`; default `outline`
-- **Cost:** 737 B of CSS and 1556 B of JS, gzip; its icons add 194 B of sprite entries, gzip
+- **Cost:** 737 B of CSS and 1556 B of JS, gzip; its icons add 291 B of sprite entries, gzip
 - **Static:** Itself: the block needs no JavaScript.
 
-| Field           | Type                   | Required | Details |
-| --------------- | ---------------------- | -------- | ------- |
-| `blockId`       | string                 | No       |         |
-| `eyebrow`       | string                 | No       |         |
-| `anchor`        | string                 | No       |         |
-| `title`         | string                 | Yes      |         |
-| `text`          | text                   | No       |         |
-| `primaryLink`   | `section.link`         | No       |         |
-| `secondaryLink` | `section.link`         | No       |         |
-| `media`         | media (images, videos) | No       |         |
-| `group`         | `section.group`        | No       |         |
+| Field           | Type                   | Required | Details                                                   |
+| --------------- | ---------------------- | -------- | --------------------------------------------------------- |
+| `blockId`       | string                 | No       |                                                           |
+| `eyebrow`       | string                 | No       |                                                           |
+| `badge`         | `section.hero-badge`   | No       |                                                           |
+| `anchor`        | string                 | No       |                                                           |
+| `title`         | string                 | Yes      |                                                           |
+| `text`          | text                   | No       |                                                           |
+| `primaryLink`   | `section.link`         | No       |                                                           |
+| `secondaryLink` | `section.link`         | No       |                                                           |
+| `media`         | media (images, videos) | No       | The image or video of the `centered` and `split` variants |
+| `background`    | media (images, videos) | No       | The background of the `full-bleed` variant                |
+| `group`         | `section.group`        | No       |                                                           |
 
 ### `feature-grid`
 
@@ -730,6 +742,15 @@ Nested in `hero`, `feature-grid`, `media-showcase`, `stats`, `logo-cloud`, `test
 | --------- | ----------- | -------- | ----------------------------- |
 | `groupId` | string      | Yes      |                               |
 | `tone`    | enumeration | Yes      | `default`, `raised`, `accent` |
+
+### `section.hero-badge`
+
+Nested in `hero`.
+
+| Field  | Type                  | Required | Details                                                        |
+| ------ | --------------------- | -------- | -------------------------------------------------------------- |
+| `text` | string                | No       |                                                                |
+| `icon` | icon (`micelio.icon`) | No       | a name of the icon catalogue, drawn in the block's `iconStyle` |
 
 ### `section.link`
 

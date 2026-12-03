@@ -12,6 +12,39 @@
         "eyebrow": {
           "anyOf": [{ "type": "string", "x-strapi": { "type": "string" } }, { "type": "null" }]
         },
+        "badge": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "anyOf": [
+                    { "type": "string", "x-strapi": { "type": "string" } },
+                    { "type": "null" }
+                  ]
+                },
+                "icon": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                      "description": "A name of the icon catalogue (icons.schema.json), drawn in the iconStyle of the block",
+                      "x-strapi": { "type": "customField", "customField": "plugin::micelio.icon" },
+                      "x-micelio-icon": { "required": false, "alone": false }
+                    },
+                    { "type": "null" }
+                  ]
+                }
+              },
+              "x-strapi": {
+                "type": "component",
+                "component": "section.hero-badge",
+                "repeatable": false
+              }
+            },
+            { "type": "null" }
+          ]
+        },
         "anchor": {
           "anyOf": [{ "type": "string", "x-strapi": { "type": "string" } }, { "type": "null" }]
         },
@@ -136,7 +169,25 @@
                 "type": "media",
                 "multiple": false,
                 "allowedTypes": ["images", "videos"]
-              }
+              },
+              "description": "The image or video of the `centered` and `split` variants"
+            },
+            { "type": "null" }
+          ]
+        },
+        "background": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": { "url": { "type": "string" }, "mime": { "type": "string" } },
+              "required": ["url", "mime"],
+              "additionalProperties": {},
+              "x-strapi": {
+                "type": "media",
+                "multiple": false,
+                "allowedTypes": ["images", "videos"]
+              },
+              "description": "The background of the `full-bleed` variant"
             },
             { "type": "null" }
           ]

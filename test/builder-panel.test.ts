@@ -53,6 +53,11 @@ describe('the fields of the panel', () => {
     expect(es['builder.field.iconStyle']).toBe('Estilo de los iconos')
   })
 
+  it('labels the background of a hero in en and es', () => {
+    expect(en['builder.field.background']).toBe('Background')
+    expect(es['builder.field.background']).toBe('Fondo')
+  })
+
   it('sorts a component into options, text and items, offering only what the host stores', () => {
     const fields = fieldsOf(grid, { columns: ['2', '3', '4'], tone: ['default'] })
     // `6` is not in the contract’s set for this site; `width` is not exposed; `tone` is not in the host.
