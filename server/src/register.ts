@@ -21,7 +21,7 @@ import { seoDocuments } from './seo/documents'
 import { siteCreatedHook } from './sites/hooks'
 import { siteScopeDocuments } from './site-scope/documents'
 import { siteRules } from './sites/rules'
-import { installedListDocuments } from './themes/documents'
+import { themeDocuments } from './themes/documents'
 import type { EntryPayload } from './types/hooks'
 
 /** Register phase: runs before the database is ready. */
@@ -44,8 +44,8 @@ const register = ({ strapi }: { strapi: Core.Strapi }): void => {
   strapi.documents.use(siteCreatedHook(strapi))
   strapi.documents.use(siteRules(strapi))
   strapi.documents.use(documentVersionDocuments(strapi))
-  // Inside the turn of the document: it compares the list sent with the stored one.
-  strapi.documents.use(installedListDocuments(strapi))
+  // Inside the turn of the document: it compares the theme sent with the stored one.
+  strapi.documents.use(themeDocuments(strapi))
   strapi.documents.use(siteSectionInstances(strapi))
   strapi.documents.use(siteScopeDocuments(strapi))
   strapi.documents.use(reusableBlockDocuments(strapi))

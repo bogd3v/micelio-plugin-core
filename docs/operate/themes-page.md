@@ -4,11 +4,13 @@
 
 ## Who may use it
 
-A role with **Change the theme of a site** (`plugin::micelio.themes.manage`, in Settings → Roles → Plugins → Micelio). Strapi gives a new plugin permission to the **Super Admin** only, which keeps ADR-0009 of `micelio`, section 3: only the Super Admin changes the theme. The permission opens the page, the theme preview and their routes, and lets a role change the [installed themes](#installed-themes) of a site.
+A role with **Change the theme of a site** (`plugin::micelio.themes.manage`, in Settings → Roles → Plugins → Micelio). Strapi gives a new plugin permission to the **Super Admin** only, which keeps ADR-0009 of `micelio`, section 3: only the Super Admin changes the theme. The permission opens the page, the theme preview and their routes, and lets a role change the theme of a site: its pin and its [installed themes](#installed-themes).
+
+The rule is the same wherever the theme is changed, on this page, in the Content Manager or by an import: an admin session with the permission. An API token never changes it, and a save of the site by any other role that would is refused. Those roles still edit the rest of the site's **Theme** (the mode, the font and the accents), here through [Customize](../guide/customize.md), and the pin stays. An automation that changes the theme runs as a step of the host, a boot step or the command line (`npx micelio import`), which is not checked.
 
 A Super Admin who gives it to another role lets that role change the theme pin of **every** site, and so what the frontend downloads and installs from the registry: a data-only theme the pin names is installed at runtime (ADR-0009, section 3). Give it only to roles you would trust with that.
 
-The Content Manager still edits the pin (**Content Manager → Site → Theme**), as before (#180): the page adds a way, it removes none. A change of the pin made there is not in the page's log; one of the installed themes is.
+With the permission, the Content Manager still edits the pin (**Content Manager → Site → Theme**, #180). A change of the pin made there is not in the page's log; one of the installed themes is.
 
 ## What the page reads
 
@@ -65,12 +67,12 @@ After an activation the page shows **Revert to <theme>**: it writes back the pin
 
 A site keeps a list of data-only themes of the registry, at most 8, which its frontend installs in the background and keeps without activating them (`installed` of the site's **Theme**; ADR-0009 of `micelio`, amendment of 2026-12-01). The frontend follows the list from bogd3v/micelio#1033 on; an older one ignores it and every theme of the list reads `unknown`. The page has no button for it yet (#292): the list is changed with the routes `add`, `remove` and `install-and-activate` of [docs/api.md](../api.md#themes), or in the Content Manager, which asks for the digest too.
 
-- **Who.** The same roles that change the theme, in an admin session: an API token never does, and a save of the site by any other role that would change the list is refused.
+- **Who.** Who may change the theme ([Who may use it](#who-may-use-it)), by the same rule.
 - **What may be on it.** A theme without code, at a version of the registry's index that is published and runs on this core: one the registry has yanked cannot be added, and stays if it was already on the list. A theme built into the image needs no entry.
 - **What cannot leave it.** The active theme, and the one **Revert** goes back to.
 - **With the frontend down** the list can still be changed, checked against the last registry index the frontend answered; its state reads `unknown`, and nothing can be activated.
 
-The list travels with the site in its archive. An import by a user who may not change the theme keeps the list the site has ([transfer-page.md](transfer-page.md)).
+The list travels with the site in its archive. An import by a user who may not change the theme keeps the pin and the list the site has ([transfer-page.md](transfer-page.md)).
 
 ## The log
 

@@ -14,7 +14,10 @@ admin API, as the edit view's does, so the rules of the sites (`server/src/sites
 the role's field and locale permissions apply. It sends only the fields below: every other field
 of the site keeps its value, and the theme's pin (`themeId`, `themeVersion`, `themeDigest`) is
 sent back as it was read: the page never changes the theme. Its list of installed themes is not
-sent, and the server keeps it.
+sent, and the server keeps it. Changing either needs **Change the theme of a site**
+([Themes page](../operate/themes-page.md#who-may-use-it)), which this page does not: the server
+takes the same pin as no change. When someone else changed the theme since the page was read, a
+save by a role without that permission is refused: reload the page.
 
 ## What it edits
 

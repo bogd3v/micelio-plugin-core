@@ -951,4 +951,116 @@ describe('the themes routes', () => {
     expect(shop.status).toBe(502)
     expect(await shop.json()).toMatchObject({ code: 'themeIndexUnavailable' })
   })
+
+  it('answers the same callers alike on activate, revert, add, remove and install-and-activate', async () => {
+    const sendero = { id: 'sendero', version: '2.1.0' }
+    // In this order each is a change the state before it allows.
+    const requests = [
+      ['activate', { id: 'starter' }],
+      ['revert', {}],
+      ['add', sendero],
+      ['remove', sendero],
+      ['install-and-activate', sendero],
+    ] as const
+    const send = (token: string | null, action: string, body: object) =>
+      fetch(`${base}/micelio/themes/${action}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token === null ? {} : { Authorization: `Bearer ${token}` }),
+        },
+        body: JSON.stringify(body),
+      })
+
+    const adminToken = (await (
+      await call('/admin/admin-tokens', {
+        name: 'themes',
+        lifespan: null,
+        adminPermissions: [
+          { action: THEMES_MANAGE_PERMISSION, subject: null, properties: {}, conditions: [] },
+        ],
+      })
+    ).json()) as { data: { accessKey: string } }
+    const contentToken = (await strapi.service('admin::api-token').create({
+      name: 'themes-full',
+      type: 'full-access',
+      lifespan: null,
+    })) as { accessKey: string }
+    // The admin token is good: it reads the themes with that permission.
+    const readByToken = await fetch(`${base}/micelio/themes`, {
+      headers: { Authorization: `Bearer ${adminToken.data.accessKey}` },
+    })
+    expect(readByToken.status).toBe(200)
+
+    await setPin('default', { themeId: 'bogota' })
+    const pin = await pinOf('default')
+    for (const [caller, token, status] of [
+      ['an Editor', tokens['strapi-editor'], 403],
+      ['an admin API token with the permission', adminToken.data.accessKey, 403],
+      ['a full-access API token', contentToken.accessKey, 401],
+      ['nobody', null, 401],
+    ] as const) {
+      // Twice each, so above both limits: the caller is checked before the count, the body and the site.
+      for (const [action, body] of [...requests, ...requests]) {
+        for (const sent of [body, { site: 'nowhere', id: 7 }]) {
+          const refused = await send(token, action, sent)
+          expect(refused.status, `${caller}, ${action}`).toBe(status)
+          if (status !== 403) continue
+          expect(refused.headers.get('content-type')).toContain('application/problem+json')
+          expect(await refused.json()).toMatchObject({ status: 403, code: 'themesForbidden' })
+        }
+      }
+    }
+    expect(await pinOf('default')).toEqual(pin)
+    expect(await installedOf('default')).toEqual([])
+    expect(await logRows()).toEqual([])
+
+    // A Super Admin (who owns the admin token, and whose count its requests did not use), and a role that
+    // was given the permission.
+    const role = (await strapi.service('admin::role').create({
+      name: 'Theme keeper',
+      description: 'Holds the themes permission alone',
+    })) as { id: number }
+    await strapi.db.query('admin::permission').create({
+      data: {
+        action: THEMES_MANAGE_PERMISSION,
+        subject: null,
+        properties: {},
+        conditions: [],
+        actionParameters: {},
+        role: role.id,
+      },
+    })
+    const keeper = { email: 'theme-keeper@example.com', password: PASSWORD }
+    await strapi.service('admin::user').create({
+      ...keeper,
+      firstname: 'Theme',
+      lastname: 'Keeper',
+      roles: [role.id],
+      isActive: true,
+    })
+    const login = await fetch(`${base}/admin/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(keeper),
+    })
+    const { data } = (await login.json()) as { data: { token: string } }
+    for (const [caller, token] of [
+      ['a Super Admin', tokens['strapi-super-admin']],
+      ['a role with the permission', data.token],
+    ] as const) {
+      await setPin('default', { themeId: 'bogota', installed: [] })
+      await strapi.db.query(THEME_ACTIVATION_UID as UID.ContentType).deleteMany({})
+      for (const [action, body] of requests) {
+        expect((await send(token, action, body)).status, `${caller}, ${action}`).toBe(200)
+      }
+      expect((await logRows()).map(({ action }) => action)).toEqual([
+        'activate',
+        'revert',
+        'add',
+        'remove',
+        'add',
+      ])
+    }
+  })
 })

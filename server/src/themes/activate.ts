@@ -163,7 +163,7 @@ export async function writePin(
  * Writes `change` to the site's `theme` component, keeping its other fields.
  *
  * @remarks
- * A change without `installed` leaves the list out, and `installedListDocuments` keeps the stored one:
+ * A change without `installed` leaves the list out, and `themeDocuments` keeps the stored one:
  * it may have changed since `site` was read.
  */
 export async function writeTheme(
