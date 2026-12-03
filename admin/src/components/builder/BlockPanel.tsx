@@ -11,7 +11,7 @@ import {
   type TextField,
 } from '../../utils/builder/fields'
 import type { BuilderBlock } from '../../utils/builder/model'
-import { weightText, type IslandInfo } from '../../utils/builder/islands'
+import { alternativeMark, weightText, type IslandInfo } from '../../utils/builder/islands'
 import { IconPicker } from '../IconPicker'
 import { Segment, Tool } from './controls'
 import { fieldLabel, Input, labelStyle } from './fieldStyle'
@@ -522,15 +522,27 @@ export function BlockPanel(props: BlockPanelProps) {
             />
             {fields.items.map((group) => {
               const list = itemsOf(block.fields, group.name)
+              // A list can be an island's static alternative too (a gallery's `items`).
+              const mark = alternativeMark(props.island, group.name, block.fields, missing)
               return (
                 <div key={group.name} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   <span style={labelStyle(colors.neutral800)}>
                     {fieldLabel(group.name, t)} ({list.length})
-                    {group.required ? <span aria-hidden="true"> *</span> : null}
+                    {group.required || mark.isAlternative ? (
+                      <span aria-hidden="true"> *</span>
+                    ) : null}
                   </span>
-                  {missing.includes(group.name) ? (
+                  {mark.isRequiredToSave ? (
                     <span style={{ fontSize: 12, color: colors.danger700 }}>
                       {t('builder.panel.required')}
+                    </span>
+                  ) : null}
+                  {mark.isMissing ? (
+                    <span
+                      data-testid="alternative-missing"
+                      style={{ fontSize: 12, color: colors.danger700 }}
+                    >
+                      {t('builder.island.alternativeRequired')}
                     </span>
                   ) : null}
                   {list.map((_, index) => (

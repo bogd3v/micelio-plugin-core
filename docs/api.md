@@ -315,8 +315,8 @@ A transition that publishes (`in_review → published`, `scheduled → published
 A transition out of `draft` (`draft → in_review`, `draft → scheduled`), and a publish or
 republish (`in_review → published`, `published → published`), also needs the static alternative of
 every island block of the draft filled in: the fields its `alternative` lists in
-`contract/blocks.ts` (a Scene's `poster` and `alt`, a Playground's `expectedOutput`). A field that
-is absent, `null` or blank counts as empty. It is refused with `islandAlternativeMissing` before
+`contract/blocks.ts` (a Scene's `poster` and `alt`, a Playground's `expectedOutput`, a Gallery's
+`items`). A field that is absent, `null`, blank or an empty list counts as empty. It is refused with `islandAlternativeMissing` before
 anything is written or measured. Moving back to `draft` and the scheduler's
 `scheduled → published` are not checked.
 
@@ -597,7 +597,7 @@ may read; when it may read none, the title is the page's `documentId`. The `used
 
 `GET /micelio/blocks` answers `{ "data": [{ id, group, component, schema, options, cost,
 static, module? }] }`:
-one entry per block of the catalogue, in its order. `group` is `section` (a page's), `article` or `both` (`prose`, allowed in a page and in an article). `schema` is the block's JSON Schema, the one
+one entry per block of the catalogue, in its order. `group` is `section` (a page's), `article` or `both` (`prose`, `gallery`, `code` and `table`, allowed in a page and in an article). `schema` is the block's JSON Schema, the one
 under `$defs` in `contract/blocks.schema.json`; [`docs/blocks.md`](blocks.md) describes the fields
 and the reference of every block.
 

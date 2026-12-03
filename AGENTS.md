@@ -111,7 +111,7 @@ npm run build -w @micelio/icons  # the glyphs, NOTICE and LICENSES of @micelio/i
   - `islands/` is the rule of the islands (#56): `rules.ts` (pure: the island blocks of a zone whose
     static alternative lacks a field, `islandAlternativeMissing`, and a zone with more than one
     `scene` of `variant: background`, `sceneBackgroundLimit`), `check.ts` (reads a draft's zones
-    with the media of the island blocks populated) and `error.ts`. `performTransition` refuses a
+    with the media and components of the island blocks populated) and `error.ts`. `performTransition` refuses a
     move out of `draft`, and a publish or republish, with `islandAlternativeMissing`; the
     `block-options` document service middleware and the dry run of an import refuse the second
     background Scene.
@@ -188,7 +188,7 @@ never`; a CMS-wide one is a row of its owner site with `scope: cms`), the `pageT
     and catalogue, a pin and what the themes routes answer) it is the shared folder of section 4 of
     the standard.
 - `contract/` — the block catalogue (ADR-0018) and the icon catalogue (ADR-0021: `icons.ts`, the pinned Tabler version, its names and the alias table; `icons.names.json` and `icons.schema.json` generated, the schema published as `./icons.schema.json`): `seo.ts` (the SEO and social limits, derivations and
-  checks the server and the admin share), `blocks.ts` (the 21 entries, `code`, `table`, `reusable` and the `group` key of a page section among them),
+  checks the server and the admin share), `blocks.ts` (the 20 entries, `code`, `table`, `reusable`, `gallery` in both zones and the `group` key of a page section among them),
   `islands.ts` (what the catalogue and the admin share about islands: the five kinds, the 1 MB
   rule that decides the trigger, and what counts as a filled field), `options.ts` (the
   presentation options vocabulary: ten names,
