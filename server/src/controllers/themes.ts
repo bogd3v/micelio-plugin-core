@@ -54,11 +54,11 @@ export default ({
   const limiter = createRateLimiter(CHANGE_LIMIT, CHANGE_WINDOW_SECONDS)
   const listLimiter = createRateLimiter(LIST_LIMIT, CHANGE_WINDOW_SECONDS)
 
-  /** A handler that changes the installed list: permission, an admin session, the rate, the body. */
+  /** A handler that changes the installed list: who may, the rate, the body. */
   const listChange =
     (change: (request: InstalledRequest, adminUserId: number | null) => Promise<unknown>) =>
     async (ctx: Context): Promise<void> => {
-      if (!isAllowed(ctx) || !isSession(ctx) || isLimited(ctx, listLimiter)) return
+      if (!mayChange(ctx) || isLimited(ctx, listLimiter)) return
       const { site, id, version } = (ctx.request.body ?? {}) as Record<string, unknown>
       if (
         (site !== undefined && typeof site !== 'string') ||
@@ -93,7 +93,7 @@ export default ({
     },
 
     async activate(ctx) {
-      if (!isAllowed(ctx) || isLimited(ctx, limiter)) return
+      if (!mayChange(ctx) || isLimited(ctx, limiter)) return
       const body = (ctx.request.body ?? {}) as Record<string, unknown>
       const { site, id, version } = body
       if (
@@ -116,7 +116,7 @@ export default ({
     },
 
     async revert(ctx) {
-      if (!isAllowed(ctx) || isLimited(ctx, limiter)) return
+      if (!mayChange(ctx) || isLimited(ctx, limiter)) return
       const { site } = (ctx.request.body ?? {}) as Record<string, unknown>
       if (site !== undefined && typeof site !== 'string') {
         refuse(ctx, 400, 'themeRequestInvalid', 'site is a slug, and optional.')
@@ -166,13 +166,18 @@ function adminUserOf(ctx: Context): number | null {
 
 /**
  * Whether the request comes from an admin session: an admin API token has its owner's permissions and
- * never changes the installed list (ADR-0009 of `micelio`, amendment of 2026-12-01, point 3). Answers the
- * `403` itself when not.
+ * never changes the theme of a site or its installed themes (ADR-0009 of `micelio`, amendment of
+ * 2026-12-01, point 3). Answers the `403` itself when not.
  */
 function isSession(ctx: Context): boolean {
   if (isAdminSession(ctx.state)) return true
-  refuse(ctx, 403, 'themesForbidden', 'An API token cannot change the installed themes of a site.')
+  refuse(ctx, 403, 'themesForbidden', 'An API token cannot change the theme of a site.')
   return false
+}
+
+/** Whether the caller may change the theme of a site, as `mayChangeTheme`; answers the `403` itself when not. */
+function mayChange(ctx: Context): boolean {
+  return isAllowed(ctx) && isSession(ctx)
 }
 
 /** Whether the admin may use the Themes page; answers the `403` itself when not. */

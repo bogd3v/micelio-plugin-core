@@ -4,7 +4,7 @@ import type { Core, UID } from '@strapi/strapi'
 import { EDITORIAL_ATTRIBUTE } from '../constants/editorial'
 import { SITE_UID } from '../constants/site'
 import { SITE_ATTRIBUTE } from '../site-scope'
-import { isRecord } from '../themes/rules'
+import { EMPTY_PIN, isRecord, isSamePin, pinFrom } from '../themes/rules'
 import { all, type Plan } from './import-plan'
 import { knownData } from './deserialise'
 import { ExportError } from './errors'
@@ -110,8 +110,8 @@ function drafted(versions: ExportVersion[]): ExportVersion[] {
 // default flag, and its slug when the archive is imported into another site; with `keepIdentity`
 // an existing site keeps its name, hosts, url and default locale too. The installed themes are the
 // target's when the archive's `theme` names none (format 1.3 and earlier), which is what
-// `installedListDocuments` stores for it, and with `keepInstalledThemes` whatever the archive says,
-// even when its site has no other theme settings.
+// `themeDocuments` stores for it. With `keepTheme` they and the pin are the target's whatever the
+// archive says, even when its site has no theme settings; a site the import creates has neither.
 function desiredData(
   type: ExportedType,
   version: ExportVersion,
@@ -128,11 +128,15 @@ function desiredData(
     }
     const theme = data.theme
     const namesNone = isRecord(theme) && theme.installed === undefined
-    if (namesNone || (plan.keepInstalledThemes && theme !== undefined)) {
+    if (namesNone || (plan.keepTheme && theme !== undefined)) {
       const held = existing?.versions[0]?.data.theme as { installed?: unknown[] } | null | undefined
       const installed = held?.installed ?? []
-      if (theme) data.theme = { ...(theme as object), installed }
-      else if (held && installed.length > 0) data.theme = { ...emptied(held), installed }
+      const pin = pinFrom(held)
+      const kept = plan.keepTheme ? { ...pin, installed } : { installed }
+      if (theme) data.theme = { ...(theme as object), ...kept }
+      else if (held && (installed.length > 0 || !isSamePin(pin, EMPTY_PIN))) {
+        data.theme = { ...emptied(held), ...kept }
+      }
     }
   }
   return data as Record<string, never>

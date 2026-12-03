@@ -27,7 +27,7 @@ import { ExportError } from './errors'
 import type { ExistingPolicy, ImportRequest } from './importer'
 import { keepBoth } from './keep-both'
 import { exportedTypes, type ExportedType, type Row } from './model'
-import { mayChangeInstalledThemes } from '../themes/documents'
+import { mayChangeTheme } from '../themes/documents'
 import type { Attributes } from './serialise'
 import type { ExportDocument, ExportVersion } from './types'
 
@@ -47,8 +47,8 @@ export interface Plan {
   existing: ExistingPolicy
   /** An existing site keeps its identity: the import does not rewrite its name, hosts or url. */
   keepIdentity: boolean
-  /** The site keeps its installed themes, whatever the archive says: the caller may not change them. */
-  keepInstalledThemes: boolean
+  /** The site keeps its theme pin and its installed themes, whatever the archive says: the caller may not change them. */
+  keepTheme: boolean
   /** Whether the caller may publish a type; unset, nothing is held back. */
   canPublish: ((uid: string) => boolean) | undefined
   defaultLocale: string | undefined
@@ -108,7 +108,7 @@ export async function planImport(
     site,
     existing,
     keepIdentity: request.keepIdentity === true,
-    keepInstalledThemes: !mayChangeInstalledThemes(strapi),
+    keepTheme: !mayChangeTheme(strapi),
     canPublish: request.canPublish,
     defaultLocale,
     targetHas: new Set(),

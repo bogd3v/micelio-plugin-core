@@ -4,10 +4,11 @@ import { Readable } from 'node:stream'
 import type { Core, UID } from '@strapi/strapi'
 import { SITE_UID } from '../../server/src/constants/site'
 import { THEME_ACTIVATION_UID, THEMES_MANAGE_PERMISSION } from '../../server/src/constants/themes'
-import { EMPTY_PIN } from '../../server/src/themes/rules'
+import { EMPTY_PIN, pinFrom } from '../../server/src/themes/rules'
 import type { ThemePin } from '../../server/src/types/themes'
 import type { ImportDetails, TransferRecord } from '../../server/src/types/transfer'
 import modulesSchema from '../../server/src/components/site/modules.json'
+import { customizationOf, customizeBodyOf } from '../../admin/src/utils/customize'
 import { cleanupStrapi, setupStrapi } from './harness'
 import {
   exportArchive,
@@ -20,13 +21,47 @@ import {
 } from './site-archive'
 import { newThemeBehaviour, startThemeSite, type ThemeSite } from './theme-site'
 
-// The guard of `theme.installed` on every way a site is written besides the actions of the Themes page,
-// whose own suite is themes.test.ts: the Content Manager, an admin API token, a clone, an import.
+// The guard of a site's theme pin and of `theme.installed` on every way a site is written besides the
+// actions of the Themes page, whose own suite is themes.test.ts: the Content Manager, an admin API token,
+// a clone, an import.
 
 const PASSWORD = 'Password1234'
 const SITE = SITE_UID as UID.ContentType
 const MODULES = Object.keys(modulesSchema.attributes)
 const CM = `/content-manager/collection-types/${SITE_UID}`
+const PIN_FIELDS = ['theme.themeId', 'theme.themeVersion', 'theme.themeDigest']
+const LOOK_FIELDS = [
+  'theme.defaultMode',
+  'theme.displayFont',
+  'theme.accentOverrides.mode',
+  'theme.accentOverrides.color',
+]
+const LIST_FIELDS = ['themeId', 'themeVersion', 'themeDigest'].map(
+  (name) => `theme.installed.${name}`
+)
+/** What a role writes of a site besides its theme. */
+const SITE_FIELDS = [
+  'name',
+  'slug',
+  'defaultLocale',
+  'isDefault',
+  'author.name',
+  'author.url',
+  ...MODULES.map((name) => `modules.${name}`),
+]
+const EXPLORER = ['read', 'create', 'update'].map(
+  (action) => `plugin::content-manager.explorer.${action}`
+)
+
+/** The body of a new site, or of a copy of one. */
+const siteBody = (slug: string, theme?: unknown) => ({
+  name: slug,
+  slug,
+  isDefault: false,
+  defaultLocale: 'en',
+  modules: Object.fromEntries(MODULES.map((name) => [name, false])),
+  ...(theme === undefined ? {} : { theme }),
+})
 
 describe("the guard of a site's installed themes", () => {
   let strapi: Core.Strapi
@@ -59,8 +94,8 @@ describe("the guard of a site's installed themes", () => {
     return { id, token: ((await response.json()) as { data: { token: string } }).data.token }
   }
 
-  /** A user whose role has those permissions; `fields` are the ones of a site it may write. */
-  async function userWith(actions: string[], fields: string[] = []) {
+  /** A user whose role has those permissions; `fields` are the ones of a site it may write, and read. */
+  async function userWith(actions: string[], fields: string[] = [], readable = fields) {
     const name = `role-${users}`
     const role = (await strapi.service('admin::role').create({ name, description: name })) as {
       id: number
@@ -71,7 +106,9 @@ describe("the guard of a site's installed themes", () => {
         data: {
           action,
           subject: isContent ? SITE_UID : null,
-          properties: isContent ? { fields, locales: ['en'] } : {},
+          properties: isContent
+            ? { fields: action.endsWith('.read') ? readable : fields, locales: ['en', 'es'] }
+            : {},
           conditions: [],
           actionParameters: {},
           role: role.id,
@@ -100,8 +137,28 @@ describe("the guard of a site's installed themes", () => {
     }))
   }
 
+  const themeOf = async (site = documentId) =>
+    (
+      (await strapi.db.query(SITE_UID).findOne({
+        where: { documentId: site },
+        populate: { theme: { populate: { accentOverrides: true } } },
+      })) as { theme: Record<string, unknown> | null }
+    ).theme
+
+  const pinOf = async (site = documentId) => pinFrom(await themeOf(site))
+
   const setTheme = (theme: Record<string, unknown> | null) =>
     strapi.documents(SITE).update({ documentId, data: { theme } as never })
+
+  /** Copies the default site, whose mode is `dark`, and answers the installed themes of the copy. */
+  async function copy(token: string, slug: string, theme?: unknown): Promise<ThemePin[]> {
+    const clone = `${CM}/clone/${documentId}?locale=en`
+    const response = await send(token, clone, 'POST', siteBody(slug, theme))
+    expect(response.status, slug).toBe(200)
+    const { data } = (await response.json()) as { data: { documentId: string } }
+    expect((await themeOf(data.documentId))?.defaultMode, slug).toBe('dark')
+    return installedOf(data.documentId)
+  }
 
   const registryPin = (id: string): ThemePin => {
     const { version, digest } = frontend.themes.behaviour.catalogue.registry!.find(
@@ -524,8 +581,11 @@ describe("the guard of a site's installed themes", () => {
     const operator = await userWith(['plugin::micelio.transfer'])
     expect(await importAs(operator.token, files)).toMatchObject({ replaced: 1 })
     expect(await installedOf(documentId)).toEqual([starter])
-    expect(await importAs(operator.token, without)).toMatchObject({ replaced: 1 })
+    expect(await pinOf()).toEqual({ ...EMPTY_PIN, themeId: 'starter' })
+    // With the pin and the list kept, the site is what that import left: nothing to write.
+    expect(await importAs(operator.token, without)).toMatchObject({ replaced: 0, skipped: 1 })
     expect(await installedOf(documentId)).toEqual([starter])
+    expect(await pinOf()).toEqual({ ...EMPTY_PIN, themeId: 'starter' })
     expect(await log()).toEqual([])
 
     // A restore: a Super Admin gets the archive's list without a frontend to check it against.
@@ -559,7 +619,7 @@ describe("the guard of a site's installed themes", () => {
     }
   })
 
-  it('keeps the list alone when the archive has no theme settings and the caller may not change it, and writes nothing the second time', async () => {
+  it('keeps the list and the pin alone when the archive has no theme settings and the caller may not change it, and writes nothing the second time', async () => {
     await setTheme(null)
     const files = untar(await exportArchive(strapi))
     const { data } = jsonOf<ContentFile>(files, 'content/site.json').documents[0]!.versions[0]!
@@ -584,8 +644,367 @@ describe("the guard of a site's installed themes", () => {
         documentId,
         populate: { theme: { populate: { accentOverrides: true } } } as never,
       })
-    ).toMatchObject({ theme: { themeId: null, defaultMode: null, accentOverrides: [] } })
+    ).toMatchObject({ theme: { themeId: 'starter', defaultMode: null, accentOverrides: [] } })
     expect(await importAsOperator()).toMatchObject({ replaced: 0, skipped: 1 })
+  })
+
+  it('holds the pin to the rule of the installed themes on create, update and clone', async () => {
+    const sendero = registryPin('sendero')
+    const starter = registryPin('starter')
+    await setTheme({ ...sendero, defaultMode: 'light' })
+    const fields = [...SITE_FIELDS, ...PIN_FIELDS, ...LOOK_FIELDS]
+    // Who may write every field of a site: what stops the write is the pin, not the role.
+    const editor = await userWith(EXPLORER, fields)
+    const created = await send(admin.token, '/admin/admin-tokens', 'POST', {
+      name: 'pin-token',
+      lifespan: null,
+      adminPermissions: [
+        { action: THEMES_MANAGE_PERMISSION, subject: null, properties: {}, conditions: [] },
+        ...EXPLORER.map((action) => ({
+          action,
+          subject: SITE_UID,
+          properties: { fields, locales: ['en'] },
+          conditions: [],
+        })),
+      ],
+    })
+    expect(created.status).toBe(201)
+    const token = ((await created.json()) as { data: { accessKey: string } }).data.accessKey
+
+    const update = `${CM}/${documentId}?locale=en`
+    const create = `${CM}?locale=en`
+    const clone = `${CM}/clone/${documentId}?locale=en`
+    const stored = async () => ({
+      count: await strapi.db.query(SITE_UID).count(),
+      name: (await strapi.documents(SITE).findOne({ documentId }))!.name,
+      theme: await themeOf(),
+      log: await log(),
+    })
+    const before = await stored()
+    for (const [caller, key] of [
+      ['a role without the permission', editor.token],
+      ['an admin API token with it', token],
+    ] as const) {
+      for (const [path, method, body] of [
+        [update, 'PUT', { name: 'Changed', theme: starter }],
+        [update, 'PUT', { name: 'Changed', theme: { themeId: 'bogota' } }],
+        [update, 'PUT', { name: 'Changed', theme: { themeVersion: '2.2.0' } }],
+        [update, 'PUT', { name: 'Changed', theme: { ...sendero, themeDigest: 'sha256:0' } }],
+        [update, 'PUT', { name: 'Changed', theme: { ...EMPTY_PIN, defaultMode: 'dark' } }],
+        [update, 'PUT', { name: 'Changed', theme: null }],
+        [create, 'POST', siteBody('new', sendero)],
+        [create, 'POST', siteBody('new', { themeId: 'bogota' })],
+        // A value that is no text is a change too, not an empty field.
+        [create, 'POST', siteBody('new', { themeId: 7 })],
+        // A copy brings the pin of its source unless it says otherwise.
+        [clone, 'POST', siteBody('copy')],
+        [clone, 'POST', siteBody('copy', { defaultMode: 'dark' })],
+        [clone, 'POST', siteBody('copy', starter)],
+      ] as const) {
+        const refused = await send(key, path, method, body)
+        const what = `${caller}, ${method} ${path} ${JSON.stringify(body.theme)}`
+        expect(refused.status, what).toBe(403)
+        expect(await refused.json(), what).toMatchObject({
+          error: { details: { code: 'themesForbidden' } },
+        })
+      }
+    }
+    expect(await stored()).toEqual(before)
+
+    // Without a pin, a new site and a copy are the role's to make.
+    const documentOf = async (response: Response) =>
+      ((await response.json()) as { data: { documentId: string } }).data.documentId
+    const plain = await send(
+      editor.token,
+      create,
+      'POST',
+      siteBody('pin-none', { defaultMode: 'dark' })
+    )
+    expect(plain.status).toBe(201)
+    expect(await themeOf(await documentOf(plain))).toMatchObject({
+      ...EMPTY_PIN,
+      defaultMode: 'dark',
+    })
+    const bare = await send(editor.token, clone, 'POST', siteBody('pin-bare', EMPTY_PIN))
+    expect(bare.status).toBe(200)
+    expect(await pinOf(await documentOf(bare))).toEqual(EMPTY_PIN)
+
+    // A Super Admin, and a role that was given the permission, change the pin in each of the three ways.
+    const keeper = await userWith([...EXPLORER, THEMES_MANAGE_PERMISSION], fields)
+    for (const [caller, key] of [
+      ['admin', admin.token],
+      ['keeper', keeper.token],
+    ] as const) {
+      await setTheme({ ...sendero, defaultMode: 'light' })
+      const made = await send(key, create, 'POST', siteBody(`pin-new-${caller}`, starter))
+      expect(made.status, caller).toBe(201)
+      expect(await pinOf(await documentOf(made))).toEqual(starter)
+      const copied = await send(key, clone, 'POST', siteBody(`pin-copy-${caller}`))
+      expect(copied.status, caller).toBe(200)
+      expect(await pinOf(await documentOf(copied))).toEqual(sendero)
+      expect((await send(key, update, 'PUT', { theme: starter })).status, caller).toBe(200)
+      expect(await pinOf()).toEqual(starter)
+      expect((await send(key, update, 'PUT', { theme: null })).status, caller).toBe(200)
+      expect(await pinOf()).toEqual(EMPTY_PIN)
+    }
+  })
+
+  it('stores in a copy of a site the list of installed themes that the rule was checked against', async () => {
+    const sendero = registryPin('sendero')
+    const starter = registryPin('starter')
+    await setTheme({ defaultMode: 'dark', installed: [sendero, starter] })
+    await strapi.db.query(THEME_ACTIVATION_UID as UID.ContentType).deleteMany({})
+    // Without the themes permission, a copy has no list.
+    const editor = await userWith(EXPLORER, [...SITE_FIELDS, ...LOOK_FIELDS, ...LIST_FIELDS])
+    expect(await copy(editor.token, 'list-empty', { installed: [] })).toEqual([])
+    const looks = await userWith(EXPLORER, [...SITE_FIELDS, ...LOOK_FIELDS])
+    expect(await copy(looks.token, 'list-not-writable')).toEqual([])
+    expect(await log()).toEqual([])
+
+    // With it, the copy has the list sent, and the log says so.
+    expect(await copy(admin.token, 'list-none', { installed: [] })).toEqual([])
+    expect(await log()).toEqual([])
+    expect(await copy(admin.token, 'list-shorter', { installed: [starter] })).toEqual([starter])
+    expect(await log()).toEqual([['add', 'starter', admin.id]])
+    // The source keeps its own.
+    expect(await installedOf(documentId)).toEqual([sendero, starter])
+  })
+
+  it('copies no installed theme from a value that is no list, whatever the source has', async () => {
+    const starter = registryPin('starter')
+    const editor = await userWith(EXPLORER, [...SITE_FIELDS, ...LOOK_FIELDS, ...LIST_FIELDS])
+    await setTheme({ defaultMode: 'dark', installed: [] })
+    await strapi.db.query(THEME_ACTIVATION_UID as UID.ContentType).deleteMany({})
+    for (const [slug, installed] of [
+      ['list-object', { 0: starter }],
+      ['list-object-length', { 0: starter, length: 1 }],
+    ] as const) {
+      expect(await copy(editor.token, slug, { installed }), slug).toEqual([])
+      expect(await copy(admin.token, `${slug}-admin`, { installed }), slug).toEqual([])
+    }
+    expect(await log()).toEqual([])
+    expect(await copy(admin.token, 'list-first', { installed: [starter] })).toEqual([starter])
+    await setTheme(null)
+    const look = { defaultMode: 'dark' }
+    expect(await copy(editor.token, 'theme-none', { ...look, installed: { 0: starter } })).toEqual(
+      []
+    )
+    expect(await copy(admin.token, 'theme-first', { ...look, installed: [starter] })).toEqual([
+      starter,
+    ])
+    expect(await log()).toEqual([
+      ['add', 'starter', admin.id],
+      ['add', 'starter', admin.id],
+    ])
+  })
+
+  it('holds a create that adds a locale to a site to the theme of that site', async () => {
+    const sendero = registryPin('sendero')
+    const starter = registryPin('starter')
+    const theme = {
+      ...sendero,
+      defaultMode: 'dark',
+      accentOverrides: [{ mode: 'dark', color: '#112233' }],
+      installed: [starter],
+    }
+    const newSite = async (slug: string) => {
+      const { documentId: made } = await strapi
+        .documents(SITE)
+        .create({ locale: 'en', data: siteBody(slug, theme) as never })
+      await strapi.db.query(THEME_ACTIVATION_UID as UID.ContentType).deleteMany({})
+      return made
+    }
+    const themesOf = async (id: string) =>
+      (
+        (await strapi.db.query(SITE_UID).findMany({
+          where: { documentId: id },
+          populate: { theme: { populate: { accentOverrides: true, installed: true } } },
+          orderBy: { locale: 'asc' },
+        })) as { locale: string; theme: object | null }[]
+      ).map((row) => [row.locale, row.theme])
+    const addLocale = (token: string, id: string, slug: string, sent?: unknown) =>
+      send(token, `${CM}?locale=es`, 'POST', {
+        ...siteBody(slug, sent),
+        documentId: id,
+        locale: 'es',
+      })
+    const editor = await userWith(EXPLORER, [
+      ...SITE_FIELDS,
+      ...PIN_FIELDS,
+      ...LOOK_FIELDS,
+      ...LIST_FIELDS,
+    ])
+
+    // What the role may not change stays in every locale, with a theme that does not name it and with none.
+    for (const [slug, sent, expected] of [
+      ['locale-none', undefined, theme],
+      ['locale-look', { defaultMode: 'light' }, { ...sendero, defaultMode: 'light' }],
+    ] as const) {
+      const id = await newSite(slug)
+      expect((await addLocale(editor.token, id, slug, sent)).status, slug).toBe(201)
+      const kept = expect.objectContaining({
+        ...expected,
+        accentOverrides:
+          expected === theme ? [expect.objectContaining(theme.accentOverrides[0]!)] : [],
+        installed: [expect.objectContaining(starter)],
+      }) as unknown
+      expect(await themesOf(id), slug).toEqual([
+        ['en', kept],
+        ['es', kept],
+      ])
+      expect(await log(), slug).toEqual([])
+    }
+
+    const id = await newSite('locale-refused')
+    const before = await themesOf(id)
+    for (const sent of [null, { ...EMPTY_PIN }, { themeId: 'bogota' }, { installed: [] }]) {
+      const refused = await addLocale(editor.token, id, 'locale-refused', sent)
+      expect(refused.status, JSON.stringify(sent)).toBe(403)
+      expect(await refused.json()).toMatchObject({
+        error: { details: { code: 'themesForbidden' } },
+      })
+    }
+    expect(await themesOf(id)).toEqual(before)
+    expect(await log()).toEqual([])
+
+    // With the themes permission it is a change of the site's theme, and the log says so.
+    const changed = await addLocale(admin.token, id, 'locale-refused', { installed: [] })
+    expect(changed.status).toBe(201)
+    expect(await installedOf(id, 'en')).toEqual([])
+    expect(await installedOf(id, 'es')).toEqual([])
+    expect(await log()).toEqual([['remove', 'starter', admin.id]])
+  })
+
+  it('keeps the pin when a role without the themes permission saves the other fields of the theme', async () => {
+    const sendero = registryPin('sendero')
+    const starter = registryPin('starter')
+    const path = `${CM}/${documentId}?locale=en`
+    // The role may write the pin's fields, one of them, or none: Strapi removes from the body what it may not.
+    for (const pinFields of [PIN_FIELDS, PIN_FIELDS.slice(0, 1), []]) {
+      await setTheme({ ...sendero, installed: [starter] })
+      const role = `may write [${pinFields.join()}]`
+      const editor = await userWith(
+        EXPLORER,
+        [...pinFields, ...LOOK_FIELDS],
+        [...PIN_FIELDS, ...LOOK_FIELDS]
+      )
+
+      // The body of the Customize page, with the pin as it was read.
+      const { data } = (await (await send(editor.token, path, 'GET')).json()) as {
+        data: Record<string, unknown>
+      }
+      const values = customizationOf(data)
+      expect(values.pin, role).toEqual(sendero)
+      const { theme } = customizeBodyOf({
+        ...values,
+        accents: { dark: '#112233' },
+        displayFont: 'fraunces',
+        defaultMode: 'dark',
+      })
+      expect((await send(editor.token, path, 'PUT', { theme })).status, role).toBe(200)
+      expect(await themeOf(), role).toMatchObject({
+        ...sendero,
+        defaultMode: 'dark',
+        displayFont: 'fraunces',
+        accentOverrides: [{ mode: 'dark', color: '#112233' }],
+      })
+
+      // And without the pin.
+      const bare = { defaultMode: 'light', displayFont: null, accentOverrides: [] }
+      expect((await send(editor.token, path, 'PUT', { theme: bare })).status, role).toBe(200)
+      expect(await themeOf(), role).toMatchObject({ ...sendero, ...bare })
+      expect(await installedOf(documentId), role).toEqual([starter])
+    }
+    expect((await log()).filter(([action]) => action !== 'add')).toEqual([])
+  })
+
+  it('imports the pin of an archive only for who may change the theme, and writes nothing the second time', async () => {
+    const sendero = registryPin('sendero')
+    const starter = registryPin('starter')
+    await setTheme({ ...starter, defaultMode: 'dark' })
+    const withPin = untar(await exportArchive(strapi))
+    const withoutTheme = new Map(withPin)
+    rewrite<ContentFile>(withoutTheme, 'content/site.json', (content) => {
+      content.documents[0]!.versions[0]!.data.theme = null
+      return content
+    })
+
+    /** Imports over the default site through the page's routes: what the dry run counts and the import did. */
+    async function importBy(token: string, archive: Map<string, Buffer>) {
+      const form = new FormData()
+      form.append('file', new Blob([tar(archive)]), 'site.micelio.tar.gz')
+      form.append('site', 'default')
+      form.append('existing', 'update')
+      const staged = await fetch(`${base}/micelio/imports/dry-run`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        body: form,
+      })
+      expect(staged.status).toBe(200)
+      const dryRun = ((await staged.json()) as { data: TransferRecord }).data
+      const applied = await send(token, `/micelio/imports/${dryRun.id}/apply`, 'POST', {
+        existing: 'update',
+      })
+      expect(applied.status).toBe(200)
+      const { details } = ((await applied.json()) as { data: TransferRecord }).data
+      const counted = (dryRun.details as ImportDetails).preview!.types.site!
+      const { replaced, skipped } = (details as ImportDetails).report!.types.site!
+      return { counted: [counted.update, counted.skip], done: [replaced, skipped] }
+    }
+    const written = { counted: [1, 0], done: [1, 0] }
+    const nothing = { counted: [0, 1], done: [0, 1] }
+
+    const operator = await userWith(['plugin::micelio.transfer'])
+    for (const [archive, defaultMode] of [
+      [withPin, 'dark'],
+      [withoutTheme, null],
+    ] as const) {
+      // With an empty list, so that the pin alone is what is kept.
+      await setTheme({ ...sendero, defaultMode: 'light' })
+      expect(await importBy(operator.token, archive)).toEqual(written)
+      expect(await themeOf()).toMatchObject({ ...sendero, defaultMode })
+      expect(await importBy(operator.token, archive)).toEqual(nothing)
+      expect(await pinOf()).toEqual(sendero)
+    }
+    // A target with no theme settings gets the archive's, without the pin.
+    await setTheme(null)
+    expect(await importBy(operator.token, withPin)).toEqual(written)
+    expect(await themeOf()).toMatchObject({ ...EMPTY_PIN, defaultMode: 'dark' })
+    expect(await importBy(operator.token, withPin)).toEqual(nothing)
+
+    // A Super Admin restores it.
+    expect(await importBy(admin.token, withPin)).toEqual(written)
+    expect(await pinOf()).toEqual(starter)
+    expect(await importBy(admin.token, withPin)).toEqual(nothing)
+
+    // A site the import creates gets no pin from a caller who may not change the theme. The page imports over
+    // a site that exists, so this is the service in such a caller's request.
+    const asNew = new Map(withPin)
+    rewrite<Manifest>(asNew, 'manifest.json', (manifest) => ({
+      ...manifest,
+      site: { documentId: 'importednewsite0000000000', slug: 'imported' },
+    }))
+    rewrite<ContentFile>(asNew, 'content/site.json', (content) => {
+      const [document] = content.documents
+      document!.documentId = 'importednewsite0000000000'
+      Object.assign(document!.versions[0]!.data, { slug: 'imported', hosts: [] })
+      return content
+    })
+    const importNew = () =>
+      strapi.requestContext.run({ state: {}, request: { headers: {} } } as never, async () => {
+        const report = (await strapi
+          .plugin('micelio')
+          .service('siteExport')
+          .import(Readable.from([tar(asNew)]), {})) as { types: Record<string, unknown> }
+        return report.types.site as never
+      })
+    expect(await importNew()).toMatchObject({ created: 1 })
+    expect(await themeOf('importednewsite0000000000')).toMatchObject({
+      ...EMPTY_PIN,
+      defaultMode: 'dark',
+    })
+    expect(await importNew()).toMatchObject({ created: 0, replaced: 0, skipped: 1 })
+    expect(await log()).toEqual([])
   })
 
   // Last: the default site keeps the row of the other locale.

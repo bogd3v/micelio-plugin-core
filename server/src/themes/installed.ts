@@ -39,7 +39,7 @@ export interface InstalledRequest {
  * @remarks
  * Does not need the frontend to answer: without it, the theme is checked against the last registry
  * index it answered ({@link readSiteThemes}). Adding a theme that is already on the list writes nothing.
- * `installedListDocuments` records the change.
+ * `themeDocuments` records the change.
  *
  * @throws {@link ThemeChangeError} `themeSiteNotFound`, or the refusal of `planAddition`. Each writes
  * nothing.
