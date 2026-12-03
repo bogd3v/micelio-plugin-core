@@ -7,6 +7,7 @@ import accentOverride from './site/accent-override.json'
 import author from './site/author.json'
 import fediverse from './site/fediverse.json'
 import visibility from './page/visibility.json'
+import installedTheme from './site/installed-theme.json'
 import modules from './site/modules.json'
 import socialLink from './site/social-link.json'
 import theme from './site/theme.json'
@@ -17,6 +18,7 @@ const COMPONENTS: Record<string, Record<string, object>> = {
     'accent-override': accentOverride,
     author,
     fediverse,
+    'installed-theme': installedTheme,
     modules,
     'social-link': socialLink,
     theme,

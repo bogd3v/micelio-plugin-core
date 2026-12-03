@@ -1,0 +1,26 @@
+{
+  "collectionName": "components_micelio_site_installed_themes",
+  "info": {
+    "displayName": "Installed theme",
+    "icon": "brush",
+    "description": "A data-only theme of the registry the site keeps installed: its id, exact version and package digest (micelio ADR 0009)"
+  },
+  "options": {},
+  "attributes": {
+    "themeId": {
+      "type": "string",
+      "required": true,
+      "regex": "^[a-z][a-z0-9-]*$"
+    },
+    "themeVersion": {
+      "type": "string",
+      "required": true,
+      "regex": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-[0-9A-Za-z.-]+)?$"
+    },
+    "themeDigest": {
+      "type": "string",
+      "required": true,
+      "regex": "^sha256:[0-9a-f]{64}$"
+    }
+  }
+}

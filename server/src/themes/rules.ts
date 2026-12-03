@@ -1,16 +1,20 @@
 // The pure part of the Themes page (issue #59): what the frontend's answers hold, which pin an
 // activation writes, and whether a pin is still installed. No Strapi import.
 
+import { MAX_INSTALLED_THEMES } from '../constants/themes'
 import type {
   CatalogueAccessibility,
   CatalogueCheckStatus,
   CatalogueChecks,
   CatalogueLayout,
   CatalogueMode,
+  FrontendInstalledPin,
   FrontendThemeCatalogue,
   FrontendThemeStatus,
+  InstalledTheme,
   RequestedTheme,
   ThemeIdentity,
+  ThemeIndex,
   ThemePin,
 } from '../types/themes'
 
@@ -26,16 +30,37 @@ import type {
 export type ActivationPlan =
   { kind: 'pin'; pin: ThemePin } | { kind: 'rebuild' } | { kind: 'unknown' }
 
+/** Why a change of the installed list is refused; each is the code of a problem detail (`docs/api.md`). */
+export type InstalledRefusal =
+  | 'themeRequestInvalid'
+  | 'themeIndexUnavailable'
+  | 'themeBuiltIn'
+  | 'themeRebuildRequired'
+  | 'themeUnknown'
+  | 'themeListFull'
+  | 'themeNotListed'
+  | 'themeActive'
+  | 'themePrevious'
+
+/** What a removal is checked against: the site's pin, and the one a revert writes back (`null` when there is none). */
+export interface HeldPins {
+  active: ThemePin
+  previous: ThemePin | null
+}
+
 /** The pin of no theme: the instance's default applies. */
 export const EMPTY_PIN: ThemePin = { themeId: null, themeVersion: null, themeDigest: null }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
+/** Whether a value is a plain object: not `null`, an array or a primitive. */
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const isString = (value: unknown): value is string => typeof value === 'string'
 
 const optionalString = (value: unknown): string | undefined => (isString(value) ? value : undefined)
 
+// The states a frontend's status gives a pin (bogd3v/micelio#1033).
+const PIN_STATES = new Set(['installed', 'installing', 'failed'])
 // The fields of bogd3v/micelio#1018: an older frontend answers none, and one of another shape is left out.
 const CHECK_STATUSES = new Set(['passed', 'failed', 'skipped', 'missing'])
 const ACCESSIBILITY_STATUSES = new Set(['passed', 'passed-with-core-failures', 'partial', 'failed'])
@@ -98,6 +123,142 @@ export function isPinInstalled(pin: ThemePin, status: FrontendThemeStatus): bool
   )
 }
 
+/**
+ * The pin that adding `theme` to the installed list writes, or why it is refused.
+ *
+ * @remarks
+ * Only a data-only theme of the registry index, at a version the index holds as `published` and this core
+ * runs, may be added, and the list holds at most `MAX_INSTALLED_THEMES` (ADR-0009 of `micelio`, section 3
+ * and the amendment of 2026-12-01). A theme built into the image at that version needs no entry. A theme already on the
+ * list answers its pin.
+ *
+ * @param index - The last index the frontend answered; `null` when none was ever read.
+ */
+export function planAddition(
+  theme: { id: string; version: string },
+  installed: ThemePin[],
+  index: ThemeIndex | null
+): { pin: ThemePin } | { refusal: InstalledRefusal } {
+  const listed = findPin(theme, installed)
+  if (listed) return { pin: listed }
+  if (!index) return { refusal: 'themeIndexUnavailable' }
+  if (index.builtIn.some(({ id, version }) => id === theme.id && version === theme.version)) {
+    return { refusal: 'themeBuiltIn' }
+  }
+  const version = index.themes
+    .find(({ id }) => id === theme.id)
+    ?.versions.find((each) => each.version === theme.version)
+  if (version?.code) return { refusal: 'themeRebuildRequired' }
+  // `runs` says nothing of the status: a yanked version still runs, and the frontend never installs a new one.
+  if (!version?.runs || version.status !== 'published') return { refusal: 'themeUnknown' }
+  if (installed.length >= MAX_INSTALLED_THEMES) return { refusal: 'themeListFull' }
+  return { pin: pinOf(theme.id, theme.version, version.digest) }
+}
+
+/** Why `pin` may not leave the installed list: it is the active theme or the one a revert goes back to; `null` when it may. */
+export function refusalOfRemoval(pin: ThemePin, held: HeldPins): InstalledRefusal | null {
+  if (isSamePin(pin, held.active)) return 'themeActive'
+  if (held.previous && isSamePin(pin, held.previous)) return 'themePrevious'
+  return null
+}
+
+/** The pins a change of the installed list adds and removes; a change of order alone is neither. */
+export function changesOf(
+  before: ThemePin[],
+  after: ThemePin[]
+): { added: ThemePin[]; removed: ThemePin[] } {
+  const without = (pins: ThemePin[], others: ThemePin[]) =>
+    pins.filter((pin) => !others.some((other) => isSamePin(pin, other)))
+  return { added: without(after, before), removed: without(before, after) }
+}
+
+/** Why a list written whole, as the Content Manager saves it, breaks the rules of the list, and the pin that does; `null` when it keeps them. */
+export function refusalOfList(
+  before: ThemePin[],
+  after: ThemePin[],
+  index: ThemeIndex | null,
+  held: HeldPins
+): { refusal: InstalledRefusal; pin: ThemePin } | null {
+  const { added, removed } = changesOf(before, after)
+  for (const pin of removed) {
+    const refusal = refusalOfRemoval(pin, held)
+    if (refusal) return { refusal, pin }
+  }
+  const kept = before.filter((pin) => !removed.includes(pin))
+  for (const pin of added) {
+    // Two entries of one version: the second would read as already listed.
+    if (findPin({ id: pin.themeId, version: pin.themeVersion }, kept)) {
+      return { refusal: 'themeRequestInvalid', pin }
+    }
+    const plan = planAddition(
+      { id: pin.themeId ?? '', version: pin.themeVersion ?? '' },
+      kept,
+      index
+    )
+    if ('refusal' in plan) return { refusal: plan.refusal, pin }
+    if (!isSamePin(plan.pin, pin)) return { refusal: 'themeUnknown', pin }
+    kept.push(pin)
+  }
+  const twice = after.find(
+    (pin, position) => after.findIndex((each) => isSamePin(each, pin)) < position
+  )
+  return twice ? { refusal: 'themeRequestInvalid', pin: twice } : null
+}
+
+/** The pin of `pins` that names a theme at a version, or `undefined`. */
+export function findPin(
+  theme: { id: string | null; version: string | null },
+  pins: ThemePin[]
+): ThemePin | undefined {
+  return pins.find(
+    ({ themeId, themeVersion }) => themeId === theme.id && themeVersion === theme.version
+  )
+}
+
+/** The installed list a stored or sent `theme` component holds, in its order; empty when it has none. */
+export function installedFrom(theme: unknown): ThemePin[] {
+  if (!isRecord(theme) || !Array.isArray(theme.installed)) return []
+  return theme.installed.map(pinFrom)
+}
+
+/** Joins the installed list with the frontend's status: a pin the status does not report is `unknown`, never assumed installed. */
+export function withStates(
+  installed: ThemePin[],
+  status: FrontendThemeStatus | null
+): InstalledTheme[] {
+  return installed.map((pin) => {
+    const reported = status?.pins?.find((each) =>
+      isSamePin(pin, pinOf(each.id, each.version, each.digest))
+    )
+    return {
+      pin,
+      state: reported?.state ?? 'unknown',
+      reason: reported?.reason ?? null,
+      retryable: reported?.retryable ?? false,
+    }
+  })
+}
+
+/** What a catalogue says may be added, or `null` when the frontend has not read the registry's index. */
+export function indexOf(catalogue: FrontendThemeCatalogue | null): ThemeIndex | null {
+  if (!catalogue?.registry) return null
+  return {
+    builtIn: catalogue.installed
+      .filter(({ store }) => store === 'built-in')
+      .map(({ id, version }) => ({ id, version })),
+    themes: catalogue.registry.map(({ id, versions }) => ({
+      id,
+      versions: versions.map(({ version, digest, status, code, runs }) => ({
+        version,
+        digest,
+        status,
+        code,
+        runs,
+      })),
+    })),
+  }
+}
+
 /** Whether two pins name the same theme; empty fields are equal to missing ones. */
 export function isSamePin(a: ThemePin, b: ThemePin): boolean {
   return (
@@ -139,6 +300,7 @@ export function parseThemeStatus(body: unknown): FrontendThemeStatus | null {
           : []
       ),
     },
+    ...(Array.isArray(body.pins) ? { pins: body.pins.flatMap(reportedPinOf) } : {}),
   }
 }
 
@@ -284,6 +446,29 @@ function accessibilityOf(value: unknown): CatalogueAccessibility | null | undefi
 
 function pinOf(themeId: string, themeVersion: string, themeDigest: string): ThemePin {
   return { themeId, themeVersion, themeDigest }
+}
+
+function reportedPinOf(value: unknown): FrontendInstalledPin[] {
+  if (
+    !isRecord(value) ||
+    !isString(value.id) ||
+    !isString(value.version) ||
+    !isString(value.digest) ||
+    !isString(value.state) ||
+    !PIN_STATES.has(value.state)
+  ) {
+    return []
+  }
+  return [
+    {
+      id: value.id,
+      version: value.version,
+      digest: value.digest,
+      state: value.state as FrontendInstalledPin['state'],
+      reason: isString(value.reason) ? value.reason : null,
+      retryable: value.retryable === true,
+    },
+  ]
 }
 
 function identityOf(value: unknown): ThemeIdentity | null {

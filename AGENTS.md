@@ -160,10 +160,15 @@ never`; a CMS-wide one is a row of its owner site with `scope: cms`), the `pageT
     `GET /micelio/themes?site=`: the site's `GET /api/theme/status` and `/api/theme/catalogue`, at most two
     seconds each, read on the server, never by the admin; the revert target; the pages the preview
     offers), `activate.ts` (`POST /micelio/themes/activate` and `/revert`: the site's pin, a row of the
-    hidden `plugin::micelio.theme-activation` (`export: never`) and one `info` line; `themeRebuildRequired`)
+    hidden `plugin::micelio.theme-activation` (`export: never`) and one `info` line; `themeRebuildRequired`),
+    `installed.ts` (the installed list of a site, `theme.installed`, #291: `POST /micelio/themes/add`,
+    `/remove` and `/install-and-activate`, checked by the pure `planAddition` and `refusalOfRemoval` of
+    `rules.ts` against the last registry index the frontend answered, which `readSiteThemes` keeps in
+    Strapi's store), `documents.ts` (the document service middleware that guards and logs that list
+    whatever writes the site: `themesForbidden` to anyone but an admin session with the permission)
     and `permissions.ts` (`plugin::micelio.themes.manage`, the Super Admin's only by default,
     ADR-0009 of `micelio`, section 3). `controllers/themes.ts` checks the permission and limits
-    activate and revert to 5 a minute per admin user (`createRateLimiter`, `themeChangeLimited`);
+    activate and revert to 5 a minute per admin user, and the changes of the list to 10 (`createRateLimiter`, `themeChangeLimited`);
     `docs/operate/themes-page.md` describes the page.
   - `about/` is what the About page shows (#58): `read.ts` gathers versions and writes the diagnostics text, `update-check.ts` reads the release feed only while `MICELIO_UPDATE_CHECK` is not `false`. The `about` service keeps the last checks in memory and refreshes them at boot, with the daily status job and on `POST /micelio/about/refresh`; `GET /micelio/about` never makes a request. `docs/operate/about-page.md` describes it.
   - `site-export/` writes and reads the site archive of `docs/export-format.md`, behind the `siteExport` service: `exporter.ts` (with its `scope`), `importer.ts` and `dry-run.ts` (`preview`), with the decision for one document in `inspect.ts` and the policy `keep-both` in `keep-both.ts`. Details: [docs/architecture/structure.md](docs/architecture/structure.md#site-export-and-import).

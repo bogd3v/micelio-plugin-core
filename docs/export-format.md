@@ -1,6 +1,6 @@
 # Site export format
 
-**Kind:** reference. Format version `1.3`. The archive that carries one whole site out of a Micelio CMS and into another: its layout, how every content type is written, what is never in it, how an import behaves, and how the format itself changes. It is the source of truth of the site export contract (section 6 of the engineering standard): a release whose archive the previous release can no longer import is a breaking change.
+**Kind:** reference. Format version `1.4`. The archive that carries one whole site out of a Micelio CMS and into another: its layout, how every content type is written, what is never in it, how an import behaves, and how the format itself changes. It is the source of truth of the site export contract (section 6 of the engineering standard): a release whose archive the previous release can no longer import is a breaking change.
 
 Exporting and importing a whole site is what the preservation network, a move between hosting plans and a client's right to leave rest on (ADR-0017). No exporter or importer exists yet; this document comes first so the content types of the cut-over (release line `0.7`) are designed to serialise. It names every content type of `micelio-cms` at `v0.4.0`, and `test/export-format.test.ts` fails when one of them is missing from [Content types](#content-types).
 
@@ -32,7 +32,7 @@ plugins/<id>/…           the files of a sibling plugin's section, when there a
 ```json
 {
   "format": "micelio-site-export",
-  "formatVersion": "1.3",
+  "formatVersion": "1.4",
   "exportedAt": "2026-10-23T12:00:00.000Z",
   "generator": { "name": "@micelio/strapi-plugin-core", "version": "0.2.0" },
   "micelio": "0.7",
@@ -288,8 +288,9 @@ An archive **never** holds, whatever is asked:
   An import still checks the archive's pages against the target site's settings (`blockNotAllowed`,
   [api.md](api.md#what-a-disabled-block-does)).
 - The log of theme activations (`plugin::micelio.theme-activation`, [the Themes page](operate/themes-page.md)):
-  who changed a site's theme pin from the Themes page, and when. It names admin users of this CMS;
-  the pin itself is in the site's `theme` component, which the archive holds.
+  who changed a site's theme pin from the Themes page, or its installed themes, and when. It names
+  admin users of this CMS; the pin and the list themselves are in the site's `theme` component, which
+  the archive holds.
 - The page templates of a site (`plugin::micelio.page-template`, [the guide](guide/templates.md)):
   a template moves as a JSON file of its own (`micelio template export` and `import`), not in the
   archive. A page made from one still carries `templateId`, `templateVersion` and the private
@@ -314,9 +315,9 @@ Every content type of `micelio-cms` at `v0.4.0`, and the `site`, `category`, `ta
 
 ### Site
 
-| UID                    | Export name | Written                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| ---------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `plugin::micelio.site` | `site`      | The one document of the archive's site, every attribute and locale. `hosts` is written, and the import refuses a host another site of the target uses (`exportHostTaken`). `isDefault` is written and not imported: the target keeps its default site. A `slug` that another site of the target uses refuses the import (`exportSiteSlugTaken`). `contactEmail` and `privacyContactEmail` are the site's published contacts and are written always |
+| UID                    | Export name | Written                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ---------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `plugin::micelio.site` | `site`      | The one document of the archive's site, every attribute and locale. `hosts` is written, and the import refuses a host another site of the target uses (`exportHostTaken`). `isDefault` is written and not imported: the target keeps its default site. `theme.installed`, the list of installed themes, is written as pins (`themeId`, `themeVersion`, `themeDigest`); the packages come from the registry. An importer **may** keep the target's list instead, when its caller may not change it. A `slug` that another site of the target uses refuses the import (`exportSiteSlugTaken`). `contactEmail` and `privacyContactEmail` are the site's published contacts and are written always |
 
 ### Taxonomy
 
@@ -333,9 +334,9 @@ Every content type of `micelio-cms` at `v0.4.0`, and the `site`, `category`, `ta
 
 ### Theme activations
 
-| UID                                | Export name | Written                                                                                                                                                                                                                                                                                                                                                   |
-| ---------------------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `plugin::micelio.theme-activation` | —           | Not exported (`export: never`, [What is never exported](#what-is-never-exported)). Added by the core after `v0.4.0` (issue #59): one row per activation or revert of the Themes page, with the site, the pin before and after, the admin user's id and the time. It is this CMS's history of the site's theme pin, and the pin itself travels with `site` |
+| UID                                | Export name | Written                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ---------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `plugin::micelio.theme-activation` | —           | Not exported (`export: never`, [What is never exported](#what-is-never-exported)). Added by the core after `v0.4.0` (issue #59): one row per activation or revert of the Themes page and per pin added to or removed from the installed themes, with the site, the pin before and after, the admin user's id and the time. It is this CMS's history of the site's themes; the pin and the installed list themselves travel with `site` |
 
 ### Content of `micelio-cms` `v0.4.0`
 
@@ -415,10 +416,11 @@ Errors are problem details (section 4 of the standard) with these codes. The fir
 - An importer **must** refuse an archive whose major it does not know (`exportFormatUnsupported`).
 - The core release line in `manifest.micelio` is information for the importer, not a condition: the format version decides.
 - Format `1.2` added `redirects.json`; format `1.3` adds the export name `reusable-block` ([Reusable blocks](#reusable-blocks)). An archive of format `1.2` has no reusable blocks and imports as it did.
+- Format `1.4` adds `theme.installed` to `site` ([Content types](#content-types)). The `theme` of an archive of format `1.3` has none, and an import leaves the list the target's site has. A `theme` that is `null` has no settings to write, and empties the target's, its list included when the caller may change it.
 
 ## Conformance checklist
 
-An exporter conforms to format `1.3` when:
+An exporter conforms to format `1.4` when:
 
 - [ ] It writes one site per archive, with the layout, the manifest and the checksums above.
 - [ ] Every content type of the site is written under its export name, as [Content types](#content-types) says, with `documentId`s and no numeric ids.
@@ -430,7 +432,7 @@ An exporter conforms to format `1.3` when:
 - [ ] The site's redirects are written in `redirects.json`, with the manifest's `redirects` entry.
 - [ ] A plugin section is written under `plugins/<id>/` with its manifest entry, and only when it has no personal data or is asked for by `id`.
 
-An importer conforms to format `1.3` when:
+An importer conforms to format `1.4` when:
 
 - [ ] It checks every size and hash, the layout and every document before it writes anything.
 - [ ] It refuses an unknown major and accepts a higher minor, reporting what it skipped.

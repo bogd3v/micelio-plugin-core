@@ -1,11 +1,12 @@
 import type { Core, UID } from '@strapi/strapi'
 import { SITE_UID } from '../constants/site'
 import { THEME_ACTIVATION_UID } from '../constants/themes'
+import { inTurn } from '../document-version/documents'
 import type { ThemeActivationAnswer, ThemePin } from '../types/themes'
 import { readFrontendThemes, readThemeSite, revertTarget, type ThemeSite } from './read'
-import { isPinInstalled, pinFrom, planActivation } from './rules'
+import { isPinInstalled, pinFrom, planActivation, type InstalledRefusal } from './rules'
 
-/** Why an activation or a revert wrote nothing; `code` is the problem's, `status` its HTTP status. */
+/** Why a change of a site's pin or of its installed list wrote nothing; `code` is the problem's, `status` its HTTP status. */
 export class ThemeChangeError extends Error {
   constructor(
     readonly code:
@@ -13,7 +14,8 @@ export class ThemeChangeError extends Error {
       | 'themesFrontendUnavailable'
       | 'themeRebuildRequired'
       | 'themeUnknown'
-      | 'themeRevertUnavailable',
+      | 'themeRevertUnavailable'
+      | InstalledRefusal,
     readonly status: number,
     message: string
   ) {
@@ -60,7 +62,9 @@ export async function activateTheme(
       `The frontend of ${site.slug} holds no theme ${request.id}${request.version ? ` at ${request.version}` : ''} it can activate.`
     )
   }
-  return writePin(strapi, site, plan.pin, 'activate', adminUserId)
+  return withSite(strapi, request.site, (current) =>
+    writePin(strapi, current, plan.pin, 'activate', adminUserId)
+  )
 }
 
 /**
@@ -75,34 +79,60 @@ export async function revertTheme(
   request: { site: string | null },
   adminUserId: number | null
 ): Promise<ThemeActivationAnswer> {
-  const site = await requireSite(strapi, request.site)
-  const target = await revertTarget(strapi, site, pinFrom(site.theme))
-  if (!target) {
-    throw new ThemeChangeError(
-      'themeRevertUnavailable',
-      409,
-      `The pin of ${site.slug} was not changed by an activation it could revert.`
-    )
-  }
-  const { status } = await readFrontendThemes(site.origin)
-  if (!status) throw unavailable(site)
-  if (!isPinInstalled(target, status)) {
-    throw new ThemeChangeError(
-      'themeRevertUnavailable',
-      409,
-      `The frontend of ${site.slug} no longer holds ${target.themeId ?? 'the theme'} the last activation replaced.`
-    )
-  }
-  return writePin(strapi, site, target, 'revert', adminUserId)
+  const asked = await requireSite(strapi, request.site)
+  await requireTarget(strapi, asked)
+  const { status } = await readFrontendThemes(asked.origin)
+  if (!status) throw unavailable(asked)
+  return withSite(strapi, request.site, async (site) => {
+    // Another change may have written the pin while the frontend answered.
+    const target = await requireTarget(strapi, site)
+    if (!isPinInstalled(target, status)) {
+      throw new ThemeChangeError(
+        'themeRevertUnavailable',
+        409,
+        `The frontend of ${site.slug} no longer holds ${target.themeId ?? 'the theme'} the last activation replaced.`
+      )
+    }
+    return writePin(strapi, site, target, 'revert', adminUserId)
+  })
 }
 
-async function requireSite(strapi: Core.Strapi, slug: string | null): Promise<ThemeSite> {
+async function requireTarget(strapi: Core.Strapi, site: ThemeSite): Promise<ThemePin> {
+  const target = await revertTarget(strapi, site, pinFrom(site.theme))
+  if (target) return target
+  throw new ThemeChangeError(
+    'themeRevertUnavailable',
+    409,
+    `The pin of ${site.slug} was not changed by an activation it could revert.`
+  )
+}
+
+/**
+ * The site a request names, or the default one.
+ *
+ * @throws {@link ThemeChangeError} `themeSiteNotFound` (404).
+ */
+export async function requireSite(strapi: Core.Strapi, slug: string | null): Promise<ThemeSite> {
   const site = await readThemeSite(strapi, slug)
   if (!site) throw new ThemeChangeError('themeSiteNotFound', 404, `There is no site "${slug}".`)
   return site
 }
 
-function unavailable(site: ThemeSite): ThemeChangeError {
+/**
+ * Runs `change` with the site read again, in the turn of its document: two changes of its themes at once
+ * do not lose one, and each is checked against what the other wrote.
+ */
+export async function withSite<T>(
+  strapi: Core.Strapi,
+  slug: string | null,
+  change: (site: ThemeSite) => Promise<T>
+): Promise<T> {
+  const { documentId } = await requireSite(strapi, slug)
+  return inTurn(`${SITE_UID}|${documentId}`, async () => change(await requireSite(strapi, slug)))
+}
+
+/** The refusal of a change that needs the frontend's status, which did not answer. */
+export function unavailable(site: ThemeSite): ThemeChangeError {
   return new ThemeChangeError(
     'themesFrontendUnavailable',
     502,
@@ -111,7 +141,7 @@ function unavailable(site: ThemeSite): ThemeChangeError {
 }
 
 /** Writes `pin` to the site's `theme` component, keeping its other fields, then the log row and line. */
-async function writePin(
+export async function writePin(
   strapi: Core.Strapi,
   site: ThemeSite,
   pin: ThemePin,
@@ -119,21 +149,7 @@ async function writePin(
   adminUserId: number | null
 ): Promise<ThemeActivationAnswer> {
   const before = pinFrom(site.theme)
-  const { accentOverrides, ...rest } = withoutId(site.theme ?? {})
-  await strapi.documents(SITE_UID as UID.ContentType).update({
-    documentId: site.documentId,
-    ...(site.locale ? { locale: site.locale } : {}),
-    data: {
-      theme: {
-        ...rest,
-        ...pin,
-        // A component is written again from its values; the ids are the old rows'.
-        accentOverrides: Array.isArray(accentOverrides)
-          ? accentOverrides.map((override: Record<string, unknown>) => withoutId(override))
-          : [],
-      },
-    } as never,
-  })
+  await writeTheme(strapi, site, pin)
   await strapi.db.query(THEME_ACTIVATION_UID as UID.ContentType).create({
     data: { action, pinBefore: before, pinAfter: pin, adminUserId, site: site.id },
   })
@@ -143,11 +159,41 @@ async function writePin(
   return { site: site.slug, before, after: pin }
 }
 
-function withoutId(row: Record<string, unknown>): Record<string, unknown> {
-  return Object.fromEntries(Object.entries(row).filter(([key]) => key !== 'id'))
+/**
+ * Writes `change` to the site's `theme` component, keeping its other fields.
+ *
+ * @remarks
+ * A change without `installed` leaves the list out, and `installedListDocuments` keeps the stored one:
+ * it may have changed since `site` was read.
+ */
+export async function writeTheme(
+  strapi: Core.Strapi,
+  site: ThemeSite,
+  change: ThemePin | { installed: ThemePin[] }
+): Promise<void> {
+  const { accentOverrides, ...rest } = without(['id', 'installed'], site.theme ?? {})
+  await strapi.documents(SITE_UID as UID.ContentType).update({
+    documentId: site.documentId,
+    ...(site.locale ? { locale: site.locale } : {}),
+    data: {
+      theme: {
+        ...rest,
+        ...change,
+        // A component is written again from its values; the ids are the old rows'.
+        accentOverrides: Array.isArray(accentOverrides)
+          ? accentOverrides.map((override: Record<string, unknown>) => without(['id'], override))
+          : [],
+      },
+    } as never,
+  })
 }
 
-function describe(pin: ThemePin): string {
+function without(keys: string[], row: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(row).filter(([key]) => !keys.includes(key)))
+}
+
+/** How the log names a pin. */
+export function describe(pin: ThemePin): string {
   if (!pin.themeId) return 'the default theme'
   return `theme ${pin.themeVersion ? `${pin.themeId}@${pin.themeVersion}` : pin.themeId}`
 }

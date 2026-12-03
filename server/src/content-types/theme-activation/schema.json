@@ -5,7 +5,7 @@
     "singularName": "theme-activation",
     "pluralName": "theme-activations",
     "displayName": "Theme activation",
-    "description": "One change of a site's theme pin from the Themes page: an activation or a revert, the pin before and after, who made it and when"
+    "description": "One change of a site's theme pin from the Themes page (an activation or a revert) or of its list of installed themes (a pin added or removed): the pin before and after, who made it and when"
   },
   "options": {
     "draftAndPublish": false
@@ -27,7 +27,7 @@
   "attributes": {
     "action": {
       "type": "enumeration",
-      "enum": ["activate", "revert"],
+      "enum": ["activate", "revert", "add", "remove"],
       "required": true
     },
     "pinBefore": {

@@ -8,11 +8,21 @@ import { readSites } from '../status/read'
 import type {
   FrontendThemeCatalogue,
   FrontendThemeStatus,
+  ThemeIndex,
   ThemePin,
   ThemePreviewPage,
   ThemesAnswer,
 } from '../types/themes'
-import { isPinInstalled, isSamePin, parseThemeCatalogue, parseThemeStatus, pinFrom } from './rules'
+import {
+  indexOf,
+  installedFrom,
+  isPinInstalled,
+  isSamePin,
+  parseThemeCatalogue,
+  parseThemeStatus,
+  pinFrom,
+  withStates,
+} from './rules'
 
 // An answer that takes longer counts as none, as the host check's `/_health` (`host-check/facts.ts`).
 const FRONTEND_TIMEOUT_MS = 2000
@@ -28,7 +38,7 @@ export interface ThemeSite {
   isDefault: boolean
   /** The origin of the site's `url`; `null` when it has none. */
   origin: string | null
-  /** The site's `theme` component as stored, the pin and the fields the page does not change. */
+  /** The site's `theme` component as stored: the pin, the installed list and the fields the page does not change. */
   theme: Record<string, unknown> | null
 }
 
@@ -53,14 +63,16 @@ export async function readThemes(
   const sites = await readSites(strapi)
   const site = await readThemeSite(strapi, slug)
   if (!site) return null
-  const frontend = await readFrontendThemes(site.origin)
+  const { status, catalogue } = await readSiteThemes(strapi, site)
   const pin = pinFrom(site.theme)
   return {
     sites: sites.map(({ slug: each, name, isDefault }) => ({ slug: each, name, isDefault })),
     site: { slug: site.slug, name: site.name, isDefault: site.isDefault, origin: site.origin },
     pin,
-    ...frontend,
-    revert: await revertOf(strapi, site, pin, frontend.status),
+    installed: withStates(installedFrom(site.theme), status),
+    status,
+    catalogue,
+    revert: await revertOf(strapi, site, pin, status),
     pages: await readPages(strapi, site.id),
   }
 }
@@ -73,7 +85,7 @@ export async function readThemeSite(
   const rows = (await strapi.db.query(SITE_UID).findMany({
     where: slug === null ? { isDefault: true } : { slug },
     select: ['id', 'documentId', 'locale', 'name', 'slug', 'isDefault', 'url'],
-    populate: { theme: { populate: { accentOverrides: true } } },
+    populate: { theme: { populate: { accentOverrides: true, installed: true } } },
     orderBy: { id: 'asc' },
   })) as {
     id: number
@@ -109,13 +121,41 @@ export async function readFrontendThemes(origin: string | null): Promise<Fronten
   return { status: parseThemeStatus(status), catalogue: parseThemeCatalogue(catalogue) }
 }
 
-/** The newest row of the site's log, or `null` when its pin was never changed from the page. */
+/**
+ * Asks the site's frontend as {@link readFrontendThemes} does, and answers with it the registry index
+ * the installed list is checked against: the catalogue's, or the last one the frontend answered.
+ *
+ * @remarks
+ * Keeps each new index in Strapi's store, per site: the CMS never reads the registry itself, and a pin
+ * can be added while the frontend is down (ADR-0009 of `micelio`, amendment of 2026-12-01). `index` is
+ * `null` until the frontend answered one.
+ */
+export async function readSiteThemes(
+  strapi: Core.Strapi,
+  site: Pick<ThemeSite, 'documentId' | 'origin'>
+): Promise<FrontendThemes & { index: ThemeIndex | null }> {
+  const frontend = await readFrontendThemes(site.origin)
+  const store = {
+    type: 'plugin',
+    name: 'micelio',
+    key: `theme-index-${site.documentId}`,
+  } as const
+  const stored = (await strapi.store.get(store)) as ThemeIndex | null | undefined
+  const current = indexOf(frontend.catalogue)
+  if (current && JSON.stringify(current) !== JSON.stringify(stored)) {
+    await strapi.store.set({ ...store, value: current })
+  }
+  return { ...frontend, index: current ?? stored ?? null }
+}
+
+/** The newest activation or revert of the site's log, or `null` when its pin was never changed from the page. */
 export async function lastActivation(
   strapi: Core.Strapi,
   siteId: number
 ): Promise<{ action: string; pinBefore: ThemePin; pinAfter: ThemePin } | null> {
   const row = (await strapi.db.query(THEME_ACTIVATION_UID as UID.ContentType).findOne({
-    where: { site: siteId },
+    // The log also holds the changes of the installed list, which a revert does not undo.
+    where: { site: siteId, action: { $in: ['activate', 'revert'] } },
     orderBy: { id: 'desc' },
   })) as { action: string; pinBefore: unknown; pinAfter: unknown } | null
   if (!row) return null

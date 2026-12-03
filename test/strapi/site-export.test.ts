@@ -63,7 +63,7 @@ describe('the site exporter', () => {
     it('describes the format, the site and the locales', () => {
       expect(manifest).toMatchObject({
         format: 'micelio-site-export',
-        formatVersion: '1.3',
+        formatVersion: '1.4',
         exportedAt: NOW.toISOString(),
         micelio: expect.stringMatching(/^\d+\.\d+$/) as unknown,
         site: { documentId: site, slug: 'default' },

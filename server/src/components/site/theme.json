@@ -19,6 +19,12 @@
       "type": "string",
       "maxLength": 128
     },
+    "installed": {
+      "type": "component",
+      "repeatable": true,
+      "component": "micelio-site.installed-theme",
+      "max": 8
+    },
     "defaultMode": {
       "type": "string",
       "regex": "^[a-z][a-z0-9-]*$"

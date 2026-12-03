@@ -19,6 +19,19 @@ export interface ThemeIdentity {
   packageDigest: string
 }
 
+/** A pin of the site's installed list as the frontend's status reports it (ADR-0009 of `micelio`, amendment of 2026-12-01, point 4). */
+export interface FrontendInstalledPin {
+  id: string
+  version: string
+  /** `sha256:` of the package. */
+  digest: string
+  state: 'installed' | 'installing' | 'failed'
+  /** Why the install failed, one line; `null` otherwise. */
+  reason: string | null
+  /** Whether the frontend tries a failed install again on its own. */
+  retryable: boolean
+}
+
 /** What `GET <site.url>/api/theme/status` answers (ADR-0009 of `micelio`, section 6). */
 export interface FrontendThemeStatus {
   active: ThemeIdentity
@@ -32,6 +45,8 @@ export interface FrontendThemeStatus {
     /** The themes compiled into the image: a code theme activates only from here. */
     builtIn: { id: string; version?: string; code: boolean }[]
   }
+  /** The pins of the site's installed list; absent on a frontend before bogd3v/micelio#1033. */
+  pins?: FrontendInstalledPin[]
 }
 
 /** A theme of one of the frontend's stores. */
@@ -158,6 +173,30 @@ export interface ThemePin {
   themeDigest: string | null
 }
 
+/**
+ * A pin of a site's installed list with the state its frontend reports.
+ *
+ * @remarks
+ * `unknown`: the frontend did not answer, or its status does not name the pin (one that has not read
+ * the site settings since the pin was added, or one before bogd3v/micelio#1033).
+ */
+export interface InstalledTheme {
+  pin: ThemePin
+  state: FrontendInstalledPin['state'] | 'unknown'
+  reason: string | null
+  retryable: boolean
+}
+
+/** What the CMS keeps of the last registry index a site's frontend answered: enough to decide what may be added. */
+export interface ThemeIndex {
+  /** The themes of the frontend's image. */
+  builtIn: { id: string; version: string }[]
+  themes: {
+    id: string
+    versions: Pick<CatalogueVersion, 'version' | 'digest' | 'status' | 'code' | 'runs'>[]
+  }[]
+}
+
 /** A page of a site the theme preview can show: the newest draft of one page type. */
 export interface ThemePreviewPage {
   uid: string
@@ -177,6 +216,8 @@ export interface ThemesAnswer {
   site: { slug: string; name: string; isDefault: boolean; origin: string | null }
   /** The site's own pin, as its `theme` component holds it; `null` fields when it has none. */
   pin: ThemePin
+  /** The site's installed list, in its order, each pin with the state the frontend reports. */
+  installed: InstalledTheme[]
   /** The frontend's status; `null` when it did not answer within two seconds, or answered something else. */
   status: FrontendThemeStatus | null
   /** The frontend's catalogue; `null` when it did not answer within two seconds, or answered something else. */
@@ -195,4 +236,22 @@ export interface ThemeActivationAnswer {
   site: string
   before: ThemePin
   after: ThemePin
+}
+
+/** What `POST /micelio/themes/add` and `POST /micelio/themes/remove` answer. */
+export interface ThemeListAnswer {
+  site: string
+  /** The pin the request named. */
+  pin: ThemePin
+  /** The site's installed list after the change. */
+  installed: ThemePin[]
+}
+
+/** What `POST /micelio/themes/install-and-activate` answers. */
+export interface ThemeInstallActivationAnswer {
+  site: string
+  /** The theme, on the list now, with the state the frontend reports. */
+  theme: InstalledTheme
+  /** Whether the site's pin names the theme now; `false` while the frontend does not report it `installed`. */
+  isActivated: boolean
 }

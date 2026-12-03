@@ -1,12 +1,14 @@
 // A stand-in for the theme routes of a site's frontend: `GET /api/theme/status` (bogd3v/micelio#403)
 // and `GET /api/theme/catalogue` (bogd3v/micelio#993), with a switch that plays the frontend's: it
 // reads the site's pin and makes active a theme the image was built with, or a data-only theme of the
-// catalogue, and refuses a code theme the image lacks (ADR-0009 of micelio, sections 3 and 4).
+// catalogue, and refuses a code theme the image lacks (ADR-0009 of micelio, sections 3 and 4). Its
+// status also reports each pin of the site's installed list (`pins`, bogd3v/micelio#1033).
 
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import type {
   CatalogueVersion,
+  FrontendInstalledPin,
   FrontendThemeCatalogue,
   FrontendThemeStatus,
   ThemeIdentity,
@@ -22,6 +24,10 @@ export interface ThemeBehaviour {
   catalogue: FrontendThemeCatalogue
   /** Reads the site's pin, as the frontend reads its site settings; none by default. */
   readPin: () => Promise<ThemePin | null>
+  /** Reads the site's installed list, as the frontend reads its site settings; empty by default. */
+  readInstalled: () => Promise<ThemePin[]>
+  /** How far the install of a listed theme is, by `<id>@<version>`; `installed` for one not named. */
+  installs: Record<string, Pick<FrontendInstalledPin, 'state' | 'reason' | 'retryable'>>
 }
 
 /** The stub's theme routes, which also say what a preview of a theme would render. */
@@ -162,6 +168,8 @@ export function newThemeBehaviour(): ThemeBehaviour {
       ],
     },
     readPin: async () => null,
+    readInstalled: async () => [],
+    installs: {},
   }
 }
 
@@ -230,6 +238,20 @@ export function themeRoutes(behaviour: ThemeBehaviour = newThemeBehaviour()): Th
     return active
   }
 
+  // One entry per pin of the list (ADR-0009 of micelio, amendment of 2026-12-01, point 4).
+  async function pins(): Promise<FrontendInstalledPin[]> {
+    return (await behaviour.readInstalled()).map(({ themeId, themeVersion, themeDigest }) => ({
+      id: themeId ?? '',
+      version: themeVersion ?? '',
+      digest: themeDigest ?? '',
+      ...(behaviour.installs[`${themeId}@${themeVersion}`] ?? {
+        state: 'installed',
+        reason: null,
+        retryable: false,
+      }),
+    }))
+  }
+
   return {
     behaviour,
     active: settle,
@@ -254,6 +276,7 @@ export function themeRoutes(behaviour: ThemeBehaviour = newThemeBehaviour()): Th
                 builtIn: behaviour.builtIn,
                 registry: { install: true, tiers: ['official'] },
               },
+              pins: await pins(),
             } satisfies FrontendThemeStatus & { available: { registry: unknown } })
       response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
       response.end(JSON.stringify(body))

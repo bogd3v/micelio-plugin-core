@@ -4,11 +4,11 @@
 
 ## Who may use it
 
-A role with **Change the theme of a site** (`plugin::micelio.themes.manage`, in Settings → Roles → Plugins → Micelio). Strapi gives a new plugin permission to the **Super Admin** only, which keeps ADR-0009 of `micelio`, section 3: only the Super Admin changes the theme. The permission opens the page, the theme preview and their three routes.
+A role with **Change the theme of a site** (`plugin::micelio.themes.manage`, in Settings → Roles → Plugins → Micelio). Strapi gives a new plugin permission to the **Super Admin** only, which keeps ADR-0009 of `micelio`, section 3: only the Super Admin changes the theme. The permission opens the page, the theme preview and their routes, and lets a role change the [installed themes](#installed-themes) of a site.
 
 A Super Admin who gives it to another role lets that role change the theme pin of **every** site, and so what the frontend downloads and installs from the registry: a data-only theme the pin names is installed at runtime (ADR-0009, section 3). Give it only to roles you would trust with that.
 
-The Content Manager still edits the pin (**Content Manager → Site → Theme**), as before (#180): the page adds a way, it removes none. A change made there is not in the page's log.
+The Content Manager still edits the pin (**Content Manager → Site → Theme**), as before (#180): the page adds a way, it removes none. A change of the pin made there is not in the page's log; one of the installed themes is.
 
 ## What the page reads
 
@@ -55,18 +55,30 @@ A code theme activates only on an image built with it (ADR-0009, section 4): the
 
 The frontend reads the pin when it renders a page of the site, once its cache of the site settings (up to a minute) has expired, and switches in the background: a site nobody visits does not switch until someone does, so the preview links to the site while it waits. The page reads its status every three seconds, for three minutes at most, until it renders the theme asked for or says why not (a pin it refused, a registry it could not reach, an install that failed).
 
-An admin user may activate and revert 5 times a minute, the two together; the page then says when to try again.
+An admin user may activate and revert 5 times a minute, the two together, and change the installed themes 10 times; the page then says when to try again.
 
 ## Revert
 
 After an activation the page shows **Revert to <theme>**: it writes back the pin that activation replaced, while the frontend still holds that theme (built in, or the frontend's active or last good theme). A revert is not reverted, and a pin changed in the Content Manager after the activation is not overwritten: the page then offers no revert.
 
+## Installed themes
+
+A site keeps a list of data-only themes of the registry, at most 8, which its frontend installs in the background and keeps without activating them (`installed` of the site's **Theme**; ADR-0009 of `micelio`, amendment of 2026-12-01). The frontend follows the list from bogd3v/micelio#1033 on; an older one ignores it and every theme of the list reads `unknown`. The page has no button for it yet (#292): the list is changed with the routes `add`, `remove` and `install-and-activate` of [docs/api.md](../api.md#themes), or in the Content Manager, which asks for the digest too.
+
+- **Who.** The same roles that change the theme, in an admin session: an API token never does, and a save of the site by any other role that would change the list is refused.
+- **What may be on it.** A theme without code, at a version of the registry's index that is published and runs on this core: one the registry has yanked cannot be added, and stays if it was already on the list. A theme built into the image needs no entry.
+- **What cannot leave it.** The active theme, and the one **Revert** goes back to.
+- **With the frontend down** the list can still be changed, checked against the last registry index the frontend answered; its state reads `unknown`, and nothing can be activated.
+
+The list travels with the site in its archive. An import by a user who may not change the theme keeps the list the site has ([transfer-page.md](transfer-page.md)).
+
 ## The log
 
-Each activation and revert is a row of the internal type `plugin::micelio.theme-activation`: the site, the pin before, the pin after, the admin user's id and the time. It is hidden from the Content Manager and the Content-Type Builder and never in a site archive ([export format](../export-format.md#what-is-never-exported)). Each also writes one `info` line to the CMS log:
+Each activation and revert, and each theme added to or removed from the installed themes, is a row of the internal type `plugin::micelio.theme-activation`: the site, the pin before, the pin after, the admin user's id and the time. It is hidden from the Content Manager and the Content-Type Builder and never in a site archive ([export format](../export-format.md#what-is-never-exported)). Each also writes one `info` line to the CMS log:
 
 ```text
 [micelio] activated theme starter on site default (was theme bogota), admin user 1
+[micelio] added theme sendero@2.1.0 to the installed themes of site default, admin user 1
 ```
 
 ## Sites other than the default one
