@@ -522,6 +522,7 @@
   "builder.field.ratio": "Proporción",
   "builder.field.height": "Alto",
   "builder.field.iconStyle": "Estilo de los iconos",
+  "builder.field.background": "Fondo",
   "builder.field.name": "Nombre",
   "builder.field.label": "Etiqueta",
   "builder.field.value": "Valor",

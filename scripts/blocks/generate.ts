@@ -12,6 +12,7 @@ import {
   blockJsonSchema,
   iconIssues,
   strapiComponents,
+  withoutNull,
   type StrapiAttribute,
 } from '../../contract/strapi'
 
@@ -137,7 +138,24 @@ function blockSection(block: Block, attributes: Record<string, StrapiAttribute>)
       : []),
     `- **Static:** ${block.static}`,
   ]
-  return [`### \`${block.id}\``, lines.join('\n'), fieldTable(content)].join('\n\n')
+  return [`### \`${block.id}\``, lines.join('\n'), fieldTable(withMediaNotes(block, content))].join(
+    '\n\n'
+  )
+}
+
+// A media field's description is the contract's, never a Strapi attribute (`media` in
+// `contract/fields.ts`): it is read from the block's JSON Schema.
+function withMediaNotes(
+  block: Block,
+  attributes: Record<string, StrapiAttribute>
+): Record<string, StrapiAttribute> {
+  const { properties = {} } = blockJsonSchema(block)
+  return Object.fromEntries(
+    Object.entries(attributes).map(([name, attribute]) => {
+      if (attribute.type !== 'media') return [name, attribute]
+      return [name, { ...attribute, description: withoutNull(properties[name]).description }]
+    })
+  )
 }
 
 function fieldTable(attributes: Record<string, StrapiAttribute>): string {

@@ -159,7 +159,7 @@ const GROUP = component(
 /**
  * The gzip bytes of one sprite entry, as `docs/performance.md` of `micelio` ("Icons: the cost of a
  * sprite entry") measures the specimen's: 1 549 bytes for 16 entries, wrapper included. Declared per
- * link a block can hold until the `micelio` pull request of micelio-cms#462 measures the block.
+ * icon a block can hold (a link's, the hero badge's) until a `micelio` pull request measures the block.
  */
 const SPRITE_ENTRY = 97
 
@@ -178,6 +178,14 @@ const link = part('section.link', {
   iconPosition: enumeration(OPTIONS.iconPosition.values, { default: OPTIONS.iconPosition.default }),
   external: boolean(),
   download: boolean(),
+})
+/**
+ * The badge above a hero's title (micelio-cms#460): it renders only with a `text`, and its icon is
+ * decorative beside it.
+ */
+const heroBadge = part('section.hero-badge', {
+  text: string(),
+  ...iconFields({ required: false }),
 })
 const featureItem = part('section.feature-item', {
   itemId: ITEM_ID,
@@ -298,20 +306,26 @@ export const BLOCKS: readonly Block[] = [
     schema: part('section.hero', {
       blockId: BLOCK_ID,
       eyebrow: EYEBROW,
+      badge: component(heroBadge),
       anchor: ANCHOR,
       title: string({ required: true }),
       text: text(),
       primaryLink: component(link),
       secondaryLink: component(link),
-      media: media(['images', 'videos']),
+      media: media(['images', 'videos'], {
+        description: 'The image or video of the `centered` and `split` variants',
+      }),
+      background: media(['images', 'videos'], {
+        description: 'The background of the `full-bleed` variant',
+      }),
       group: GROUP,
     }),
     options: {
       variant: variant('centered', 'split', 'full-bleed'),
       ...presentation('hero', 'section', 'layout', 'align', 'tone', 'height', 'iconStyle'),
     },
-    // Two links, one sprite entry each.
-    cost: { css: 737, js: 1556, island: null, icons: 2 * SPRITE_ENTRY },
+    // Two links and the badge, one sprite entry each.
+    cost: { css: 737, js: 1556, island: null, icons: 3 * SPRITE_ENTRY },
     static: ITSELF,
   },
   {

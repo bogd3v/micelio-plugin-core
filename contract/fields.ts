@@ -126,13 +126,21 @@ export function enumeration(
   )
 }
 
-/** One file of the media library, or several when `multiple`: Strapi's `media`. */
+/**
+ * One file of the media library, or several when `multiple`: Strapi's `media`.
+ *
+ * `description` is the contract's alone (the JSON Schema and the reference of `docs/blocks.md`), not
+ * an attribute of the component `micelio-cms` stores.
+ */
 export function media(
   allowedTypes: readonly MediaType[],
-  options: Presence & { multiple?: boolean } = {}
+  options: Presence & { multiple?: boolean; description?: string } = {}
 ): Field {
   const multiple = options.multiple ?? false
-  const annotation = { [STRAPI_KEYWORD]: { type: 'media', multiple, allowedTypes } }
+  const annotation = {
+    [STRAPI_KEYWORD]: { type: 'media', multiple, allowedTypes },
+    ...(options.description === undefined ? {} : { description: options.description }),
+  }
   const schema = multiple ? z.array(mediaFile()).meta(annotation) : mediaFile().meta(annotation)
   return presence(schema, options)
 }

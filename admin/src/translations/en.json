@@ -522,6 +522,7 @@
   "builder.field.ratio": "Ratio",
   "builder.field.height": "Height",
   "builder.field.iconStyle": "Icon style",
+  "builder.field.background": "Background",
   "builder.field.name": "Name",
   "builder.field.label": "Label",
   "builder.field.value": "Value",
