@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { EMPTY_HISTORY, HISTORY_LIMIT, remember, undo } from '../admin/src/utils/builder/history'
 import {
   adoptIds,
+  applyAnswer,
   duplicate,
   forgetGoneItems,
   forgetUnknownIds,
@@ -201,6 +202,82 @@ describe('the builder’s document model', () => {
     // Ids are per component: `section.cta` 1 is not `section.hero` 1.
     expect(result[1]!.id).toBeUndefined()
     expect(result[1]!.key).toBe('b')
+  })
+
+  it("a save's answer gives a new block its id and takes the id from a block or an item the page no longer holds", () => {
+    // The save sent the text (#1) and a grid just added, with no id; it removed the grid #2.
+    const text = block('t', 'section.rich-text', 1)
+    const added: BuilderBlock = {
+      key: 'n',
+      component: 'section.feature-grid',
+      fields: { title: 'New', items: [{ title: 'A' }] },
+    }
+    const saved = [text, added]
+    const answered = [
+      { __component: 'section.rich-text', id: 1, body: 't' },
+      {
+        __component: 'section.feature-grid',
+        id: 3,
+        blockId: 'gNew',
+        title: 'New',
+        items: [{ id: 30, itemId: 'iA', title: 'A' }],
+      },
+    ]
+    // Meanwhile the editor typed in the new grid, and an undo brought the removed grid #2 back.
+    const typed = { ...added, fields: { ...added.fields, title: 'Typed' } }
+    const brought: BuilderBlock = {
+      key: 'g',
+      id: 2,
+      component: 'section.feature-grid',
+      fields: {
+        blockId: 'gOld',
+        title: 'Old',
+        items: [{ id: 20, itemId: 'iOld', title: 'B', links: [{ id: 5, label: 'x' }] }],
+      },
+    }
+    // The save also removed the logo #41 of the logo cloud #4, and the undo brought it back.
+    const logos: BuilderBlock = {
+      key: 'l',
+      id: 4,
+      component: 'section.logo-cloud',
+      fields: {
+        items: [
+          { id: 40, image: { id: 21 } },
+          { id: 41, image: { id: 22 } },
+        ],
+      },
+    }
+    const answeredWithLogos = [
+      ...answered,
+      { __component: 'section.logo-cloud', id: 4, items: [{ id: 40, image: { id: 21 } }] },
+    ]
+    const sentLogos = { ...logos, fields: { items: [{ id: 40, image: { id: 21 } }] } }
+    const current = [text, typed, brought, logos]
+    const result = applyAnswer([...saved, sentLogos], answeredWithLogos, current, schemas)
+
+    // The new block takes the id, blockId and itemId of the answer, and keeps what was typed.
+    expect(result[1]).toEqual({
+      key: 'n',
+      id: 3,
+      component: 'section.feature-grid',
+      fields: { title: 'Typed', blockId: 'gNew', items: [{ title: 'A', itemId: 'iA' }] },
+    })
+    // The block the answer no longer holds goes in as new: its key and blockId stay, its ids go.
+    expect(result[2]).toEqual({
+      key: 'g',
+      component: 'section.feature-grid',
+      fields: {
+        blockId: 'gOld',
+        title: 'Old',
+        items: [{ itemId: 'iOld', title: 'B', links: [{ label: 'x' }] }],
+      },
+    })
+    // An item the answer lacks loses its id; files keep theirs.
+    expect(result[3]!.fields.items).toEqual([{ id: 40, image: { id: 21 } }, { image: { id: 22 } }])
+    // A block that keeps its ids is the same object.
+    expect(result[0]).toBe(text)
+    // An answer with no zone changes nothing.
+    expect(applyAnswer(saved, undefined, current, schemas)).toBe(current)
   })
 
   it('leaves out the options a block does not expose when it is sent', () => {

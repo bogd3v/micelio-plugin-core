@@ -9,7 +9,7 @@ import {
 import { seoOf, type SeoValues } from '../utils/builder/seo'
 import { redo, remember, undo, type History, EMPTY_HISTORY } from '../utils/builder/history'
 import {
-  adoptIds,
+  applyAnswer,
   forgetGoneItems,
   forgetUnknownIds,
   readBlocks,
@@ -239,6 +239,11 @@ export interface BuilderState {
  * different version means another session saved: the page stops saving and offers to load their
  * version or keep this one; nothing is overwritten unasked (`docs/guide/builder.md`).
  *
+ * The answer of a save is laid over the blocks the page holds when it arrives, edits made during
+ * the save included (`applyAnswer`): a block the save created takes its Strapi id, and a block the
+ * CMS no longer holds (one an undo brought back meanwhile) loses its id and goes in as new. A save
+ * that waited for that answer sends what results, and nothing when it equals what was saved.
+ *
  * A block that lacks a required field (`isIncomplete`) holds the save: the status says so, and the
  * page is saved once the field has text. Option values are checked by the server at save
  * (`blockOptionInvalid`), and the builder offers only values the block's contract allows.
@@ -388,11 +393,15 @@ export function useBuilderDocument(
       knownRef.current = text(saved.updatedAt)
       setVersion(knownRef.current)
       if (knownRef.current) rendersRef.current.set(instant(knownRef.current), shortOf(snapshot))
-      const adopted = adoptIds(snapshot, saved[ZONE], snapshot)
+      const answered = saved[ZONE]
+      const adopted = applyAnswer(snapshot, answered, snapshot, schemasRef.current)
       storedRef.current = storedIds(adopted)
       heldRef.current = adopted
       baselineRef.current = JSON.stringify(writeBlocks(adopted))
-      setBlocks((now) => adoptIds(snapshot, saved[ZONE], now))
+      // A save that waited for this one runs before the next render: it reads the answered blocks
+      // from the ref, and the state takes the same answer over any edit queued since.
+      blocksRef.current = applyAnswer(snapshot, answered, blocksRef.current, schemasRef.current)
+      setBlocks((now) => applyAnswer(snapshot, answered, now, schemasRef.current))
       // The server moves a scheduled page back to draft on an edit: the page shows the state it saved.
       const editorial = editorialOf(saved)
       if (editorial) {

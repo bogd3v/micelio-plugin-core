@@ -834,6 +834,128 @@ describe('the builder page in the admin', () => {
     ).toEqual([])
   })
 
+  type SentZone = { id?: number; __component: string; title?: string }[]
+
+  /**
+   * Records the zone of every save of the page and holds the answer of the first one: `written`
+   * resolves once the server has written it, and the page gets the answer when `release` is called.
+   * Nothing waits on a timer: the test acts between the two.
+   */
+  async function holdFirstSave(page: Page, documentId: string) {
+    const sent: SentZone[] = []
+    const answered: SentZone[] = []
+    let markWritten = () => {}
+    const written = new Promise<void>((resolve) => (markWritten = resolve))
+    let release = () => {}
+    const released = new Promise<void>((resolve) => (release = resolve))
+    await page.route(
+      (url) =>
+        url.pathname.includes(`/content-manager/collection-types/${LANDING_UID}/${documentId}`),
+      async (route) => {
+        const request = route.request()
+        if (request.method() !== 'PUT') return route.fallback()
+        sent.push((request.postDataJSON() as { sections: SentZone }).sections)
+        const response = await route.fetch()
+        const isFirst = answered.length === 0 && sent.length === 1
+        // A refused save answers an error with no data: it is recorded as an empty zone.
+        const json = (await response.json()) as { data?: { sections?: SentZone } | null }
+        answered.push(json.data?.sections ?? [])
+        if (isFirst) {
+          markWritten()
+          await released
+        }
+        await route.fulfill({ response })
+      }
+    )
+    const ids = (zone: SentZone | undefined) => zone?.map(({ id }) => id)
+    return { sent, answered, written, release, ids }
+  }
+
+  /** Strapi keeps an empty live region of its own: what counts is an alert with text. */
+  const alertsOf = async (page: Page) =>
+    (await page.getByRole('alert').allTextContents()).filter(Boolean)
+
+  it('saves a new block once when Save is pressed before its first save is answered', async () => {
+    const documentId = await newLanding([{ __component: 'shared.rich-text', body: 'One' }])
+    const page = await open(builderPath(documentId))
+    await eventually(() => shown(page)).toEqual(['prose'])
+    const [text] = await sectionsOf(documentId)
+    const saves = await holdFirstSave(page, documentId)
+    await page.locator('[data-block="logo-cloud"]').click()
+    await saves.written
+    await page.keyboard.press('Control+s')
+    saves.release()
+    await eventually(() => page.getByTestId('save-status').textContent()).toContain('Saved')
+    await page.getByLabel('Title').fill('Logos')
+    await eventually(async () => (await sectionsOf(documentId)).map((s) => s.title)).toEqual([
+      undefined,
+      'Logos',
+    ])
+    await eventually(() => page.getByTestId('save-status').textContent()).toContain('Saved')
+    const logos = saves.ids(saves.answered[0])?.[1]
+    expect(logos).toEqual(expect.any(Number))
+    // Save pressed during the first save sends nothing more: the page had not changed since.
+    expect(saves.sent.map(saves.ids)).toEqual([
+      [text!.id, undefined],
+      [text!.id, logos],
+    ])
+    expect(await alertsOf(page)).toEqual([])
+  })
+
+  it('keeps what is typed in a new block before its first save is answered', async () => {
+    const documentId = await newLanding([{ __component: 'shared.rich-text', body: 'One' }])
+    const page = await open(builderPath(documentId))
+    await eventually(() => shown(page)).toEqual(['prose'])
+    const [text] = await sectionsOf(documentId)
+    const saves = await holdFirstSave(page, documentId)
+    await page.locator('[data-block="logo-cloud"]').click()
+    await saves.written
+    await page.getByLabel('Title').fill('Logos')
+    await page.keyboard.press('Control+s')
+    saves.release()
+    await eventually(async () =>
+      (await sectionsOf(documentId)).map((s) => [s.__component, s.title])
+    ).toEqual([
+      ['shared.rich-text', undefined],
+      ['section.logo-cloud', 'Logos'],
+    ])
+    await eventually(() => saves.sent.length).toBe(2)
+    const second = saves.sent[1]!
+    expect(saves.ids(second)).toEqual([text!.id, saves.ids(saves.answered[0])?.[1]])
+    expect(second[1]?.title).toBe('Logos')
+    await eventually(() => page.getByTestId('save-status').textContent()).toContain('Saved')
+    expect(await alertsOf(page)).toEqual([])
+  })
+
+  it('keeps saving after an undo brings a block back before the save of its removal is answered', async () => {
+    const documentId = await newLanding([
+      { __component: 'shared.rich-text', body: 'One' },
+      { __component: 'section.logo-cloud', title: 'Two' },
+    ])
+    const page = await open(builderPath(documentId))
+    await eventually(() => shown(page)).toEqual(['prose', 'logo-cloud'])
+    const saves = await holdFirstSave(page, documentId)
+    await frameOf(page).locator('[data-myc-index="1"]').click()
+    await page.getByRole('button', { name: 'Remove' }).click()
+    await saves.written
+    await page.keyboard.press('Control+z')
+    await eventually(async () => (await listed(page)).length).toBe(2)
+    saves.release()
+    await eventually(async () =>
+      (await sectionsOf(documentId)).map((s) => [s.__component, s.title])
+    ).toEqual([
+      ['shared.rich-text', undefined],
+      ['section.logo-cloud', 'Two'],
+    ])
+    await eventually(() => page.getByTestId('save-status').textContent()).toContain('Saved')
+    // The block came back as new: the save after the removal names no id for it.
+    expect(saves.sent.map(saves.ids)).toEqual([
+      [saves.ids(saves.sent[0])?.[0]],
+      [saves.ids(saves.sent[0])?.[0], undefined],
+    ])
+    expect(await alertsOf(page)).toEqual([])
+  })
+
   it('shows the panel’s fields in Strapi’s dark theme with text that differs from its background', async () => {
     const documentId = await newLanding([
       { __component: 'shared.rich-text', body: 'One' },
