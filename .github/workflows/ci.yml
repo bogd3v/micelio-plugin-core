@@ -165,7 +165,7 @@ jobs:
     if: ${{ github.event_name == 'pull_request' }}
     permissions:
       contents: read
-    uses: bogd3v/micelio-engineering/.github/workflows/dco.yml@7a08987aa28218e8d5c6df8bf3629e1094a7a371 # main
+    uses: bogd3v/micelio-engineering/.github/workflows/dco.yml@22be8c7399bbb8f5fb98bf244042ebb200c76121 # main
 
   scorecard:
     if: ${{ github.event_name != 'pull_request' }}
