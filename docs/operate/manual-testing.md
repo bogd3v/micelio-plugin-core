@@ -354,7 +354,15 @@ steps above can send them to review. The frontend must allow the admin's origin
    leave the box: _Not saved: Each object needs a "@context"…_. Write a full object
    (`{"@context": "https://schema.org", "@type": "Article", "headline": "Hi"}`) and leave the
    box: it is saved and the visible JSON-LD becomes yours.
-6. Set the language of your profile to Español and reload: the tab is in Spanish.
+6. **A full-bleed hero with only a background.** In Content Manager → Page press **Create new
+   entry**, type the **title** `A covered page`, press **Regenerate** next to **slug**, choose
+   **Example Site** in **site** and press **Save**. Press **Preview** in the header, then **Open in
+   the builder**. In the palette click **Hero**, type a **Title**, press **Full-Bleed** under
+   **Variant**, and under **Background** (leave **Media** empty) press **Choose a file**, tick
+   `card-islands.png` (one of the seed's images of 1200 by 630) and press **Finish**. When the
+   toolbar reads _Saved_, press the gear and open **SEO and social**: **Social image** names
+   `card-islands.png · 1200×630`.
+7. Set the language of your profile to Español and reload: the tab is in Spanish.
 
 ## Try page templates
 

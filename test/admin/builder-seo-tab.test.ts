@@ -165,6 +165,47 @@ describe('the SEO and social tab of the page settings in the builder', () => {
     expect((await seoOf(documentId))?.metaTitle).toMatch(new RegExp(`^${TITLE} · `))
   })
 
+  it('the tab shows and saves the background of a full-bleed hero as the social image', async () => {
+    /** A 1200 by 630 image of the media library: its row alone, since nothing reads its bytes. */
+    const upload = async (name: string) =>
+      (
+        (await session.strapi.db.query('plugin::upload.file').create({
+          data: {
+            name: `${name}.png`,
+            hash: name,
+            ext: '.png',
+            mime: 'image/png',
+            size: 1,
+            url: `/uploads/${name}.png`,
+            provider: 'local',
+            width: 1200,
+            height: 630,
+          },
+        })) as { id: number }
+      ).id
+    const media = await upload('hero_media')
+    const background = await upload('hero_background')
+    const documentId = await session.seed(
+      LEAFLET_UID,
+      [{ __component: 'section.hero', title: 'Hero', variant: 'full-bleed', media, background }],
+      TITLE
+    )
+    // The save filled the image: it is cleared, so the default comes from the tab.
+    await session.strapi.db.query('shared.seo' as never).update({
+      where: { id: (await seoOf(documentId))?.id },
+      data: { metaImage: null },
+    } as never)
+    expect((await seoOf(documentId))?.metaImage).toBeNull()
+    const page = await session.open(LEAFLET_UID, documentId)
+    await openSeoTab(page)
+    await textOf(drawer(page).getByTestId('seo-image-caption')).toBe(
+      'hero_background.png · 1200×630'
+    )
+    await eventually(async () => (await seoOf(documentId))?.metaImage).toMatchObject({
+      id: background,
+    })
+  })
+
   it('opening the tab of a scheduled page leaves it scheduled', async () => {
     const documentId = await session.seed(LEAFLET_UID, SECTIONS, TITLE)
     // The page is complete (the checks before review read what the server holds), then scheduled.

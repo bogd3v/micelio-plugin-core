@@ -5,8 +5,8 @@ import styled, { useTheme } from 'styled-components'
 
 import {
   HERO_COMPONENT,
-  HERO_MEDIA_FIELD,
   SEO_LIMITS,
+  heroFileOf,
   structuredDataProblem,
   structuredDataType,
 } from '../../../../contract/seo'
@@ -70,11 +70,11 @@ const Code = styled.pre`
   background: ${({ theme }) => theme.colors.neutral100};
 `
 
-/** The first image a hero block of the page holds, as the social image it would give by default. */
+/** The image of the first hero block of the page that gives one (`heroFileOf`), as the social image it would give by default. */
 function heroImageOf(blocks: readonly BuilderBlock[]): SeoImage | null {
   for (const block of blocks) {
     if (block.component !== HERO_COMPONENT) continue
-    const file = block.fields[HERO_MEDIA_FIELD] as Record<string, unknown> | null | undefined
+    const file = heroFileOf(block.fields) as Record<string, unknown> | null | undefined
     if (file && typeof file.id === 'number' && String(file.mime).startsWith('image/')) {
       return {
         id: file.id,
