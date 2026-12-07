@@ -117,9 +117,24 @@ services:
       NUXT_PREVIEW_ADMIN_ORIGIN: http://localhost:${CMS_PORT:-1337}
       # The media origin the browser loads from: the CMS answers absolute URLs on it, and the page's CSP and schema allow it.
       NUXT_MEDIA_URL: http://localhost:${CMS_PORT:-1337}
+      # Where the frontend installs the data-only themes of the registry; without it the server installs none.
+      MICELIO_THEME_STORE: /themes
+    volumes:
+      - theme-store:/themes
     depends_on:
       cms:
         condition: service_healthy
+      theme-store:
+        condition: service_completed_successfully
+
+  # Docker creates the theme store's volume owned by root, and the frontend does not run as root: its image
+  # runs as 65532. This gives it the volume's folder before the frontend starts, on every `up`, and ends.
+  theme-store:
+    image: node:${NODE_VERSION:-22}-alpine
+    user: '0'
+    command: ['node', '-e', "require('fs').chownSync('/themes', 65532, 65532)"]
+    volumes:
+      - theme-store:/themes
 
   # The frontend measures a draft at publish and fetches its images from where a browser does
   # (NUXT_MEDIA_URL, the CMS port on localhost), which inside its container is itself. This runs in the
@@ -138,3 +153,4 @@ services:
 
 volumes:
   db-data:
+  theme-store:

@@ -15,6 +15,12 @@ const FRONTEND = '${FRONTEND_PORT:-3000}'
 
 const lines = COMPOSE.split('\n').filter((line) => !line.trim().startsWith('#'))
 
+// The body of the entry `name`, two spaces deep: a service. Comments and blank lines left out.
+const service = (name: string): string => {
+  const text = lines.filter((line) => line.trim() !== '').join('\n')
+  return new RegExp(`^  ${name}:\\n((?: {4}.*(?:\\n|$))+)`, 'm').exec(text)?.[1] ?? ''
+}
+
 describe('compose.dev.yml', () => {
   it('publishes and names its host ports only through CMS_PORT and FRONTEND_PORT, with 1337 and 3000 as defaults', () => {
     // The published ports.
@@ -43,5 +49,34 @@ describe('compose.dev.yml', () => {
 
   it('keeps the default project name, which COMPOSE_PROJECT_NAME overrides', () => {
     expect(COMPOSE).toMatch(/^name: micelio-plugin-core-dev$/m)
+  })
+
+  it('gives the frontend a theme store on a volume of the project', () => {
+    const frontend = service('frontend')
+    expect(frontend).toMatch(/^ {6}MICELIO_THEME_STORE: \/themes$/m)
+    expect(frontend).toMatch(/^ {6}- theme-store:\/themes$/m)
+
+    // Declared with no body: a fixed `name:` would share one store between two stacks.
+    const volumes = COMPOSE.slice(COMPOSE.search(/^volumes:$/m))
+    expect(volumes).toMatch(/^ {2}theme-store:$(?!\n {4})/m)
+  })
+
+  it("gives the volume to the frontend's user before the frontend starts", () => {
+    expect(service('frontend')).toMatch(
+      /^ {6}theme-store:\n {8}condition: service_completed_successfully$/m
+    )
+
+    const store = service('theme-store')
+    const image = /^ {4}image: .*$/m.exec(service('media-forward'))?.[0]
+    expect(image).toBeDefined()
+    expect(store.split('\n')).toContain(image)
+    expect(store).toMatch(/^ {4}user: '0'$/m)
+    expect(store).toContain(
+      `command: ['node', '-e', "require('fs').chownSync('/themes', 65532, 65532)"]`
+    )
+    // The volume and nothing else.
+    expect(/^ {4}volumes:\n((?: {6}.*(?:\n|$))+)/m.exec(store)?.[1]?.trim()).toBe(
+      '- theme-store:/themes'
+    )
   })
 })

@@ -10,7 +10,7 @@ You need Docker with Compose v2, Node 22 (`.nvmrc`) and free ports 1337 and 3000
 npm run dev:docker
 ```
 
-The first run writes `.env.docker` (gitignored) with new throwaway secrets, builds the CMS image (a few minutes: it installs the plugin's dependencies), starts the three services and waits until each is healthy. Then it prints:
+The first run writes `.env.docker` (gitignored) with new throwaway secrets, builds the CMS image (a few minutes: it installs the plugin's dependencies), starts the services of `compose.dev.yml` and waits until they are healthy or running and `theme-store`, which runs once, has ended. Then it prints:
 
 | What     | Where                         | Notes                                                                                          |
 | -------- | ----------------------------- | ---------------------------------------------------------------------------------------------- |
@@ -812,13 +812,15 @@ The stack loads the fixture plugin of the suites (`test/strapi/app/src/plugins/e
 
 The page reads the frontend's theme status and catalogue, which only a `micelio` image built from `main` at or after bogd3v/micelio#993 serves, and a card's name, modes, variants and checks, which only one at or after bogd3v/micelio#1018 answers: build one ([Use a local build of the frontend](#use-a-local-build-of-the-frontend)) and start the stack with `FRONTEND_IMAGE=micelio:local npm run dev:docker`. The stack's `GET /api/site-setting` answers the default site's theme pin (`docker/cms/src/api/site-setting/controllers/site-setting.js`), so the frontend switches to what the page activates. [themes-page.md](themes-page.md) describes the page.
 
+The stack's frontend has a theme store (`MICELIO_THEME_STORE`, on the volume `theme-store`), so it installs a data-only theme of the registry that a pin names: `curl -s localhost:3000/api/theme/status | jq .available.registry` answers `"install": true`. A pin of a theme with code that the frontend's image was not built with (**Theme id**, **Theme version** and **Theme digest**, saved as your super admin) is refused: open the site, and again after a minute, and `curl -s localhost:3000/api/theme/status | jq -r .error.rule` prints `code`.
+
 1. As your super admin, open **Micelio → Themes** (group **Site**). The **Site** picker is beside the title, and the subtitle says which theme **Example Site** runs, in bold (`bogota` on a new stack). The tab **Installed** is open: `bogota` is **Active**, with **Customize** (it opens **Customize** for `?site=default`) and **Admission report** (a dialog with the report's summary), and `starter` has **Preview on Example Site** and **Admission report**; no card has **Activate**. The tabs **Available in the registry** and **Updates** list what the frontend's catalogue holds, or why it could not read the registry. Put the page beside `Themes.dc.html` at 1280 × 980: it differs only by what the issue (#288) leaves out.
 2. Press **Preview on Example Site** of `starter`. The theme preview opens full screen, with no sub-navigation, its title **Preview <name> <version> on Example Site** naming `starter` as its catalogue does; it shows a seeded page, the newest draft of a page type (the **Page** select lists one per type), twice: **Current · bogota** and **Candidate · starter**. In the browser's **Network** tab, the two `POST /micelio/preview/token` requests differ only in `theme` (`{"id":"starter","version":…}` in one); no frame's address names the theme. Press **Candidate only** and **Phone**: no request is made. Check **As static site**: both frames load again. **What changes** says **No rebuild**; in **Customize**, set the accent of a mode of `bogota` that `starter` does not have (the chips of `starter`'s card on **Themes** list its modes) and preview `starter` again: **What changes** says that one override does not apply, with a link to **Customize**. Put the page beside `ThemePreview.dc.html` at 1280 × 980: it differs only by what the issue (#289) leaves out.
 3. Press **Activate on Example Site**. The page says it waits for the frontend. The frontend reads the pin only when it renders a page, after its cache of the site settings (60 seconds) expires: open `http://localhost:3000` (the page's **Open the site**), and again after a minute. The page then says "The frontend now renders starter", and the site renders in `starter`. `curl -s localhost:3000/api/theme/status` answers `"active":{"id":"starter",…}`.
 4. Back on **Themes**, `starter` is **Active** and the bar says the last activation replaced the default theme (a new stack's site has no pin). Press **Revert to the default theme** and open the site again after a minute: the page says the frontend renders the default theme, and `http://localhost:3000` is in `bogota` again.
 5. `docker compose -f compose.dev.yml logs cms | grep 'theme'` shows one `info` line for the activation and one for the revert. In **Content Manager → Site → Example Site → Theme**, **Theme id**, **Theme version** and **Theme digest** are empty again.
 6. On **Available in the registry**, a theme that ships code shows **Needs an image built with it** and the note on previewing it; its preview shows **Needs a rebuild** and no **Activate on Example Site**. Choose another site in **Site** (create one in the Content Manager): the page says that the frontend reads the default site's theme only.
-7. As a role without **Change the theme of a site** (Settings → Roles → Plugins → Micelio), the sub-navigation has no **Themes**, and `curl -s localhost:1337/micelio/themes -H "Authorization: Bearer <that user's admin jwt>"` answers `403` `themesForbidden`. Give that role the permissions to read and edit **Site** in the Content Manager. In **Content Manager → Site → Example Site → Theme**, saving another **themeId** is refused and nothing is stored; saving another **defaultMode** works and the theme stays. **Micelio → Customize** saves an accent, too. As your super admin, the same change of **themeId** is saved.
+7. As a role without **Change the theme of a site** (Settings → Roles → Plugins → Micelio), the sub-navigation has no **Themes**, and `curl -s localhost:1337/micelio/themes -H "Authorization: Bearer <that user's admin jwt>"` answers `403` `themesForbidden`. Give that role the permissions to read and edit **Site** in the Content Manager. In **Content Manager → Site → Example Site → Theme**, saving another **themeId** is refused and nothing is stored; saving another **defaultMode** works and the theme stays. Save an accent in **Micelio → Customize** as your super admin. Signed in as the role, **Customize** shows the field of that accent and saves another colour in it; it shows no field for a mode without a saved accent, because the role may not preview the site. As your super admin, the same change of **themeId** is saved.
 8. The installed themes have no button yet (#292). As your super admin, with your admin session's token in `$JWT` (the `Authorization` header of any request of the admin) and a data-only version of **Available in the registry**:
 
    ```bash
@@ -1054,7 +1056,7 @@ Publishing a reusable block measures each published page that shows it, with the
 docker compose -f compose.dev.yml logs -f cms
 ```
 
-Replace `cms` with `db` or `frontend`. Without a name you get the three.
+Replace `cms` with `db`, `frontend`, `media-forward` or `theme-store`. Without a name you get all of them.
 
 ## Reset
 
@@ -1062,7 +1064,7 @@ Replace `cms` with `db` or `frontend`. Without a name you get the three.
 npm run dev:docker -- down
 ```
 
-This stops the stack and deletes its volumes, so the database is gone, with the admin account you created. The next `npm run dev:docker` starts from an empty database and seeds again. It keeps `.env.docker`, the image and what Strapi wrote in `docker/cms/` (`database/`, `types/`, `.strapi/`, `public/`; all gitignored). Delete `.env.docker` too to get new secrets.
+This stops the stack and deletes its volumes, so the database is gone, with the admin account you created, and so are the themes the frontend installed. The next `npm run dev:docker` starts from an empty database and seeds again. It keeps `.env.docker`, the image and what Strapi wrote in `docker/cms/` (`database/`, `types/`, `.strapi/`, `public/`; all gitignored). Delete `.env.docker` too to get new secrets.
 
 ## Use a local build of the frontend
 
@@ -1104,4 +1106,4 @@ Ports inside the containers do not change. Every port variable is read from the 
 - A port is taken: stop what uses 1337 or 3000, or run on other ports with `CMS_PORT` and `FRONTEND_PORT` ([A second stack](#a-second-stack)). The stack publishes both on `127.0.0.1` only.
 - The CMS container exits right after the build: `docker compose -f compose.dev.yml logs cms` shows Strapi's error; a message about a missing variable means `.env.docker` is old or edited by hand. Delete it and run again.
 
-CI runs the same command and asks both services for an answer (the `compose` job of `ci.yml`).
+CI runs the same command and asks both services for an answer, and checks that the frontend can write in its theme store (the `compose` job of `ci.yml`).

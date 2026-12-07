@@ -118,7 +118,7 @@ jobs:
 
   # The stack of compose.dev.yml (`npm run dev:docker`): it must build, boot, seed and answer on both
   # services. The CMS has `/_health`; the frontend has none, so it is asked for `/`, as its image's own
-  # health check does.
+  # health check does. The frontend's theme store must take an install: the server says so and writes in it.
   compose:
     name: Compose stack
     if: ${{ github.event_name != 'schedule' }}
@@ -144,6 +144,14 @@ jobs:
 
       - name: Check the frontend
         run: curl --fail --silent --show-error --output /dev/null --write-out 'frontend / %{http_code}\n' http://localhost:3000/
+
+      # Docker creates a named volume owned by root: the frontend, as its own user, must write in its store.
+      - name: Check the theme store
+        run: |
+          status="$(curl --fail --silent --show-error http://localhost:3000/api/theme/status)"
+          jq -c .available.registry <<<"$status"
+          jq -e '.available.registry.install == true' <<<"$status"
+          docker compose -f compose.dev.yml --env-file .env.docker exec -T frontend /nodejs/bin/node -e "const fs = require('fs'); fs.mkdirSync('/themes/ci-probe'); fs.rmdirSync('/themes/ci-probe')"
 
       - name: Show the logs
         if: ${{ failure() }}
