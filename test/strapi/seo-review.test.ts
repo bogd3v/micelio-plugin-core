@@ -365,6 +365,63 @@ describe('the SEO fields at save and at send to review', () => {
       expect((await seoOf(documentId))?.metaImage).toBeNull()
     })
 
+    /** A video of the media library: its row alone, since nothing reads its bytes. */
+    async function video(name: string): Promise<number> {
+      const file = (await strapi.db.query('plugin::upload.file').create({
+        data: {
+          name: `${name}.mp4`,
+          hash: name,
+          ext: '.mp4',
+          mime: 'video/mp4',
+          size: 1,
+          url: `/uploads/${name}.mp4`,
+          provider: 'local',
+        },
+      })) as { id: number }
+      return file.id
+    }
+
+    const hero = (variant: string, files: Record<string, number>) => ({
+      __component: 'section.hero',
+      title: 'Hero',
+      variant,
+      ...files,
+    })
+
+    it('fills the image of a page from the background of a full-bleed hero, also when the hero has a media', async () => {
+      const alone = await newLeaflet({ sections: [hero('full-bleed', { background: image })] })
+      expect((await seoOf(alone))?.metaImage?.id).toBe(image)
+      const both = await newLeaflet({
+        sections: [hero('full-bleed', { media: small, background: image })],
+      })
+      expect((await seoOf(both))?.metaImage?.id).toBe(image)
+      // A later save of another field reads the hero the draft stores, with its background populated.
+      const stored = await seoOf(both)
+      await strapi.db.query('shared.seo' as never).update({
+        where: { id: stored!.id },
+        data: { metaImage: null },
+      } as never)
+      expect((await seoOf(both))?.metaImage).toBeNull()
+      await leaflets().update({ documentId: both, locale: 'en', data: { title: 'Again' } as never })
+      expect((await seoOf(both))?.metaImage?.id).toBe(image)
+    })
+
+    it('a full-bleed hero with only a media still gives it', async () => {
+      const documentId = await newLeaflet({ sections: [hero('full-bleed', { media: image })] })
+      expect((await seoOf(documentId))?.metaImage?.id).toBe(image)
+    })
+
+    it('a full-bleed hero whose background is a video gives no image, and the next hero is asked', async () => {
+      const clip = await video('backdrop')
+      const covered = hero('full-bleed', { media: small, background: clip })
+      const alone = await newLeaflet({ sections: [covered] })
+      expect((await seoOf(alone))?.metaImage).toBeNull()
+      const followed = await newLeaflet({
+        sections: [covered, hero('centered', { media: image })],
+      })
+      expect((await seoOf(followed))?.metaImage?.id).toBe(image)
+    })
+
     it('does not run for a save that names none of the title, the seo and the zones', async () => {
       const documentId = await newLeaflet({ sections: [] })
       const stored = await seoOf(documentId)

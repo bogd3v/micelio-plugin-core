@@ -1,10 +1,10 @@
 import type { Core, UID } from '@strapi/strapi'
 import {
   HERO_COMPONENT,
-  HERO_MEDIA_FIELD,
   deriveMetaDescription,
   deriveMetaTitle,
   firstParagraphOf,
+  heroFileOf,
 } from '../../../contract/seo'
 import { SEO_ATTRIBUTE } from '../constants/seo'
 
@@ -110,7 +110,7 @@ export async function readSeoDraft(
   }
 }
 
-/** The file a hero block of `blocks` holds as its media, when it is an image; the media may be a populated file or a reference. */
+/** The image of the first hero block of `blocks` that gives one: the file `heroFileOf` picks, which may be a populated file or a reference. */
 export async function heroImageOf(
   strapi: Core.Strapi,
   blocks: readonly unknown[]
@@ -119,7 +119,7 @@ export async function heroImageOf(
     if (typeof block !== 'object' || block === null) continue
     const own = block as Record<string, unknown>
     if (own.__component !== HERO_COMPONENT) continue
-    const file = await fileOf(strapi, own[HERO_MEDIA_FIELD])
+    const file = await fileOf(strapi, heroFileOf(own))
     if (file?.mime?.startsWith('image/')) return file
   }
   return null

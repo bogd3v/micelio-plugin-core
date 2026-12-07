@@ -6,6 +6,7 @@ import {
   deriveMetaTitle,
   firstParagraph,
   firstParagraphOf,
+  heroFileOf,
   repeatsTitle,
   structuredDataFor,
   structuredDataProblem,
@@ -17,6 +18,28 @@ const DESCRIPTION =
   'A plain-words guide to what open source is, what it is not, and why it matters to anyone who uses software.'
 
 describe('the SEO derivations and checks', () => {
+  it('a full-bleed hero gives its background, and its media only when it has no background', () => {
+    const media = { id: 1 }
+    const background = { id: 2 }
+    expect(heroFileOf({ variant: 'full-bleed', media, background })).toBe(background)
+    expect(heroFileOf({ variant: 'full-bleed', background })).toBe(background)
+    expect(heroFileOf({ variant: 'full-bleed', media, background: null })).toBe(media)
+    expect(heroFileOf({ variant: 'full-bleed', media })).toBe(media)
+    expect(heroFileOf({ variant: 'full-bleed' })).toBeUndefined()
+    // A write names a file by its id.
+    expect(heroFileOf({ variant: 'full-bleed', media: 1, background: 2 })).toBe(2)
+  })
+
+  it('a centered or split hero, or one with no variant, gives its media and never its background', () => {
+    const media = { id: 1 }
+    const background = { id: 2 }
+    for (const variant of [{ variant: 'centered' }, { variant: 'split' }, {}]) {
+      expect(heroFileOf({ ...variant, media, background })).toBe(media)
+      expect(heroFileOf({ ...variant, media: null, background })).toBeNull()
+      expect(heroFileOf({ ...variant, background })).toBeUndefined()
+    }
+  })
+
   it('derives the title and the description when they are empty', () => {
     expect(deriveMetaTitle('Open source, in plain words', 'Demo site')).toBe(
       'Open source, in plain words · Demo site'

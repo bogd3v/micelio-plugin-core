@@ -37,7 +37,9 @@ function requiresDescription(strapi: Core.Strapi): boolean {
  * component, and only when the data names the title, the `seo` component or a dynamic zone: a
  * transition, which writes `editorial` alone, derives nothing. The meta title is the page's title
  * and its site's name, the meta description the first paragraph of its text and the social image the
- * media of its first hero block (`contract/seo.ts`). A field that has a value is never touched, so
+ * file of the first hero block that gives an image: the `background` of a `full-bleed` hero, its
+ * `media` only when `background` is empty, and the `media` of any other hero (`heroFileOf` of
+ * `contract/seo.ts`). A field that has a value is never touched, so
  * an edit overrides the default; a field the editor empties is derived again at the next save.
  * The existing `seo` component is updated in place (its `id` is added to the data), so the fields
  * the write does not name keep their values.

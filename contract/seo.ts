@@ -133,11 +133,23 @@ const TEXT_FIELDS: Readonly<Record<string, string>> = {
   'shared.rich-text': 'body',
 }
 
-/** The component of the block whose first media is the page's social image. */
+/** The component of the block whose file is the page's social image. */
 export const HERO_COMPONENT = 'section.hero'
 
-/** The field of that block that holds the media. */
-export const HERO_MEDIA_FIELD = 'media'
+/**
+ * The file a hero gives as the page's social image, from its `variant`, `media` and `background`:
+ * a `full-bleed` hero gives its `background`, and its `media` only when `background` is empty
+ * (`null` or absent, as on a host whose hero has none); a `centered` or `split` hero, or one whose
+ * data names no `variant`, gives its `media` and never its `background`.
+ *
+ * @remarks
+ * It answers the value of the field as the block holds it: a file, a reference to one or empty.
+ * Whether that file is an image is the caller's question, so a `full-bleed` hero whose `background`
+ * is a video gives no image, and its `media`, which the page does not show, is not read.
+ */
+export function heroFileOf(hero: Readonly<Record<string, unknown>>): unknown {
+  return hero.variant === 'full-bleed' ? (hero.background ?? hero.media) : hero.media
+}
 
 /**
  * The first paragraph of a page's blocks, in order, long enough to be a description

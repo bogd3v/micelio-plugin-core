@@ -32,7 +32,7 @@ scheme, no control character) on `create`, `update` and `clone`; the list never 
 `seo/` and `contract/seo.ts` are the SEO and social fields of a page (#53,
 [the guide](../guide/seo.md)). `contract/seo.ts` imports nothing, so the server and the admin
 share it: the limits, the derivations (`deriveMetaTitle`, `deriveMetaDescription`,
-`firstParagraphOf`), the checks (`checkSeo`, `repeatsTitle`) and the structured data
+`firstParagraphOf`, and `heroFileOf`, the file a hero gives as the social image), the checks (`checkSeo`, `repeatsTitle`) and the structured data
 (`structuredDataFor`, `structuredDataProblem`). `index.ts` knows a type with a `seo` component
 (`hasSeo`) and lifts the `maxLength` that the host declares on `metaTitle` and `metaDescription`
 at `register` (`liftSeoLimits`): Strapi enforces it on a draft too, and the counters must never
