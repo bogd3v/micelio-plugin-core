@@ -163,7 +163,10 @@ The builder page (issue #49, [the guide](../guide/builder.md)) is `pages/Builder
 - `hooks/useBuilderDocument.ts` reads the draft and autosaves it: each save names the version it
   read (`X-Micelio-Expected-Version`, checked by `server/src/document-version/`, see
   [Saving over a version](../api.md#saving-over-a-version)), and a block that lacks a required
-  field holds the save. `useBuilderCatalogue.ts` reads the site's merged
+  field holds the save. The answer of a save goes over the blocks the page holds when it arrives
+  (`applyAnswer` of `utils/builder/model.ts`): a block or item the CMS no longer holds loses its
+  Strapi id, then a block the save created takes its own, and a save that waited reads the result.
+  `useBuilderCatalogue.ts` reads the site's merged
   catalogue (`GET /micelio/blocks?site=`) and the components of the Content Manager.
   `useBuilderFrame.ts` is the conversation with the frame (phase 2 of the protocol),
   `useBuilderEdits.ts` the changes, `useBuilderShortcuts.ts` the keyboard (issue #50: one window

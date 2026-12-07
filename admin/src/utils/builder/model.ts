@@ -310,6 +310,42 @@ export function forgetGoneItems(
   })
 }
 
+/**
+ * What the answer of a save does to the page's blocks: first a block or an item the CMS no longer
+ * holds loses its Strapi id, then the blocks that were sent take the ids of the answer.
+ *
+ * @remarks
+ * The page may have changed while the save was in flight: a block was typed in, or an undo brought
+ * back a block the save removed. Such a block still names an id the answer no longer holds, and
+ * Strapi refuses a save that names it, so it goes in as new, with its `key` and its `blockId`
+ * ({@link forgetUnknownIds}, {@link forgetGoneItems}). Then {@link adoptIds} gives a block the save
+ * created its id, which it never replaces. An answer with no zone changes nothing.
+ *
+ * @param saved - The blocks the save sent.
+ * @param answered - The zone the save answered, as the Content Manager's API holds it.
+ * @param current - The blocks the page holds now.
+ * @param schemas - The component schemas, by UID: they say which attributes are components.
+ */
+export function applyAnswer(
+  saved: BuilderBlock[],
+  answered: unknown,
+  current: BuilderBlock[],
+  schemas: ComponentSchemas
+): BuilderBlock[] {
+  if (!Array.isArray(answered)) return current
+  const held = readBlocks(answered)
+  const cleaned = forgetGoneItems(
+    forgetUnknownIds(current, storedIds(held), schemas),
+    held,
+    schemas
+  ).map((block, index) => {
+    // A block that kept its ids stays the same object, so what renders it does not render again.
+    const before = current[index]!
+    return JSON.stringify(block) === JSON.stringify(before) ? before : block
+  })
+  return adoptIds(saved, answered, cleaned)
+}
+
 /** The component schemas of the catalogue, by UID. */
 export type ComponentSchemas = Record<string, ComponentSchema>
 
