@@ -166,4 +166,4 @@ jobs:
       actions: read
       security-events: write
       id-token: write
-    uses: bogd3v/micelio-engineering/.github/workflows/scorecard.yml@7a08987aa28218e8d5c6df8bf3629e1094a7a371 # main
+    uses: bogd3v/micelio-engineering/.github/workflows/scorecard.yml@22be8c7399bbb8f5fb98bf244042ebb200c76121 # main
