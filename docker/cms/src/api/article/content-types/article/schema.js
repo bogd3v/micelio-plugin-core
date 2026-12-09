@@ -50,6 +50,8 @@ module.exports = withSiteScope(
           'shared.playground',
           'shared.quote',
           'shared.rich-text',
+          'shared.code',
+          'shared.table',
           // A page section in both zones (micelio-cms#446); `shared.slider` below is no block of the
           // catalogue any more and stays until micelio-cms retires it.
           'section.gallery',
