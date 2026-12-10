@@ -58,7 +58,8 @@ export interface BlockIsland {
  * What a block adds to a page (ADR-0018, section 1), in gzip bytes.
  *
  * @remarks
- * Measured on `micelio` `v0.4.0` in the `bogota` and `starter` themes; the declared value is the
+ * Measured on `micelio` in the `bogota` and `starter` themes, on `v0.4.0` or, for a block measured
+ * again since, as its row of `docs/performance.md` of `micelio` records; the declared value is the
  * larger of the two. HTML bytes are not part of it. `docs/blocks.md` has the method and the numbers.
  */
 interface BlockCost {
@@ -159,7 +160,8 @@ const GROUP = component(
 /**
  * The gzip bytes of one sprite entry, as `docs/performance.md` of `micelio` ("Icons: the cost of a
  * sprite entry") measures the specimen's: 1 549 bytes for 16 entries, wrapper included. Declared per
- * icon a block can hold (a link's, the hero badge's) until a `micelio` pull request measures the block.
+ * icon a block can hold (a link's, the hero badge's). The link icons are measured (micelio-cms#462):
+ * 95 B each, 95.3 in some builds, under the 97 declared. Only the hero's badge is still not measured.
  */
 const SPRITE_ENTRY = 97
 
@@ -325,7 +327,7 @@ export const BLOCKS: readonly Block[] = [
       ...presentation('hero', 'section', 'layout', 'align', 'tone', 'height', 'iconStyle'),
     },
     // Two links and the badge, one sprite entry each.
-    cost: { css: 737, js: 1556, island: null, icons: 3 * SPRITE_ENTRY },
+    cost: { css: 737, js: 1580, island: null, icons: 3 * SPRITE_ENTRY },
     static: ITSELF,
   },
   {
@@ -363,7 +365,7 @@ export const BLOCKS: readonly Block[] = [
       ...presentation('media-showcase', 'section', 'align', 'tone', 'ratio', 'iconStyle'),
     },
     // One link, one sprite entry.
-    cost: { css: 214, js: 1423, island: null, icons: SPRITE_ENTRY },
+    cost: { css: 214, js: 1398, island: null, icons: SPRITE_ENTRY },
     static: 'Itself: the block needs no JavaScript, and a video shows its native controls.',
   },
   {
@@ -438,7 +440,7 @@ export const BLOCKS: readonly Block[] = [
       ...presentation('pricing', 'section', 'columns', 'align', 'tone', 'iconStyle'),
     },
     // One link per plan: the entry of one plan's link (`docs/blocks.md`, "Icons").
-    cost: { css: 805, js: 1186, island: null, icons: SPRITE_ENTRY },
+    cost: { css: 805, js: 1297, island: null, icons: SPRITE_ENTRY },
     static: ITSELF,
   },
   {
@@ -477,7 +479,7 @@ export const BLOCKS: readonly Block[] = [
       ...presentation('cta', 'section', 'layout', 'align', 'tone', 'iconStyle'),
     },
     // Two links, one sprite entry each.
-    cost: { css: 483, js: 803, island: null, icons: 2 * SPRITE_ENTRY },
+    cost: { css: 483, js: 931, island: null, icons: 2 * SPRITE_ENTRY },
     static: ITSELF,
   },
   {
@@ -499,7 +501,7 @@ export const BLOCKS: readonly Block[] = [
       variant: variant('cards', 'list', 'featured'),
       ...presentation('post-list', 'section', 'columns', 'density', 'align', 'tone'),
     },
-    cost: { css: 376, js: 768, island: null },
+    cost: { css: 375, js: 790, island: null },
     static: 'Itself: the posts are rendered with the page.',
   },
   {
@@ -522,7 +524,7 @@ export const BLOCKS: readonly Block[] = [
       ...presentation('newsletter', 'section', 'align', 'tone'),
     },
     module: 'newsletter',
-    cost: { css: 763, js: 1822, island: null },
+    cost: { css: 814, js: 1593, island: null },
     static:
       'In static builds, the static form (`MycNewsletterStatic`). In dynamic mode the form submits ' +
       'only once hydrated (a known limitation, `docs/blocks.md`). Nothing when the `newsletter` ' +
@@ -676,9 +678,9 @@ export const BLOCKS: readonly Block[] = [
       caption: text(),
     }),
     options: { ...presentation('code', 'both', 'width') },
-    // Not measured yet (the renderer is micelio's third pull request of #448): the cost of `prose`,
-    // which already styles code. `docs/blocks.md`, "Code".
-    cost: { css: 1895, js: 610, island: null },
+    // Measured on micelio-cms#448's renderer: the row of 2026-12-02 of `docs/performance.md` of
+    // `micelio`. `docs/blocks.md`, "Code".
+    cost: { css: 1240, js: 867, island: null },
     static:
       'Itself: the code is highlighted on the server and needs no JavaScript. A copy button, if the ' +
       'theme offers one, is a progressive enhancement and is absent without JavaScript.',
@@ -696,8 +698,8 @@ export const BLOCKS: readonly Block[] = [
       headerColumn: boolean(),
     }),
     options: { ...presentation('table', 'both', 'density', 'width') },
-    // Not measured yet (the renderer is micelio's third pull request of #449): the cost of `pricing`,
-    // whose `table` variant renders a table too. `docs/blocks.md`, "Table".
+    // Its own measure is not declared yet: the cost of `pricing` as measured on `v0.4.0`, whose `table`
+    // variant renders a table too. `docs/blocks.md`, "Table".
     cost: { css: 805, js: 1186, island: null },
     static:
       'Itself: a `<table>` with its `<caption>` and `scope` on its header cells, which scrolls ' +
@@ -715,8 +717,8 @@ export const BLOCKS: readonly Block[] = [
     }),
     options: {},
     // Not measured yet (the renderer is micelio#896): the most a page section without an island adds,
-    // `pricing`'s CSS and `newsletter`'s JS, since the target is one of them. `docs/blocks.md`, "Reusable".
-    cost: { css: 805, js: 1822, island: null },
+    // `newsletter`'s CSS and JS, since the target is one of them. `docs/blocks.md`, "Reusable".
+    cost: { css: 814, js: 1593, island: null },
     static:
       'The block it references, as that block renders with no JavaScript; nothing while the target ' +
       "has no published version in the page's locale.",

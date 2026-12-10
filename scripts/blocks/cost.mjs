@@ -18,6 +18,9 @@ const LINK = 'components/section/SectionLink.vue'
 const MEDIA = 'components/section/SectionMedia.vue'
 const FIGURE_CREDIT = 'components/myc/MycFigureCredit.vue'
 const FIGURES = 'helpers/figures.ts'
+// What a link draws its icon with: the glyph component and the composable of the page's sprite.
+const ICON = 'components/myc/MycIcon.vue'
+const SPRITE = 'composables/useIconSprite.ts'
 // Markdown as the frontend renders it: prose, code blocks, callouts and the Mermaid placeholder.
 const MARKDOWN = ['.myc-prose', '.myc-code', '.myc-callout', '.myc-mermaid']
 
@@ -26,7 +29,7 @@ const MARKDOWN = ['.myc-prose', '.myc-code', '.myc-callout', '.myc-mermaid']
 // What every page loads anyway (the button, `useStrapi`, the post card of the blog) is not counted.
 const OWNERS = {
   hero: {
-    js: ['components/section/SectionHero.vue', HEAD, LINK, MEDIA],
+    js: ['components/section/SectionHero.vue', HEAD, LINK, MEDIA, ICON, SPRITE],
     css: ['section:hero'],
   },
   'feature-grid': {
@@ -34,7 +37,7 @@ const OWNERS = {
     css: ['section:feature-grid', '.myc-section-icon'],
   },
   'media-showcase': {
-    js: ['components/section/SectionMediaShowcase.vue', LINK, MEDIA],
+    js: ['components/section/SectionMediaShowcase.vue', LINK, MEDIA, ICON, SPRITE],
     css: ['section:media-showcase'],
   },
   stats: {
@@ -50,7 +53,7 @@ const OWNERS = {
     css: ['section:testimonials', '.myc-section-quote', '.myc-section-author'],
   },
   pricing: {
-    js: ['components/section/SectionPricing.vue', HEAD, LINK],
+    js: ['components/section/SectionPricing.vue', HEAD, LINK, ICON, SPRITE],
     css: ['section:pricing', '.myc-section-plan'],
   },
   faq: {
@@ -58,7 +61,7 @@ const OWNERS = {
     css: ['section:faq', '.myc-section-question', '.myc-section-answer'],
   },
   cta: {
-    js: ['components/section/SectionCta.vue', HEAD, LINK],
+    js: ['components/section/SectionCta.vue', HEAD, LINK, ICON, SPRITE],
     css: ['section:cta'],
   },
   'post-list': {
@@ -103,6 +106,15 @@ const OWNERS = {
       'helpers/playgroundRunner.ts',
     ],
     css: ['.myc-playground'],
+  },
+  code: {
+    js: [
+      'components/myc/MycCodeBlock.vue',
+      'helpers/code.ts',
+      'components/strapi/CodeBlock.vue',
+      'components/section/SectionCode.vue',
+    ],
+    css: ['.myc-code'],
   },
 }
 

@@ -107,7 +107,7 @@ Every page section (the blocks whose `group` is `section`, `reusable` included, 
 
 **Highlighted lines at save.** On `create`, `update` and `clone`, and in the dry run and the apply of an import, the plugin refuses with `codeHighlightInvalid` ([`docs/api.md`](api.md#errors)) a `highlight` that is not a list or has an entry that is not a whole number from 1 to the number of lines of `code`. A final line break does not open another line, and a `highlight` with a line and no `code` is refused. `null`, an absent `highlight` and an empty list are no lines and are accepted.
 
-Its `cost` is not measured yet (the renderer is the third pull request of micelio-cms#448): it declares that of `prose`, which already styles code, until `npm run perf` of `micelio` measures it.
+Its `cost` is measured on the renderer of micelio-cms#448, as the row of 2026-12-02 of `docs/performance.md` of `micelio` records ([How cost is measured](#how-cost-is-measured)).
 
 ## Table
 
@@ -115,7 +115,7 @@ Its `cost` is not measured yet (the renderer is the third pull request of miceli
 
 **Cells at save.** On `create`, `update` and `clone`, and in the dry run and the apply of an import, the plugin refuses with `tableCellsInvalid` ([`docs/api.md`](api.md#errors)) a row whose number of cells is not the number of the block's columns, naming the row. A `cells` that is `null`, absent or not a list is a row of no cells, and a block with no `columns` has none. A block with no rows, or with no `rows` at all, is accepted.
 
-Its `cost` is not measured yet (the renderer is the third pull request of micelio-cms#449): it declares that of `pricing`, whose `table` variant renders a table too, until `npm run perf` of `micelio` measures it.
+Its own measure is not declared yet: it declares the cost of `pricing` as measured on `v0.4.0`, whose `table` variant renders a table too.
 
 ## Gallery
 
@@ -129,7 +129,7 @@ Its `cost` is not measured yet (the renderer and the island are the third pull r
 
 `reusable` (`section.reusable`) is a reference to a reusable block of the page's site (ADR-0022, section 1; [`docs/api.md`](api.md#reusable-blocks)): its one relation, `reusableBlock`, targets `plugin::micelio.reusable-block`. It has no presentation options of its own: the block it points to keeps its own. Like any page section it may carry a `group` key, and in a group it is a member like any other. The palette of the builder does not list it among the catalogue's groups: a reference is made from a reusable block of the site, never empty from the catalogue.
 
-Its `cost` is not measured yet (the renderer is bogd3v/micelio#896, the measurement bogd3v/micelio#981). Until then it declares the most a page section without an island adds, the CSS of `pricing` and the JS of `newsletter`, since its target is one page section; its target's own cost is what the page budget measures at publish.
+Its `cost` is not measured yet (the renderer is bogd3v/micelio#896, the measurement bogd3v/micelio#981). Until then it declares the most a page section without an island adds, the CSS and JS of `newsletter`, since its target is one page section; its target's own cost is what the page budget measures at publish.
 
 ## Modules
 
@@ -178,7 +178,7 @@ The generated schema marks the field with `x-micelio-icon`, the declaration (`{ 
 
 **`iconStyle`.** A block with an icon field offers the `iconStyle` option ([above](#presentation-options)), which draws all of its icons, and a block without one does not. `iconIssues` in `contract/strapi.ts` checks it, with the label of an icon that stands alone and the cost below; `npm run blocks:generate` and `lint:blocks` stop on an entry that breaks one of them.
 
-**Cost.** An icon is delivered in one sprite inlined in the page, never as a request (ADR-0021, section 3), so a block with an icon field declares `cost.icons`: the gzip bytes of the sprite entries its icons add, as `docs/performance.md` of `micelio` ("Icons: the cost of a sprite entry") measures an entry. Raw, an entry is 340 bytes at the median and 562 at the 90th percentile of the set; the 16 entries of the specimen's sprite are 1 549 bytes gzip, wrapper included, 97 per entry. The blocks that hold a link declare 97 bytes per icon they can hold (`hero` 291, for its two links and its badge, `cta` 194, `media-showcase` 97) and `pricing` 97 **per plan**, one link each: a value declared before the renderer exists, which the `micelio` pull requests of micelio-cms#462 (the links) and micelio-cms#460 (the badge) measure. The reference below adds the number to the block's **Cost** line. A block without an icon field declares none. Every total of a block's cost adds it to the CSS and JS (`costBytes`, `contract/cost.ts`): the palette and the block panel of the builder, `costKb` of the Block catalogue page (`GET /micelio/block-settings?site=`) and the weight of a page template.
+**Cost.** An icon is delivered in one sprite inlined in the page, never as a request (ADR-0021, section 3), so a block with an icon field declares `cost.icons`: the gzip bytes of the sprite entries its icons add, as `docs/performance.md` of `micelio` ("Icons: the cost of a sprite entry") measures an entry. Raw, an entry is 340 bytes at the median and 562 at the 90th percentile of the set; the 16 entries of the specimen's sprite are 1 549 bytes gzip, wrapper included, 97 per entry. The blocks that hold a link declare 97 bytes per icon they can hold (`hero` 291, for its two links and its badge, `cta` 194, `media-showcase` 97) and `pricing` 97 **per plan**, one link each. The links are measured (micelio-cms#462, the row of 2026-12-03 of `docs/performance.md` of `micelio`): 95 B per entry, 95.3 in some builds, under the 97 declared. Only the badge's is still declared before its renderer exists, which the `micelio` pull request of micelio-cms#460 measures. The reference below adds the number to the block's **Cost** line. A block without an icon field declares none. Every total of a block's cost adds it to the CSS and JS (`costBytes`, `contract/cost.ts`): the palette and the block panel of the builder, `costKb` of the Block catalogue page (`GET /micelio/block-settings?site=`) and the weight of a page template.
 
 **The fields that take one.** The block catalogue plan of `micelio` (`docs/architecture/block-catalogue-plan.md`, "Icons") picks four fields for step 1, each `required: false`. Each lands with its block's line of the plan, with the change of `micelio-cms` that adds the field to the component:
 
@@ -229,13 +229,13 @@ node test/fixtures/micelio-cms-components.mjs <micelio-cms checkout> <tag>
 
 ## How cost is measured
 
-`cost` follows ADR-0018, section 1: the gzip bytes of the block's CSS and JS on a page, and, for an island, the JS it loads once used. HTML bytes are not part of it, except the sprite entries of a block's icons (`cost.icons`, [Icons](#icons)). It was measured on `micelio` `v0.4.0` (`ef5c979`), the frontend of release line 0.4 that pairs with `micelio-cms` `v0.4.0`, in the `bogota` and `starter` themes; the catalogue declares the larger of the two.
+`cost` follows ADR-0018, section 1: the gzip bytes of the block's CSS and JS on a page, and, for an island, the JS it loads once used. HTML bytes are not part of it, except the sprite entries of a block's icons (`cost.icons`, [Icons](#icons)). It was first measured on `micelio` `v0.4.0` (`ef5c979`), the frontend of release line 0.4 that pairs with `micelio-cms` `v0.4.0`, in the `bogota` and `starter` themes; the catalogue declares the larger of the two. A block whose renderer changed since is measured again in `micelio`, which records it in its `docs/performance.md` ([the second table](#measured-again-since) below).
 
-- **JS** is the minified code that the client source maps attribute to the block's component and to the components and helpers only blocks use (`SectionHead`, `SectionLink`, `SectionMedia`, the newsletter form, the figure credit), gzipped on its own. What every page loads anyway is not counted: `SectionRenderer` and `BlocksRenderer`, the button, `useStrapi`, the post card of the blog.
+- **JS** is the minified code that the client source maps attribute to the block's component and to the components and helpers only blocks use (`SectionHead`, `SectionLink`, `SectionMedia`, the icon component `MycIcon` and the sprite's composable `useIconSprite`, the newsletter form, the figure credit), gzipped on its own. What every page loads anyway is not counted: `SectionRenderer` and `BlocksRenderer`, the button, `useStrapi`, the post card of the blog.
 - **CSS** is every rule of the built CSS whose selector names the block (`[data-section=<id>]` and the block's own classes, `scripts/blocks/cost.mjs` lists them) in the core's stylesheets and the theme's, gzipped together. A rule that names two blocks counts for both; the rules every section shares (`.myc-section`, `.myc-section-head`, the item grid) are not counted.
 - **An island** takes its bytes from its budget in `scripts/perf/budgets.json` of `micelio`: `scriptGzKb` as `scripts/perf/measure.mjs` measures it in dynamic mode, the same in both themes. `scene` (budget `scene`) loads 151.27 KB of JS in 2 requests; `playground` (budget `playground`, the SQL runtime) loads 66.06 KB of JS and 340.64 KB of WebAssembly in 4 requests. Its other runtimes have their own budgets: `playground:python` 266.48 KB of JS and 2,676.82 KB of WebAssembly, `playground:javascript` 18.75 KB and 194.35 KB.
 
-The commands, from a checkout of `micelio` at `v0.4.0` (Node 22 or later), once per theme:
+The commands of the first measurement, from a checkout of `micelio` at `v0.4.0` (Node 22 or later), once per theme. The script now also lists files that `v0.4.0` does not have (the icon component, the sprite's composable and the files of `code`), so it stops on such a build: a block is measured on a later `micelio`.
 
 ```bash
 npm ci
@@ -277,32 +277,48 @@ The measurement of 2026-10-23, in gzip bytes:
 
 `prose` carries the Markdown styles (`.myc-prose`, code blocks, callouts), which an article page loads anyway. `slider` is no block any more ([Gallery](#gallery)); its row is that measurement. A higher declared cost is a PATCH with the reason and the numbers (ADR-0018, section 2).
 
+### Measured again since
+
+The measurements behind the values declared since then, in gzip bytes, from the rows of `docs/performance.md` of `micelio`, each on a build of `bogota` and one of `starter`. A dash is a number the row does not give: for the four blocks with links it records only the larger of the two themes.
+
+| Block            | Date       | CSS  | JS, `bogota` | JS, `starter` | JS, the larger |
+| ---------------- | ---------- | ---- | ------------ | ------------- | -------------- |
+| `hero`           | 2026-12-03 | 580  | -            | -             | 1580           |
+| `media-showcase` | 2026-12-03 | 214  | -            | -             | 1398           |
+| `cta`            | 2026-12-03 | 316  | -            | -             | 931            |
+| `pricing`        | 2026-12-03 | 719  | -            | -             | 1297           |
+| `post-list`      | 2026-11-30 | 375  | 789          | 790           | 790            |
+| `code`           | 2026-12-02 | 1240 | 867          | 865           | 867            |
+| `newsletter`     | 2026-11-20 | 814  | 1584         | 1593          | 1593           |
+
+The CSS of 2026-12-03 is the core's rules alone: the theme's own file is no longer in the bundle, so it is not the quantity of the first table, and `hero`, `cta` and `pricing` keep the CSS they declared.
+
 <!-- blocks:reference:start (npm run blocks:generate) -->
 
 ## Blocks
 
 | id               | Component                | `variant` (default first)         | Other options                                    | CSS (B gzip) | JS (B gzip) | Island                 |
 | ---------------- | ------------------------ | --------------------------------- | ------------------------------------------------ | ------------ | ----------- | ---------------------- |
-| `hero`           | `section.hero`           | `centered`, `split`, `full-bleed` | `layout`, `align`, `tone`, `height`, `iconStyle` | 737          | 1556        | No                     |
+| `hero`           | `section.hero`           | `centered`, `split`, `full-bleed` | `layout`, `align`, `tone`, `height`, `iconStyle` | 737          | 1580        | No                     |
 | `feature-grid`   | `section.feature-grid`   | `grid`, `list`, `bento`           | `columns`, `density`, `align`, `tone`            | 643          | 1350        | No                     |
-| `media-showcase` | `section.media-showcase` | `left`, `right`, `stacked`        | `align`, `tone`, `ratio`, `iconStyle`            | 214          | 1423        | No                     |
+| `media-showcase` | `section.media-showcase` | `left`, `right`, `stacked`        | `align`, `tone`, `ratio`, `iconStyle`            | 214          | 1398        | No                     |
 | `stats`          | `section.stats`          | `row`, `cards`                    | `columns`, `align`, `tone`                       | 527          | 540         | No                     |
 | `logo-cloud`     | `section.logo-cloud`     | `row`, `marquee`                  | `columns`, `density`, `align`, `tone`            | 497          | 1446        | No                     |
 | `testimonials`   | `section.testimonials`   | `single`, `grid`                  | `layout`, `columns`, `density`, `align`, `tone`  | 599          | 1482        | No                     |
-| `pricing`        | `section.pricing`        | `cards`, `table`                  | `columns`, `align`, `tone`, `iconStyle`          | 805          | 1186        | No                     |
+| `pricing`        | `section.pricing`        | `cards`, `table`                  | `columns`, `align`, `tone`, `iconStyle`          | 805          | 1297        | No                     |
 | `faq`            | `section.faq`            | `list`, `two-columns`             | `density`, `align`, `tone`                       | 527          | 525         | No                     |
-| `cta`            | `section.cta`            | `banner`, `card`                  | `layout`, `align`, `tone`, `iconStyle`           | 483          | 803         | No                     |
-| `post-list`      | `section.post-list`      | `cards`, `list`, `featured`       | `columns`, `density`, `align`, `tone`            | 376          | 768         | No                     |
-| `newsletter`     | `section.newsletter`     | `inline`, `card`                  | `align`, `tone`                                  | 763          | 1822        | No                     |
+| `cta`            | `section.cta`            | `banner`, `card`                  | `layout`, `align`, `tone`, `iconStyle`           | 483          | 931         | No                     |
+| `post-list`      | `section.post-list`      | `cards`, `list`, `featured`       | `columns`, `density`, `align`, `tone`            | 375          | 790         | No                     |
+| `newsletter`     | `section.newsletter`     | `inline`, `card`                  | `align`, `tone`                                  | 814          | 1593        | No                     |
 | `gallery`        | `section.gallery`        | `grid`, `masonry`, `slider`       | `width`, `density`, `align`, `tone`              | 1970         | 3866        | `lightbox` (media)     |
 | `scene`          | `section.scene`          | `background`, `inline`            | `align`, `tone`, `height`                        | 601          | 1303        | `scene` (3d)           |
 | `prose`          | `shared.rich-text`       |                                   |                                                  | 1895         | 610         | No                     |
 | `quote`          | `shared.quote`           |                                   | `width`, `align`                                 | 293          | 259         | No                     |
 | `media`          | `shared.media`           |                                   | `width`, `ratio`                                 | 543          | 1400        | No                     |
 | `playground`     | `shared.playground`      |                                   | `height`                                         | 633          | 1758        | `playground` (runtime) |
-| `code`           | `shared.code`            |                                   | `width`                                          | 1895         | 610         | No                     |
+| `code`           | `shared.code`            |                                   | `width`                                          | 1240         | 867         | No                     |
 | `table`          | `shared.table`           |                                   | `width`, `density`                               | 805          | 1186        | No                     |
-| `reusable`       | `section.reusable`       |                                   |                                                  | 805          | 1822        | No                     |
+| `reusable`       | `section.reusable`       |                                   |                                                  | 814          | 1593        | No                     |
 
 ### `hero`
 
@@ -314,7 +330,7 @@ The measurement of 2026-10-23, in gzip bytes:
   - `tone`: `default`, `raised`, `accent`; default `default`
   - `height`: `s`, `m`, `l`, `full`; default `m`
   - `iconStyle`: `outline`, `filled`; default `outline`
-- **Cost:** 737 B of CSS and 1556 B of JS, gzip; its icons add 291 B of sprite entries, gzip
+- **Cost:** 737 B of CSS and 1580 B of JS, gzip; its icons add 291 B of sprite entries, gzip
 - **Static:** Itself: the block needs no JavaScript.
 
 | Field           | Type                   | Required | Details                                                   |
@@ -362,7 +378,7 @@ The measurement of 2026-10-23, in gzip bytes:
   - `tone`: `default`, `raised`, `accent`; default `default`
   - `ratio`: `16:9`, `4:3`, `1:1`, `auto`; default `16:9`
   - `iconStyle`: `outline`, `filled`; default `outline`
-- **Cost:** 214 B of CSS and 1423 B of JS, gzip; its icons add 97 B of sprite entries, gzip
+- **Cost:** 214 B of CSS and 1398 B of JS, gzip; its icons add 97 B of sprite entries, gzip
 - **Static:** Itself: the block needs no JavaScript, and a video shows its native controls.
 
 | Field     | Type                   | Required | Details |
@@ -446,7 +462,7 @@ The measurement of 2026-10-23, in gzip bytes:
   - `align`: `start`, `center`; default `start`
   - `tone`: `default`, `raised`, `accent`; default `default`
   - `iconStyle`: `outline`, `filled`; default `outline`
-- **Cost:** 805 B of CSS and 1186 B of JS, gzip; its icons add 97 B of sprite entries, gzip
+- **Cost:** 805 B of CSS and 1297 B of JS, gzip; its icons add 97 B of sprite entries, gzip
 - **Static:** Itself: the block needs no JavaScript.
 
 | Field     | Type                       | Required | Details    |
@@ -488,7 +504,7 @@ The measurement of 2026-10-23, in gzip bytes:
   - `align`: `start`, `center`; default `start`
   - `tone`: `default`, `raised`, `accent`; default `default`
   - `iconStyle`: `outline`, `filled`; default `outline`
-- **Cost:** 483 B of CSS and 803 B of JS, gzip; its icons add 194 B of sprite entries, gzip
+- **Cost:** 483 B of CSS and 931 B of JS, gzip; its icons add 194 B of sprite entries, gzip
 - **Static:** Itself: the block needs no JavaScript.
 
 | Field           | Type            | Required | Details |
@@ -511,7 +527,7 @@ The measurement of 2026-10-23, in gzip bytes:
   - `density`: `comfortable`, `compact`; default `comfortable`
   - `align`: `start`, `center`; default `start`
   - `tone`: `default`, `raised`, `accent`; default `default`
-- **Cost:** 376 B of CSS and 768 B of JS, gzip
+- **Cost:** 375 B of CSS and 790 B of JS, gzip
 - **Static:** Itself: the posts are rendered with the page.
 
 | Field         | Type                                   | Required | Details                                              |
@@ -534,7 +550,7 @@ The measurement of 2026-10-23, in gzip bytes:
   - `variant`: `inline`, `card`; default `inline`
   - `align`: `start`, `center`; default `start`
   - `tone`: `default`, `raised`, `accent`; default `default`
-- **Cost:** 763 B of CSS and 1822 B of JS, gzip
+- **Cost:** 814 B of CSS and 1593 B of JS, gzip
 - **Module:** `newsletter`; not offered on a site that has it off in `site.modules`
 - **Static:** In static builds, the static form (`MycNewsletterStatic`). In dynamic mode the form submits only once hydrated (a known limitation, `docs/blocks.md`). Nothing when the `newsletter` module is off.
 
@@ -666,7 +682,7 @@ The measurement of 2026-10-23, in gzip bytes:
 - **Component:** `shared.code` (page sections, and article and About blocks)
 - **Options:**
   - `width`: `prose`, `wide`, `full`; default `prose`
-- **Cost:** 1895 B of CSS and 610 B of JS, gzip
+- **Cost:** 1240 B of CSS and 867 B of JS, gzip
 - **Static:** Itself: the code is highlighted on the server and needs no JavaScript. A copy button, if the theme offers one, is a progressive enhancement and is absent without JavaScript.
 
 | Field       | Type        | Required | Details                                                                                                                             |
@@ -699,7 +715,7 @@ The measurement of 2026-10-23, in gzip bytes:
 
 - **Component:** `section.reusable` (page sections)
 - **Options:** none
-- **Cost:** 805 B of CSS and 1822 B of JS, gzip
+- **Cost:** 814 B of CSS and 1593 B of JS, gzip
 - **Static:** The block it references, as that block renders with no JavaScript; nothing while the target has no published version in the page's locale.
 
 | Field           | Type                                         | Required | Details |
