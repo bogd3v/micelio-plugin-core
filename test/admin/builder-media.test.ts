@@ -312,7 +312,7 @@ describe('the media fields of the builder panel', () => {
     ).toBe('A grey pixel')
     await panel(page).getByLabel('Decorative, no text needed').click()
     await eventually(() => altOf(image.id)).toBe('')
-    expect(await alt.isDisabled()).toBe(true)
+    await eventually(() => alt.isDisabled()).toBe(true)
     // A file’s alternative text is not a step: nothing to undo yet.
     expect(await page.getByRole('button', { name: 'Undo' }).count()).toBe(0)
   })
