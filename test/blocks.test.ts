@@ -566,6 +566,34 @@ describe('the cost of a block', () => {
       cta: 2 * 97,
     })
   })
+
+  it('the measured blocks declare the CSS and JavaScript of their row in docs/performance.md', () => {
+    const measured = ['hero', 'media-showcase', 'cta', 'pricing', 'post-list', 'code', 'newsletter']
+    expect(
+      Object.fromEntries(
+        measured.map((id) => [id, [blockOf(id).cost.css, blockOf(id).cost.js]] as const)
+      )
+    ).toEqual({
+      hero: [737, 1580],
+      'media-showcase': [214, 1398],
+      cta: [483, 931],
+      pricing: [805, 1297],
+      'post-list': [375, 790],
+      code: [1240, 867],
+      newsletter: [814, 1593],
+    })
+  })
+
+  it('reusable declares the most a page section without an island adds', () => {
+    const sections = BLOCKS.filter(
+      (block) => block.group === 'section' && !block.cost.island && block.id !== 'reusable'
+    )
+    const { css, js } = blockOf('reusable').cost
+    expect({ css, js }).toEqual({
+      css: Math.max(...sections.map((block) => block.cost.css)),
+      js: Math.max(...sections.map((block) => block.cost.js)),
+    })
+  })
 })
 
 // micelio-cms#462: a call to action gains an icon, its position, external and download.

@@ -400,10 +400,10 @@ through the admin route, as the page settings do.
    ```
 
 2. Open the address the last command printed, press the gear and then **Save as template…** in
-   the footer of the drawer. The dialog says "From “What open source is” · 4 blocks · 7.9 kB" and
+   the footer of the drawer. The dialog says "From “What open source is” · 4 blocks · 8.5 kB" and
    lists Hero, Feature grid, Prose and Cta with their options. Type the name `Explainer
 landing`, leave **For page types** on Landing, choose **Clear** for Prose and tick
-   **Fixed** for Hero. The checks read: every option is one the catalogue offers; 7.9 kB of 60 kB
+   **Fixed** for Hero. The checks read: every option is one the catalogue offers; 8.5 kB of 60 kB
    landing budget (before content); no island; every block is enabled on default; the name is
    unique. Press **Save template**: a notification says it is saved. The server holds it:
 
@@ -411,7 +411,7 @@ landing`, leave **For page types** on Landing, choose **Clear** for Prose and ti
    curl -s -H "Authorization: Bearer $ADMIN" \
      'localhost:1337/micelio/templates?site=default&uid=api::page.page' \
      | jq -c '.data[] | {name, version, scope, kb, blocks: [.blocks[] | {block, content, fixed}]}'
-   # {"name":"Explainer landing","version":1,"scope":"site","kb":7.9,"blocks":[
+   # {"name":"Explainer landing","version":1,"scope":"site","kb":8.5,"blocks":[
    #   {"block":"hero","content":"sample","fixed":true},
    #   {"block":"feature-grid","content":"sample","fixed":false},
    #   {"block":"prose","content":"clear","fixed":false},
@@ -423,7 +423,7 @@ landing`, leave **For page types** on Landing, choose **Clear** for Prose and ti
 4. In Content Manager → Page press **Create new entry**. The header has an icon, **New page from
    a template…** (the Micelio mark, left of the three dots). Press it and, as Strapi asks
    whether to leave the form, **Confirm**: **New page** opens with the template's card,
-   Explainer landing, selected, with its blocks, its 7.9 kB and its
+   Explainer landing, selected, with its blocks, its 8.5 kB and its
    thumbnail drawn from the structure; and **Empty page**. Type `Open source, explained` in
    **Title of the new page** and press **Create from Explainer landing**. The builder opens on a
    draft with the four blocks. Click the Hero: its Title and Text are grey and italic and say

@@ -214,7 +214,7 @@ describe('the sample texts of a page', () => {
 
 describe('what a template weighs and looks like', () => {
   it('adds the cost of its blocks in kB with one decimal', () => {
-    // hero 737 + 1556 + 291 (its badge's and links' icons), feature-grid 643 + 1350 bytes: 4577 bytes.
+    // hero 737 + 1580 + 291 (its badge's and links' icons), feature-grid 643 + 1350 bytes: 4601 bytes.
     expect(costKbOf([{ block: 'hero' }, { block: 'feature-grid' }])).toBe(4.5)
     expect(costKbOf([])).toBe(0)
   })
