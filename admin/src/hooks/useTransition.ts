@@ -12,6 +12,7 @@ import {
   withCode,
   type EditorialState,
 } from '../utils/review'
+import { withoutUndefined } from '../../../server/src/utils/without-undefined'
 
 /** The page a transition moves. */
 export interface TransitionPage {
@@ -75,13 +76,15 @@ export function useTransition(page: TransitionPage | undefined): {
           : notice.previewPath
             ? { label: t('refusal.link'), url: `${root}${notice.previewPath}` }
             : undefined
-      toggleNotification({
-        type: notice.type,
-        title: t(notice.title, notice.values),
-        message: withCode(t(notice.message, notice.values), notice.code),
-        link,
-        timeout: 15_000,
-      })
+      toggleNotification(
+        withoutUndefined({
+          type: notice.type,
+          title: t(notice.title, notice.values),
+          message: withCode(t(notice.message, notice.values), notice.code),
+          link,
+          timeout: 15_000,
+        })
+      )
     },
     [page, locale, toggleNotification, t, root]
   )

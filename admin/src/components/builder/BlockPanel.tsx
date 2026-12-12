@@ -16,6 +16,7 @@ import { IslandCost } from './IslandCost'
 import { RunHere } from './RunHere'
 import { TextInputs } from './TextInputs'
 import type { RunPhase } from '../../utils/builder/run'
+import { withoutUndefined } from '../../../../server/src/utils/without-undefined'
 
 const Aside = styled.aside`
   flex: 0 1 320px;
@@ -250,7 +251,7 @@ export function BlockPanel(props: BlockPanelProps) {
               idPrefix={`${id}-item`}
               isReadOnly={props.isReadOnly}
               missing={missing}
-              samples={props.samples}
+              {...withoutUndefined({ samples: props.samples })}
               onChange={(name, value) => props.onSetItem(item.field, item.index, { [name]: value })}
             />
             <MediaInputs
@@ -259,7 +260,7 @@ export function BlockPanel(props: BlockPanelProps) {
               idPrefix={`${id}-item`}
               isReadOnly={props.isReadOnly}
               missing={missing}
-              alternative={props.island?.alternative}
+              {...withoutUndefined({ alternative: props.island?.alternative })}
               onChange={(name, value, isStep) =>
                 props.onSetItem(item.field, item.index, { [name]: value }, isStep)
               }
@@ -269,7 +270,7 @@ export function BlockPanel(props: BlockPanelProps) {
               values={current ?? {}}
               idPrefix={`${id}-item`}
               isReadOnly={props.isReadOnly}
-              site={props.site}
+              {...withoutUndefined({ site: props.site })}
               missing={missing}
               onChange={(name, value) => props.onSetItem(item.field, item.index, { [name]: value })}
             />
@@ -320,8 +321,10 @@ export function BlockPanel(props: BlockPanelProps) {
               idPrefix={`${id}-field`}
               isReadOnly={props.isReadOnly}
               missing={missing}
-              alternative={props.island?.alternative}
-              samples={props.samples}
+              {...withoutUndefined({
+                alternative: props.island?.alternative,
+                samples: props.samples,
+              })}
               onChange={(name, value) => props.onSetFields({ [name]: value })}
             />
             {props.island?.kind === 'runtime' ? (
@@ -333,7 +336,7 @@ export function BlockPanel(props: BlockPanelProps) {
               idPrefix={`${id}-field`}
               isReadOnly={props.isReadOnly}
               missing={missing}
-              alternative={props.island?.alternative}
+              {...withoutUndefined({ alternative: props.island?.alternative })}
               onChange={(name, value, isStep) => props.onSetFields({ [name]: value }, isStep)}
             />
             <IconInputs
@@ -341,7 +344,7 @@ export function BlockPanel(props: BlockPanelProps) {
               values={block.fields}
               idPrefix={`${id}-field`}
               isReadOnly={props.isReadOnly}
-              site={props.site}
+              {...withoutUndefined({ site: props.site })}
               missing={missing}
               onChange={(name, value) => props.onSetFields({ [name]: value })}
             />

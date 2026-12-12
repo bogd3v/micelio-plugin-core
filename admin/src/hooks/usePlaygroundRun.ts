@@ -11,6 +11,7 @@ import {
   type RunPhase,
 } from '../utils/builder/run'
 import type { BuilderState } from './useBuilderDocument'
+import { withoutUndefined } from '../../../server/src/utils/without-undefined'
 
 interface RunContext {
   frame: RefObject<PreviewFrameHandle>
@@ -135,7 +136,10 @@ export function usePlaygroundRun(ctx: RunContext): PlaygroundRun {
           fill.current(found.key, answer.output)
           setPhase(found.key, { kind: 'filled', truncated: answer.truncated })
         } else {
-          setPhase(found.key, { kind: 'failed', reason: answer.reason, output: answer.output })
+          setPhase(
+            found.key,
+            withoutUndefined({ kind: 'failed', reason: answer.reason, output: answer.output })
+          )
         }
       }
     },

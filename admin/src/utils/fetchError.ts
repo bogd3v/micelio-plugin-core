@@ -1,3 +1,5 @@
+import { withoutUndefined } from '../../../server/src/utils/without-undefined'
+
 /** The HTTP status of an error the admin's fetch client threw, if it carries one. */
 export function statusOf(error: unknown): number | undefined {
   if (typeof error !== 'object' || error === null) return undefined
@@ -33,11 +35,11 @@ export function outcomeOf<T>(answer: { data: unknown }): Outcome<T> {
   if (typeof body === 'object' && body !== null) {
     const { status, code, detail, data, error } = body as Record<string, unknown>
     if (typeof status === 'number' && status >= 400) {
-      return {
+      return withoutUndefined({
         ok: false,
         code: typeof code === 'string' ? code : undefined,
         detail: typeof detail === 'string' ? detail : undefined,
-      }
+      })
     }
     if (error === undefined && data !== undefined) return { ok: true, data: data as T }
   }

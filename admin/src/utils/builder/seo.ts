@@ -8,6 +8,7 @@ import {
   type SeoReport,
 } from '../../../../contract/seo'
 import { writeBlocks, type BuilderBlock } from './model'
+import { withoutUndefined } from '../../../../server/src/utils/without-undefined'
 
 /** The social image of a page, as the Content Manager answers it. */
 export interface SeoImage {
@@ -139,14 +140,16 @@ export function generatedStructuredData(args: {
   url: string | undefined
 }): string {
   return JSON.stringify(
-    structuredDataFor({
-      type: structuredDataType(args.uid, args.pageType),
-      headline: args.title,
-      description: args.description,
-      image: args.image,
-      language: args.language ?? undefined,
-      url: args.url,
-    }),
+    structuredDataFor(
+      withoutUndefined({
+        type: structuredDataType(args.uid, args.pageType),
+        headline: args.title,
+        description: args.description,
+        image: args.image,
+        language: args.language ?? undefined,
+        url: args.url,
+      })
+    ),
     null,
     2
   )

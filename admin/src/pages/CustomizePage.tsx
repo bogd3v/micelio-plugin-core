@@ -27,6 +27,7 @@ import {
   type CustomizeValues,
 } from '../utils/customize'
 import { refusalText, DEFAULT_LOCALES } from '../utils/sitesPage'
+import { withoutUndefined } from '../../../server/src/utils/without-undefined'
 
 const can = (
   permissions: { action: string; subject?: string | null }[],
@@ -281,7 +282,9 @@ function SiteFields(props: {
               id={`${id}-name`}
               label={t('customize.name')}
               isRequired
-              error={isNameMissing ? t('customize.name.missing') : undefined}
+              {...withoutUndefined({
+                error: isNameMissing ? t('customize.name.missing') : undefined,
+              })}
             >
               <TextInput
                 id={`${id}-name`}
@@ -337,7 +340,9 @@ function SiteFields(props: {
               <Field
                 id={`${id}-author-name`}
                 label={t('customize.author.name')}
-                error={isAuthorNameMissing ? t('customize.author.name.missing') : undefined}
+                {...withoutUndefined({
+                  error: isAuthorNameMissing ? t('customize.author.name.missing') : undefined,
+                })}
               >
                 <TextInput
                   id={`${id}-author-name`}
@@ -350,7 +355,9 @@ function SiteFields(props: {
               <Field
                 id={`${id}-author-url`}
                 label={t('customize.author.url')}
-                error={isAuthorUrlBad ? t('customize.url.invalid') : undefined}
+                {...withoutUndefined({
+                  error: isAuthorUrlBad ? t('customize.url.invalid') : undefined,
+                })}
               >
                 <TextInput
                   id={`${id}-author-url`}

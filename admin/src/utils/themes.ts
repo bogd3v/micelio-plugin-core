@@ -6,6 +6,7 @@ import type {
   FrontendThemeStatus,
   ThemePin,
 } from '../../../server/src/types/themes'
+import { withoutUndefined } from '../../../server/src/utils/without-undefined'
 
 /** A theme the pages name: an id and, but for a built-in theme pinned by id alone, a version. */
 export interface ThemeRef {
@@ -72,7 +73,7 @@ export function themeCards(
       ...looks(theme.id, theme.version),
       code: theme.code,
       contract: theme.contract,
-      report: reportOf(theme.report, catalogue),
+      ...withoutUndefined({ report: reportOf(theme.report, catalogue) }),
       runs: true,
     }))
   const registry = (catalogue?.registry ?? []).flatMap(({ id, versions }): ThemeCardModel[] => {
@@ -87,7 +88,7 @@ export function themeCards(
         contract: newest.contract,
         license: newest.license,
         tier: newest.tier,
-        report: reportOf(newest.report, catalogue),
+        ...withoutUndefined({ report: reportOf(newest.report, catalogue) }),
         runs: newest.runs,
       },
     ]
@@ -103,9 +104,11 @@ export function themeCards(
       code: listed?.code ?? false,
       contract: listed?.contract ?? '',
       from: update.from,
-      report: catalogue?.reports.find(
-        ({ id, version }) => id === update.id && version === update.version
-      ),
+      ...withoutUndefined({
+        report: catalogue?.reports.find(
+          ({ id, version }) => id === update.id && version === update.version
+        ),
+      }),
       runs: true,
     }
   })

@@ -91,16 +91,14 @@ export function useTemplateDocument(
         )
         if (!isCurrent) return
         const template = answer.data.data
-        const loaded: BuilderBlock[] = template.blocks.map((block) => ({
-          key: newKey(),
+        const keyed = template.blocks.map((block) => ({ key: newKey(), block }))
+        const loaded: BuilderBlock[] = keyed.map(({ key, block }) => ({
+          key,
           component: block.component,
           fields: block.data,
         }))
         const kept = Object.fromEntries(
-          loaded.map((block, index) => [
-            block.key,
-            { content: template.blocks[index].content, fixed: template.blocks[index].fixed },
-          ])
+          keyed.map(({ key, block }) => [key, { content: block.content, fixed: block.fixed }])
         )
         setBlocks(loaded)
         setRules(kept)

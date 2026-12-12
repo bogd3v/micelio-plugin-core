@@ -2,6 +2,7 @@ import { useFetchClient } from '@strapi/strapi/admin'
 import { useEffect, useRef, useState } from 'react'
 
 import { type IconAnswerEntry, type IconsAnswer } from '../utils/icons'
+import { withoutUndefined } from '../../../server/src/utils/without-undefined'
 
 /** What the picker asks the catalogue. */
 export interface IconsRequest {
@@ -35,11 +36,13 @@ export function useIcons(request: IconsRequest, isActive: boolean): IconsResourc
   useEffect(() => {
     if (!isActive) return
     let isCurrent = true
-    setResource((now) => ({
-      kind: 'loading',
-      previous:
-        now.kind === 'ready' ? now.answer : now.kind === 'loading' ? now.previous : undefined,
-    }))
+    setResource((now) =>
+      withoutUndefined({
+        kind: 'loading',
+        previous:
+          now.kind === 'ready' ? now.answer : now.kind === 'loading' ? now.previous : undefined,
+      })
+    )
     const load = async () => {
       try {
         const { data } = await clientRef.current.get<{ data: IconsAnswer }>('/micelio/icons', {

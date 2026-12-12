@@ -10,6 +10,7 @@ import type { BuilderBlock } from '../../utils/builder/model'
 import { BlockList } from './BlockList'
 import { LeftColumn } from './layout'
 import { Palette } from './Palette'
+import { withoutUndefined } from '../../../../server/src/utils/without-undefined'
 
 /** The left column: the palette and, under it, the list of the page's blocks. */
 export function BuilderSidebar(props: {
@@ -66,7 +67,7 @@ export function BuilderSidebar(props: {
             block.fields,
             islandOf(entryOf(block))?.alternative
           ),
-          island: islandOf(entryOf(block)),
+          ...withoutUndefined({ island: islandOf(entryOf(block)) }),
           isFixed: lockedKeys.has(block.key),
         }))}
         selectedKey={selectedKey}
@@ -78,7 +79,7 @@ export function BuilderSidebar(props: {
         onDropAt={dropAtPosition}
         onHoverGap={setListGap}
         hoveredGap={listGap}
-        carrying={carrying}
+        {...withoutUndefined({ carrying })}
         isReadOnly={isReadOnly}
       />
     </LeftColumn>

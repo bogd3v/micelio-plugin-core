@@ -36,6 +36,7 @@ import {
   type CustomizeValues,
 } from '../utils/customize'
 import { refusalText, DEFAULT_LOCALES } from '../utils/sitesPage'
+import { withoutUndefined } from '../../../server/src/utils/without-undefined'
 
 /** How long the editor's typing must pause before the frame gets a new token, in milliseconds. */
 const SETTLE_MS = 600
@@ -155,7 +156,7 @@ function Customizer(props: { siteId: string; siteName: string; locale: string; b
     entry ? { uid: entry.uid, documentId: entry.documentId, locale: entry.locale } : undefined,
     'live',
     undefined,
-    { accentOverrides: settled }
+    withoutUndefined({ accentOverrides: settled })
   )
 
   const isDirty = saved !== null && changedModes(accents, saved.accents).length > 0

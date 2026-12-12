@@ -7,6 +7,7 @@ import { useMessages } from '../../messages'
 import { filesOf, type MediaField, type MediaFile } from '../../utils/builder/fields'
 import { fieldLabel, Input, labelStyle } from './fieldStyle'
 import { DownIcon, UpIcon } from './icons'
+import { withoutUndefined } from '../../../../server/src/utils/without-undefined'
 
 /** What the Media Library dialog of the Strapi admin takes: it is the dialog the Content Manager opens. */
 interface DialogProps {
@@ -352,7 +353,9 @@ export function MediaInputs(props: {
       })}
       {open && Dialog ? (
         <Dialog
-          allowedTypes={open.field.allowedTypes.length > 0 ? open.field.allowedTypes : undefined}
+          {...withoutUndefined({
+            allowedTypes: open.field.allowedTypes.length > 0 ? open.field.allowedTypes : undefined,
+          })}
           multiple={open.field.multiple && open.index === undefined}
           onClose={() => setOpen(undefined)}
           onSelectAssets={choose}

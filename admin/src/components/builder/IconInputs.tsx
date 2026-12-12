@@ -2,6 +2,7 @@ import { useMessages } from '../../messages'
 import type { IconField } from '../../utils/builder/fields'
 import { IconPicker } from '../IconPicker'
 import { fieldLabel } from './fieldStyle'
+import { withoutUndefined } from '../../../../server/src/utils/without-undefined'
 
 /** The fields `micelio.icon` of a block or an item: the picker, with the field's label. */
 export function IconInputs(props: {
@@ -24,10 +25,12 @@ export function IconInputs(props: {
             id={`${props.idPrefix}-${field.name}`}
             label={fieldLabel(field.name, t)}
             value={typeof stored === 'string' && stored !== '' ? stored : null}
-            site={props.site}
+            {...withoutUndefined({
+              site: props.site,
+              error: props.missing.includes(field.name) ? t('builder.panel.required') : undefined,
+            })}
             required={field.required}
             disabled={props.isReadOnly}
-            error={props.missing.includes(field.name) ? t('builder.panel.required') : undefined}
             onChange={(value) => props.onChange(field.name, value)}
           />
         )

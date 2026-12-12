@@ -15,6 +15,7 @@ import {
 import type { IslandInfo } from '../../utils/builder/islands'
 import { DownIcon, DuplicateIcon, KindIcon, UpIcon, ViewIcon } from './icons'
 import { IslandBadge } from './IslandBadge'
+import { withoutUndefined } from '../../../../server/src/utils/without-undefined'
 
 /** A block of the page as the overlay names it. */
 export interface RenderedBlock {
@@ -334,8 +335,10 @@ export function Overlay(props: OverlayProps) {
           <IslandBadge
             island={block.island!}
             variant="pill"
-            parts={{ alternative: block.isStatic ? block.alternative : undefined }}
-            text={block.isStatic ? undefined : ''}
+            parts={withoutUndefined({
+              alternative: block.isStatic ? block.alternative : undefined,
+            })}
+            {...withoutUndefined({ text: block.isStatic ? undefined : '' })}
           />
         </div>
       ))}
@@ -354,7 +357,7 @@ export function Overlay(props: OverlayProps) {
                 variant="pill"
                 parts={
                   hoverInfo.isStatic
-                    ? { alternative: hoverInfo.alternative }
+                    ? withoutUndefined({ alternative: hoverInfo.alternative })
                     : { trigger: true, weight: true }
                 }
               />

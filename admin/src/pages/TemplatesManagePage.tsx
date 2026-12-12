@@ -172,7 +172,8 @@ function Manage() {
 
   // The first template is the one shown until the editor picks another.
   useEffect(() => {
-    if (list.length > 0 && selected === undefined) setSelected(list[0].id)
+    const [first] = list
+    if (first && selected === undefined) setSelected(first.id)
   }, [list, selected])
 
   async function act(path: string, body: unknown) {
