@@ -314,8 +314,8 @@ A transition that publishes (`in_review → published`, `scheduled → published
 
 A transition out of `draft` (`draft → in_review`, `draft → scheduled`), and a publish or
 republish (`in_review → published`, `published → published`), also needs the static alternative of
-every island block of the draft filled in: the fields its `alternative` lists in
-`contract/blocks.ts` (a Scene's `poster` and `alt`, a Playground's `expectedOutput`, a Gallery's
+every island block of the draft filled in: the fields its `alternative` lists in its entry of
+`contract/section-blocks.ts` or `contract/article-blocks.ts` (a Scene's `poster` and `alt`, a Playground's `expectedOutput`, a Gallery's
 `items`). A field that is absent, `null`, blank or an empty list counts as empty. It is refused with `islandAlternativeMissing` before
 anything is written or measured. Moving back to `draft` and the scheduler's
 `scheduled → published` are not checked.

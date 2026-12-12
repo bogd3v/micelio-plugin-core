@@ -1,5 +1,6 @@
 // Writes the JSON Schema of the block catalogue and its reference from `contract/blocks.ts`
-// (ADR-0018, section 3). With `--check` it writes nothing and fails when either file drifts.
+// (ADR-0018, section 3), which joins the entries people edit in `contract/section-blocks.ts` and
+// `contract/article-blocks.ts`. With `--check` it writes nothing and fails when either file drifts.
 //
 //   npm run blocks:generate   # write contract/blocks.schema.json and the reference in docs/blocks.md
 //   npm run lint:blocks       # the same, as a check
