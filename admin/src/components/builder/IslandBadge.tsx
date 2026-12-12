@@ -24,7 +24,7 @@ function badgeParts(
  *
  * @param parts.alternative - The name of the alternative, for the static badge: `3D → poster`.
  */
-export function badgeText(
+function badgeText(
   t: Messages['t'],
   island: IslandInfo,
   parts: { trigger?: boolean; weight?: boolean; alternative?: string } = {}

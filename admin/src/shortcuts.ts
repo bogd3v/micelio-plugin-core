@@ -28,7 +28,7 @@ export type GroupId = (typeof GROUPS)[number]
  * - `list`: with focus on a row of the block list;
  * - `control`: with focus on a row of the choices of an option.
  */
-export type Scope = 'anywhere' | 'outside-fields' | 'idle' | 'list' | 'control'
+type Scope = 'anywhere' | 'outside-fields' | 'idle' | 'list' | 'control'
 
 /** One key press. `mod` is ⌘ on macOS and Ctrl elsewhere. A chord names a `code` or, for a printed character, a `key`. */
 export interface Chord {

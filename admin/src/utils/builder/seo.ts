@@ -44,7 +44,7 @@ export type SeoChange = Partial<{
 }>
 
 /** What a page that has no `seo` component shows as. */
-export const NO_SEO: SeoValues = {
+const NO_SEO: SeoValues = {
   metaTitle: '',
   metaDescription: '',
   image: null,

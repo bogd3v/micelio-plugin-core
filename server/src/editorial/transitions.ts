@@ -70,10 +70,10 @@ export interface TransitionResult {
  * A warning of a transition, in the shape of a problem detail (section 4 of the standard) with no
  * HTTP status: the transition is not refused.
  */
-export type TransitionWarning = LinkWarning | DescriptionWarning
+type TransitionWarning = LinkWarning | DescriptionWarning
 
 /** The warning `linkToDraft`. */
-export interface LinkWarning {
+interface LinkWarning {
   type: 'about:blank'
   title: string
   code: typeof LINK_TO_DRAFT
@@ -83,7 +83,7 @@ export interface LinkWarning {
 }
 
 /** The warning `descriptionRepeatsTitle`: the meta description only says again the title. */
-export interface DescriptionWarning {
+interface DescriptionWarning {
   type: 'about:blank'
   title: string
   code: typeof DESCRIPTION_REPEATS_TITLE

@@ -50,7 +50,7 @@ export interface FrontendThemeStatus {
 }
 
 /** A theme of one of the frontend's stores. */
-export interface CatalogueInstalledTheme {
+interface CatalogueInstalledTheme {
   id: string
   version: string
   packageDigest: string
@@ -102,13 +102,13 @@ export interface CatalogueVersion {
 }
 
 /** A theme of the registry's index, its versions newest first. */
-export interface CatalogueTheme {
+interface CatalogueTheme {
   id: string
   versions: CatalogueVersion[]
 }
 
 /** A newer version of an installed theme. */
-export interface CatalogueUpdate {
+interface CatalogueUpdate {
   id: string
   /** The installed version. */
   from: string

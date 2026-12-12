@@ -84,7 +84,7 @@ export type PreviewSystemBinding = PreviewTarget &
 export type PreviewCredentialKind = 'token' | 'grant' | 'system'
 
 /** Who a grant acts for: an admin user, or the plugin itself. */
-export type PreviewActor = 'admin' | 'system'
+type PreviewActor = 'admin' | 'system'
 
 /** A credential as the store keeps it: never its value, only the hash. */
 export interface PreviewCredentialRecord extends PreviewTarget {

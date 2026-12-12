@@ -149,7 +149,7 @@ export async function readSiteThemes(
 }
 
 /** The newest activation or revert of the site's log, or `null` when its pin was never changed from the page. */
-export async function lastActivation(
+async function lastActivation(
   strapi: Core.Strapi,
   siteId: number
 ): Promise<{ action: string; pinBefore: ThemePin; pinAfter: ThemePin } | null> {

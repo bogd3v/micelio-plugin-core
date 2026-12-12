@@ -1,0 +1,20 @@
+{
+  "include": ["exports", "types"],
+  "tags": ["-public"],
+  "workspaces": {
+    ".": {
+      "entry": [
+        "strapi-admin.js",
+        "scripts/release/version.mjs",
+        "scripts/blocks/cost.mjs",
+        "test/**/*.test.ts",
+        "test/strapi/app/**/*.js",
+        "test/fixtures/*.mjs",
+        "docker/cms/**/*.{js,mjs}"
+      ]
+    },
+    "packages/icons": {
+      "entry": ["src/index.ts", "test/**/*.test.ts"]
+    }
+  }
+}

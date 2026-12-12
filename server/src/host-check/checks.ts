@@ -32,7 +32,7 @@ export interface FrontendFacts {
 }
 
 /** Middlewares a host keeps for Micelio: error masking, the security headers and CORS. */
-export const SECURITY_MIDDLEWARES = ['strapi::errors', 'strapi::security', 'strapi::cors']
+const SECURITY_MIDDLEWARES = ['strapi::errors', 'strapi::security', 'strapi::cors']
 
 /** Server-side sanitisers the check accepts, in the order it tries them. */
 export const SANITISERS = ['sanitize-html', 'isomorphic-dompurify']

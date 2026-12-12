@@ -21,7 +21,7 @@ import type { ReusableBlocksService } from './reusable-blocks'
 type RefusedPage = Pick<ReferencingPage, 'uid' | 'documentId' | 'locale' | 'title'>
 
 /** The version of a reusable block's draft its pages were measured with, checked again before the write. */
-export interface ReferenceMeasurement {
+interface ReferenceMeasurement {
   /** The `updatedAt` of the reusable block's draft in the locale published, as an ISO 8601 date. */
   version: string
 }

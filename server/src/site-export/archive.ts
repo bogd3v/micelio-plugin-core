@@ -132,7 +132,7 @@ const redirectsSchema = z.looseObject({
  * @throws `ExportError` `exportArchiveCorrupt`, `exportFormatUnsupported` or
  * `exportDocumentInvalid`.
  */
-export async function stageArchive(
+async function stageArchive(
   source: Readable,
   directory: string,
   maxBytes: number = Infinity

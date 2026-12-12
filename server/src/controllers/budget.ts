@@ -17,7 +17,12 @@ const TITLES: Record<number, string> = {
   409: 'Conflict',
 }
 
-/** The handlers of the cost meter's route and of the page types the drawer offers. */
+/**
+ * The handlers of the cost meter's route and of the page types the drawer offers.
+ *
+ * @public Part of the type of the server entry's default export: without `export` the build emits no
+ * `dist/server/src/index.d.ts` (TS4082), the types of `./strapi-server`.
+ */
 export interface BudgetController {
   measure(ctx: Context): Promise<void>
   pageTypes(ctx: Context): Promise<void>

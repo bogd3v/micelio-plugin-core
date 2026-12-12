@@ -13,7 +13,7 @@ import {
 } from '../constants/page-templates'
 
 /** An attribute of a component, as Strapi stores it: the part a template reads. */
-export interface ComponentAttribute {
+interface ComponentAttribute {
   type?: string
   component?: string
   repeatable?: boolean
@@ -51,7 +51,7 @@ export function blockOfComponent(component: string): Block | undefined {
  * all the same: the catalogue refuses them, so a template never keeps one. A name the block's schema
  * declares as a field of its own (`columns` of `table`) is content and is not one of them.
  */
-export function unexposedOptions(component: string): ReadonlySet<string> {
+function unexposedOptions(component: string): ReadonlySet<string> {
   const block = blockOfComponent(component)
   const exposed = new Set(block ? optionsOf(block).map(([name]) => name) : [])
   return new Set(
@@ -127,7 +127,7 @@ export function withoutUnexposed(entry: Row): Row {
 }
 
 /** Every text a block's stored content holds, nested items included. */
-export function textsOf(attributesOf: AttributesOf, component: string, stored: unknown): string[] {
+function textsOf(attributesOf: AttributesOf, component: string, stored: unknown): string[] {
   const entry = isRecord(stored) ? stored : {}
   return Object.entries(attributesOf(component) ?? {}).flatMap(([name, attribute]) => {
     const value = entry[name]

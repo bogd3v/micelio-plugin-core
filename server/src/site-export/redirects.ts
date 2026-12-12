@@ -43,7 +43,7 @@ export async function redirectsOf(strapi: Core.Strapi, site: string): Promise<Re
 }
 
 /** Whether the type can store the redirect and the address stays on the site. */
-export function isImportable(entry: RedirectEntry): boolean {
+function isImportable(entry: RedirectEntry): boolean {
   return (
     isSitePath(entry.from) &&
     isSitePath(entry.to) &&

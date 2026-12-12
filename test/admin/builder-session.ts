@@ -38,7 +38,7 @@ export interface BuilderSession {
   open: (uid: string, documentId: string, options?: OpenOptions) => Promise<Page>
 }
 
-export interface OpenOptions {
+interface OpenOptions {
   theme?: 'dark'
   /** The `navigator.platform` the page reads, for the symbols of the sheet. */
   platform?: string
@@ -180,7 +180,7 @@ export async function selectedRow(page: Page): Promise<string | undefined> {
 }
 
 /** Waits for the animations that end (a dialog's fade-in): axe reads the colours as they are. */
-export const settled = (page: Page) =>
+const settled = (page: Page) =>
   // A string: the suites' tsconfig has no DOM types.
   page.evaluate(
     'Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined))).then(() => undefined)'

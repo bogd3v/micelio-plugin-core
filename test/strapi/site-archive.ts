@@ -44,7 +44,7 @@ export interface Manifest {
   files: Record<string, { sha256: string; bytes: number }>
 }
 
-export interface Version {
+interface Version {
   locale: string | null
   status: string
   publishedAt: string | null

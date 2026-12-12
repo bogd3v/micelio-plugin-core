@@ -38,7 +38,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /** The relations of each component that target `plugin::micelio.reusable-block`, by component UID. */
-export function referenceAttributesOf(components: Record<string, SchemaOf>): Map<string, string[]> {
+function referenceAttributesOf(components: Record<string, SchemaOf>): Map<string, string[]> {
   const found = new Map<string, string[]>()
   for (const [uid, schema] of Object.entries(components)) {
     const names = Object.entries(schema.attributes ?? {})

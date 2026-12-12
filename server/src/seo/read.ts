@@ -111,7 +111,7 @@ export async function readSeoDraft(
 }
 
 /** The image of the first hero block of `blocks` that gives one: the file `heroFileOf` picks, which may be a populated file or a reference. */
-export async function heroImageOf(
+async function heroImageOf(
   strapi: Core.Strapi,
   blocks: readonly unknown[]
 ): Promise<FileFacts | null> {

@@ -46,7 +46,7 @@ export interface BlockFilters {
 }
 
 /** The difference, in kB, under which a measurement is said to be within tolerance of the declared cost. */
-export const MEASURE_TOLERANCE_KB = 0.5
+const MEASURE_TOLERANCE_KB = 0.5
 
 /** The blocks the filters leave in view, in the catalogue's order. */
 export function filterBlocks(blocks: CatalogueBlock[], filters: BlockFilters): CatalogueBlock[] {

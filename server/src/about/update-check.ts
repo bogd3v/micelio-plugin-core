@@ -2,13 +2,13 @@ import packageJson from '../../../package.json'
 import type { AboutUpdate } from '../types/about'
 
 /** Where the release feed is read from unless `MICELIO_UPDATE_FEED` says otherwise: the latest release of the core. */
-export const DEFAULT_UPDATE_FEED = 'https://api.github.com/repos/bogd3v/micelio/releases/latest'
+const DEFAULT_UPDATE_FEED = 'https://api.github.com/repos/bogd3v/micelio/releases/latest'
 
 const FEED_TIMEOUT_MS = 5000
 const VERSION = /^v?(\d+)\.(\d+)\.(\d+)/
 
 /** Whether the daily release check is on: it is, unless `MICELIO_UPDATE_CHECK` is `false`. */
-export function isUpdateCheckOn(): boolean {
+function isUpdateCheckOn(): boolean {
   return process.env.MICELIO_UPDATE_CHECK !== 'false'
 }
 

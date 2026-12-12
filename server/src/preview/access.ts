@@ -17,7 +17,7 @@ interface DraftRow {
 }
 
 /** The draft an admin user may read: its site and the locale of the version found. */
-export interface ReadableDraft {
+interface ReadableDraft {
   siteDocumentId: string
   locale: string | null
 }

@@ -89,7 +89,7 @@ export function srcOf(url: string | undefined): string | undefined {
 }
 
 /** A file's size as the Media Library writes it: it stores kilobytes. */
-export function sizeOf(kb: number | undefined): string {
+function sizeOf(kb: number | undefined): string {
   if (kb === undefined) return ''
   return kb >= 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${kb.toFixed(1)} kB`
 }

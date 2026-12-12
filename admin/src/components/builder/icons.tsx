@@ -71,12 +71,6 @@ export const DesktopIcon = () => (
     <path d="M5.5 14h5M8 11v3" />
   </Icon>
 )
-export const ClockIcon = () => (
-  <Icon size={12}>
-    <circle cx="8" cy="8" r="6" />
-    <path d="M8 4.5V8l2.5 1.5" />
-  </Icon>
-)
 export const GripIcon = () => (
   <Icon>
     <path d="M6 3.5v.01M10 3.5v.01M6 8v.01M10 8v.01M6 12.5v.01M10 12.5v.01" strokeWidth="2.4" />

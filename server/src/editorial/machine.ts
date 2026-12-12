@@ -42,7 +42,7 @@ const AUTHOR = 'strapi-author'
  * @remarks
  * Changing a default is a breaking change of the editorial contract (section 6 of the standard).
  */
-export const DEFAULT_EDITORIAL_POLICY: Readonly<Record<string, readonly string[]>> = {
+const DEFAULT_EDITORIAL_POLICY: Readonly<Record<string, readonly string[]>> = {
   'draft->in_review': [AUTHOR, EDITOR, SUPER_ADMIN],
   'in_review->draft': [AUTHOR, EDITOR, SUPER_ADMIN],
   'in_review->published': [EDITOR, SUPER_ADMIN],
@@ -53,7 +53,7 @@ export const DEFAULT_EDITORIAL_POLICY: Readonly<Record<string, readonly string[]
 }
 
 /** The key of a transition in a policy: `from->to`. */
-export function transitionKey({ from, to }: Transition): string {
+function transitionKey({ from, to }: Transition): string {
   return `${from}->${to}`
 }
 

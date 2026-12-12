@@ -36,7 +36,7 @@ export interface PluginChecksResult {
 }
 
 /** The plugin package. */
-export interface StatusPlugin {
+interface StatusPlugin {
   /** The `version` of `@micelio/strapi-plugin-core`. */
   version: string
   /** The core release line it supports, `micelio` in its `package.json` (standard, section 7). */
@@ -102,7 +102,7 @@ export interface StatusFrontend {
 }
 
 /** The block catalogue the plugin serves (ADR-0018). */
-export interface StatusBlocks {
+interface StatusBlocks {
   /** Number of blocks in the catalogue. */
   count: number
 }

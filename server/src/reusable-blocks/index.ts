@@ -65,7 +65,7 @@ async function documentsOfSite(
 }
 
 /** The `documentId` of the site of a reusable block, or `undefined` when it has none. */
-export async function siteOfReusableBlock(
+async function siteOfReusableBlock(
   strapi: Core.Strapi,
   documentId: string
 ): Promise<string | undefined> {

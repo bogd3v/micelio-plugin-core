@@ -7,11 +7,11 @@ import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 
 /** How the stub answers one request, instead of a report. */
-export type WeightAnswer =
+type WeightAnswer =
   { status: number; retryAfter?: string } | 'redirect' | 'not-json' | 'wrong-shape'
 
 /** A request the stub received. */
-export interface WeightRequestSeen {
+interface WeightRequestSeen {
   path: string
   query: Record<string, string>
   /** The grant the request carried, which the suites compare and never print. */

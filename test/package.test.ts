@@ -103,6 +103,15 @@ describe('the packed package', () => {
     ).toEqual([])
   })
 
+  it('ships the type declarations its exports name', () => {
+    // `npm run build` exits 0 when TypeScript cannot emit one (TS4082), so only the tarball shows it.
+    const declared = Object.values(packageJson.exports).flatMap((entry) =>
+      typeof entry === 'object' && 'types' in entry ? [entry.types.replace(/^\.\//, '')] : []
+    )
+    expect(declared).toEqual(['dist/admin/src/index.d.ts', 'dist/server/src/index.d.ts'])
+    expect(packed.files.map((file) => file.path)).toEqual(expect.arrayContaining(declared))
+  })
+
   it('loads strapi-server.js and its export', () => {
     const fromFile = defaultOf<ServerEntry>(
       requireFromHost(path.join(INSTALLED, 'strapi-server.js'))

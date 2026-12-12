@@ -5,13 +5,13 @@
 // `micelio`) is the real thing; this plays it so the suites run without that image.
 
 /** The catalogue id of a component: its name without the namespace. */
-export const blockIdOf = (component: string | undefined): string =>
+const blockIdOf = (component: string | undefined): string =>
   component === 'shared.rich-text'
     ? 'prose'
     : (component ?? '').slice((component ?? '').indexOf('.') + 1)
 
 /** The components the stub renders, by catalogue id; others are not rendered, as the frontend skips unknown ones. */
-export const RENDERED = new Set(['prose', 'scene', 'feature-grid', 'gallery', 'logo-cloud'])
+const RENDERED = new Set(['prose', 'scene', 'feature-grid', 'gallery', 'logo-cloud'])
 
 /** Wraps the HTML of each rendered section in the root the frontend marks (`data-myc-block`, `data-myc-index`). */
 export function markBlocks(

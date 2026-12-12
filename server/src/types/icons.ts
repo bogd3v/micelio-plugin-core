@@ -1,7 +1,7 @@
 // What `GET /micelio/icons` answers, and the part of `@micelio/icons` the server reads.
 import type { IconEntry, IconIndex, Locale, SpanishLabels } from '../../../packages/icons/src/types'
 
-export type { IconEntry, IconIndex, Locale, SpanishLabels }
+export type { Locale }
 
 /** Where a glyph comes from: the core's drawing, or the one the site's active theme redraws. */
 export type IconSource = 'core' | 'theme'

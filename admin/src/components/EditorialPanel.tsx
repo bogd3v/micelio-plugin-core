@@ -129,7 +129,7 @@ interface ContentProps {
 }
 
 /** The panel's body: see {@link EditorialPanel}. */
-export function EditorialPanelContent(props: ContentProps) {
+function EditorialPanelContent(props: ContentProps) {
   const { t, dateIn } = useMessages()
   const { page, state } = props
   const { perform, notify } = useTransition(page)

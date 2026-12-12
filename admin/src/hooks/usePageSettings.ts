@@ -5,7 +5,7 @@ import { statusOf } from '../utils/fetchError'
 import type { PageTypeOption } from '../utils/builder/pageSettings'
 
 /** A redirect of the page, as the Content Manager lists it. */
-export interface PageRedirect {
+interface PageRedirect {
   documentId: string
   from: string
   to: string

@@ -32,7 +32,7 @@ const icons = (): Promise<IconsModule> => (loaded ??= import(SPECIFIER) as Promi
  * ADR-0021, section 5. In step 1 no theme redraws a glyph, so every entry is the core's; the
  * answer already carries the `source` so that step 2 changes this function and nothing around it.
  */
-export function sourceOf(_site: string | undefined, _name: string): IconSource {
+function sourceOf(_site: string | undefined, _name: string): IconSource {
   return 'core'
 }
 
