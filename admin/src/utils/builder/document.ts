@@ -79,7 +79,8 @@ export const text = (value: unknown): string | undefined =>
  * The document an answer describes, for the builder.
  *
  * @remarks
- * `held` is empty: the caller fills it from the blocks it loads.
+ * `held` is empty: each caller, the first read and `adopt`, fills it from the blocks of the same
+ * answer, which its `fixed` marks are read against.
  *
  * @param documentId - The title of a page that has no title, name or slug.
  */

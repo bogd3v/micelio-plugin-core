@@ -483,6 +483,8 @@ export function useBuilderDocument(
           rendersRef.current.set(instant(knownRef.current), shortOf(heldRef.current))
         }
         const fresh = toDocument(answer, documentId)
+        // From this answer, as its `fixed`: a save that shifted a fixed block moved its mark.
+        fresh.held = readBlocks(answer.data[ZONE]).map(({ component, id }) => ({ component, id }))
         setResource((now) =>
           now.kind === 'ready'
             ? {

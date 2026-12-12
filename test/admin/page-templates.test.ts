@@ -370,6 +370,82 @@ describe('page templates in the admin', () => {
     expect(await page.getByRole('button', { name: 'Save as template…' }).count()).toBe(0)
   })
 
+  it('keeps the blocks its template fixed locked after an editorial step', async () => {
+    const source = await newGuide()
+    const template = await service().save({
+      site: { documentId: siteDocumentId, slug: 'default' },
+      uid: GUIDE_UID,
+      documentId: source,
+      locale: 'en',
+      name: 'Fixed prose',
+      scope: 'site',
+      blocks: [
+        { content: 'clear', fixed: false },
+        { content: 'clear', fixed: true },
+      ],
+    })
+    const { documentId } = await service().createPage(template.id, {
+      uid: GUIDE_UID,
+      site: { documentId: siteDocumentId, slug: 'default' },
+      locale: 'en',
+      title: 'A page with a fixed block',
+    })
+    const stored = async () =>
+      (await guides().findOne({
+        documentId,
+        locale: 'en',
+        status: 'draft',
+        populate: ['sections'],
+      } as never)) as unknown as {
+        sections: { id: number; __component: string }[]
+        templateFixed: unknown
+      }
+    // The template cleared the texts: the page needs them to save and to go to review.
+    const [grid, prose] = (await stored()).sections
+    await guides().update({
+      documentId,
+      locale: 'en',
+      data: {
+        sections: [
+          {
+            __component: grid.__component,
+            id: grid.id,
+            title: 'Why Micelio',
+            items: [{ title: 'Fast', text: 'Static first.' }],
+          },
+          { __component: prose.__component, id: prose.id, body: 'Open source, in plain words.' },
+        ],
+      } as never,
+    })
+
+    const page = await open(`${base}/admin/plugins/micelio/builder/${GUIDE_UID}/${documentId}`)
+    const rows = page.getByRole('region', { name: /Page blocks/ }).locator('[data-block-key]')
+    const locked = rows.filter({ hasText: 'fixed' })
+    await eventually(() => locked.count()).toBe(1)
+    const fixedKey = await rows.nth(1).getAttribute('data-block-key')
+    await expect(locked.getAttribute('data-block-key')).resolves.toBe(fixedKey)
+
+    // A copy of the fixed block goes before it; the save moves the mark to the second Prose.
+    await rows.nth(1).click()
+    await page.keyboard.press('Control+d')
+    await eventually(() => rows.count()).toBe(3)
+    await page.keyboard.press('Alt+ArrowUp')
+    await eventually(() => rows.nth(2).getAttribute('data-block-key')).toBe(fixedKey)
+    await eventually(async () => (await stored()).templateFixed).toEqual([
+      { block: 'prose', nth: 2 },
+    ])
+    expect((await stored()).sections).toHaveLength(3)
+
+    await page.getByRole('button', { name: 'Send to review' }).click()
+    await page
+      .getByRole('dialog', { name: 'Send to review' })
+      .getByRole('button', { name: 'Send to review' })
+      .click()
+    await eventually(() => page.getByTestId('editorial-state').textContent()).toBe('In review')
+    await eventually(() => locked.count()).toBe(1)
+    await expect(locked.getAttribute('data-block-key')).resolves.toBe(fixedKey)
+  })
+
   it('offers the gallery from the create view of a page type with page settings', async () => {
     const page = await open(`${base}/admin/content-manager/collection-types/${GUIDE_UID}/create`)
     await page.getByRole('heading', { name: 'Create an entry' }).waitFor()
