@@ -147,7 +147,7 @@ never`; a CMS-wide one is a row of its owner site with `scope: cms`), the `pageT
     `plugin::micelio.block-setting` (hidden, `export: never`), the `blockSettings` service,
     `GET /micelio/blocks?site=` (the merged view the palette reads) and the checks at save:
     a block the site disabled, does not allow on the page's type or has the `module` of (a key of
-    `site.modules`, declared by the block in `contract/blocks.ts`) off is refused with `blockNotAllowed`
+    `site.modules`, declared by the block in `contract/section-blocks.ts`) off is refused with `blockNotAllowed`
     on every write path, the dry run of an import included, and a default outside the contract
     with `blockOptionInvalid`. Permissions `plugin::micelio.blocks.read` and `.manage`.
     Details: [docs/architecture/structure.md](docs/architecture/structure.md#block-settings).
@@ -192,7 +192,9 @@ never`; a CMS-wide one is a row of its owner site with `scope: cms`), the `pageT
     and catalogue, a pin and what the themes routes answer) it is the shared folder of section 4 of
     the standard.
 - `contract/` — the block catalogue (ADR-0018) and the icon catalogue (ADR-0021: `icons.ts`, the pinned Tabler version, its names and the alias table; `icons.names.json` and `icons.schema.json` generated, the schema published as `./icons.schema.json`): `seo.ts` (the SEO and social limits, derivations and
-  checks the server and the admin share), `blocks.ts` (the 20 entries, `code`, `table`, `reusable`, `gallery` in both zones and the `group` key of a page section among them),
+  checks the server and the admin share), `blocks.ts` (`BLOCKS`, the 20 entries, `code`, `table`, `reusable`, `gallery` in both zones and the `group` key of a page section among them; everything imports the catalogue from it),
+  `section-blocks.ts` and `article-blocks.ts` (the entries it joins: a new block goes in one of them, by its component, `section.*` or `shared.*`),
+  `block-parts.ts` (the parts and the fields the entries share), `block-options.ts` (`variant` and `presentation`, which declare an entry's options) and `block-types.ts`,
   `islands.ts` (what the catalogue and the admin share about islands: the five kinds, the 1 MB
   rule that decides the trigger, and what counts as a filled field), `options.ts` (the
   presentation options vocabulary: ten names,
@@ -281,7 +283,7 @@ never`; a CMS-wide one is a row of its owner site with `scope: cms`), the `pageT
 - A publishable type is made with `withEditorial` and is published only through the `transitions` service. The states, the transitions and their default policy are a contract (section 6): adding one is a MINOR, renaming or removing one or changing a default is a MAJOR.
 - The extension points are a contract too (section 6, "Plugin hooks API"): adding one is a MINOR, renaming or removing one or changing what a registration means is a MAJOR. A change to `server/src/types/extensions.ts` regenerates `docs/hooks.md` in the same pull request.
 - The hooks are a contract too: adding one is a MINOR, renaming or removing one or changing a payload is a MAJOR. A payload is plain data, never a Strapi entity. A change to `server/src/types/hooks.ts` regenerates `docs/hooks.md` (`npm run reference`) in the same pull request; `lint:reference` fails otherwise.
-- The block catalogue is a contract (section 6; ADR-0018, section 2): a change to `contract/blocks.ts` regenerates its schema and reference in the same pull request (`lint:blocks` fails otherwise), and a new tag of `micelio-cms` regenerates the fixture. The preview messages are one too (ADR-0019, section 4): a change to `contract/preview.ts` regenerates `preview.schema.json` in the same pull request (`lint:preview` fails otherwise); a breaking change raises the envelope `v`.
+- The block catalogue is a contract (section 6; ADR-0018, section 2): a change to `contract/blocks.ts` or to the modules it joins (`docs/blocks.md`, "Where it lives") regenerates its schema and reference in the same pull request (`lint:blocks` fails otherwise), and a new tag of `micelio-cms` regenerates the fixture. The preview messages are one too (ADR-0019, section 4): a change to `contract/preview.ts` regenerates `preview.schema.json` in the same pull request (`lint:preview` fails otherwise); a breaking change raises the envelope `v`.
 - Blue, the design's `secondary` token, is for islands and nothing else in the builder
   (`IslandBadge` and the island marks of `Overlay`, `Palette` and `BlockPanel`); Strapi's
   `variant="secondary"` on a button is a different thing and is not it.

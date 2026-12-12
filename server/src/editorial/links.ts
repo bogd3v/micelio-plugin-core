@@ -63,7 +63,7 @@ function linksIn(
  * The links of a dynamic zone's blocks to addresses of the site itself.
  *
  * @remarks
- * A link is a part whose component ends in `.link` (`section.link` in `contract/blocks.ts`), found
+ * A link is a part whose component ends in `.link` (`section.link` in `contract/block-parts.ts`), found
  * however deep in the block; its `url` counts when it is a path (`/pricing`), not a full address or
  * `mailto:`. Pure: the zone is read as the document service answers it, with its components populated.
  *

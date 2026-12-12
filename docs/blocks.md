@@ -6,13 +6,19 @@ The first catalogue was the 19 blocks of ADR-0018, section 6, read from `micelio
 
 ## Where it lives
 
-| File                          | What it is                                                                                                            |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `contract/blocks.ts`          | The catalogue, the source of truth. Its fields are written with the builders of `contract/fields.ts` (zod)            |
-| `contract/options.ts`         | The presentation options vocabulary: the ten names and their values                                                   |
-| `contract/blocks.schema.json` | Generated: the JSON Schema of each block's content as the content API answers it, published as `./blocks.schema.json` |
-| `docs/blocks.md`              | This file. The reference below the marker is generated; the rest is written by hand                                   |
-| `GET /micelio/blocks`         | The catalogue for the admin panel, with each block's JSON Schema ([`docs/api.md`](api.md))                            |
+| File                          | What it is                                                                                                                                                               |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `contract/blocks.ts`          | The catalogue, the source of truth: `BLOCKS` joins the entries of the next two files and holds `reusable`, its last one. Everything else imports the catalogue from here |
+| `contract/section-blocks.ts`  | The entries stored in a `section.*` component, `gallery` included                                                                                                        |
+| `contract/article-blocks.ts`  | The entries stored in a `shared.*` component, the ones allowed in both zones (`prose`, `code`, `table`) included                                                         |
+| `contract/block-parts.ts`     | What the entries share: the parts (`section.link`, `shared.image-credit`) and the fields every block or section has (`blockId`, `eyebrow`, `anchor`, `group`)            |
+| `contract/block-options.ts`   | `variant` and `presentation`, with which an entry declares its options                                                                                                   |
+| `contract/block-types.ts`     | The types of an entry and the modules of a site                                                                                                                          |
+| `contract/fields.ts`          | The builders the fields are written with (zod)                                                                                                                           |
+| `contract/options.ts`         | The presentation options vocabulary: the ten names and their values                                                                                                      |
+| `contract/blocks.schema.json` | Generated: the JSON Schema of each block's content as the content API answers it, published as `./blocks.schema.json`                                                    |
+| `docs/blocks.md`              | This file. The reference below the marker is generated; the rest is written by hand                                                                                      |
+| `GET /micelio/blocks`         | The catalogue for the admin panel, with each block's JSON Schema ([`docs/api.md`](api.md))                                                                               |
 
 ```bash
 npm run blocks:generate   # rewrite contract/blocks.schema.json and the reference below
@@ -20,6 +26,12 @@ npm run lint:blocks       # fail when either drifts from contract/blocks.ts (par
 ```
 
 When an instance boots with a catalogue that differs from the one it last booted with, the plugin runs the `blockCatalogueChanged` hook with the ids of the blocks added, changed and removed ([`docs/hooks.md`](hooks.md)); a fresh instance announces every block as added.
+
+**Where a new block goes.** Its entry goes in the list of its component's category: `contract/section-blocks.ts` for `section.*`, `contract/article-blocks.ts` for `shared.*`, last in the list or where the palette and the reference should show it. Its `group` says the zones, not the file: a block allowed in both has `both`. Then:
+
+- its parts (nested components) go in `contract/block-parts.ts`, each with its documentation comment;
+- its options are declared in the entry: `variant(...)` for its own, `presentation(...)` for names of the vocabulary. A new name or value goes in `contract/options.ts`;
+- `npm run blocks:generate` writes the schema and the reference, in the same pull request.
 
 A change to the catalogue follows ADR-0018, section 2: a new block, option, option value or optional field is a MINOR; removing or renaming one, or a new required field without a content migration, is a MAJOR (before 1.0.0, a `0.y`).
 

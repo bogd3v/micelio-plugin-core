@@ -1,0 +1,149 @@
+// The entries of the block catalogue stored in a `shared.*` component (ADR-0018, section 6). A new
+// `shared.*` block goes here, last or where the palette should list it; `contract/blocks.ts` joins them.
+import { z } from 'zod'
+import { presentation } from './block-options'
+import { BLOCK_ID, ITSELF, imageCredit, tableColumn, tableRow } from './block-parts'
+import type { Block } from './block-types'
+import {
+  boolean,
+  component,
+  enumeration,
+  json,
+  media,
+  part,
+  richtext,
+  string,
+  text,
+} from './fields'
+
+/**
+ * The languages the server's highlighter registers (the maintainer's decision on micelio-cms#448:
+ * highlight.js, its core with these languages; `micelio` generates its list from the highlighter, and
+ * `shared.code` of `micelio-cms` stores the same enumeration).
+ */
+const CODE_LANGUAGES = [
+  'bash',
+  'shell',
+  'javascript',
+  'typescript',
+  'json',
+  'yaml',
+  'xml',
+  'css',
+  'python',
+  'sql',
+  'diff',
+  'dockerfile',
+  'ini',
+  'markdown',
+] as const
+
+/** The article blocks, in the catalogue's order; `prose`, `code`, `table` are allowed in a page too. */
+export const ARTICLE_BLOCKS: readonly Block[] = [
+  {
+    id: 'prose',
+    group: 'both',
+    schema: part('shared.rich-text', {
+      blockId: BLOCK_ID,
+      body: richtext(),
+    }),
+    options: {},
+    cost: { css: 1895, js: 610, island: null },
+    static:
+      'Itself: the block needs no JavaScript. A Mermaid diagram inside it is the `mermaid` island, ' +
+      'and shows its source until it loads.',
+  },
+  {
+    id: 'quote',
+    group: 'article',
+    schema: part('shared.quote', {
+      blockId: BLOCK_ID,
+      title: string(),
+      body: text(),
+    }),
+    options: { ...presentation('quote', 'article', 'width', 'align') },
+    cost: { css: 293, js: 259, island: null },
+    static: ITSELF,
+  },
+  {
+    id: 'media',
+    group: 'article',
+    schema: part('shared.media', {
+      blockId: BLOCK_ID,
+      file: media(['images', 'files', 'videos']),
+      caption: text(),
+      credit: component(imageCredit),
+    }),
+    options: { ...presentation('media', 'article', 'width', 'ratio') },
+    cost: { css: 543, js: 1400, island: null },
+    static: ITSELF,
+  },
+  {
+    id: 'playground',
+    group: 'article',
+    schema: part('shared.playground', {
+      blockId: BLOCK_ID,
+      runtime: enumeration(['python', 'sql', 'javascript'], { required: true }),
+      code: text({ required: true, maxLength: 5000 }),
+      expectedOutput: text({ maxLength: 5000 }),
+      setup: text({ maxLength: 20000 }),
+      caption: text(),
+    }),
+    options: { ...presentation('playground', 'article', 'height') },
+    cost: {
+      css: 633,
+      js: 1758,
+      island: {
+        id: 'playground',
+        budget: 'playground',
+        js: 67645,
+        kind: 'runtime',
+        loadKb: 406.7,
+        alternative: ['expectedOutput'],
+      },
+    },
+    static: 'The highlighted code and its expected output.',
+  },
+  {
+    // Code with a file name, highlighted lines and a caption (micelio-cms#448), highlighted on the
+    // server. Every field is optional and none has a default. At save a `highlight` line must fall
+    // inside `code` (`codeHighlightInvalid`).
+    id: 'code',
+    group: 'both',
+    schema: part('shared.code', {
+      blockId: BLOCK_ID,
+      code: text(),
+      language: enumeration(CODE_LANGUAGES),
+      filename: string(),
+      highlight: json(z.array(z.int().min(1))),
+      caption: text(),
+    }),
+    options: { ...presentation('code', 'both', 'width') },
+    // Measured on micelio-cms#448's renderer: the row of 2026-12-02 of `docs/performance.md` of
+    // `micelio`. `docs/blocks.md`, "Code".
+    cost: { css: 1240, js: 867, island: null },
+    static:
+      'Itself: the code is highlighted on the server and needs no JavaScript. A copy button, if the ' +
+      'theme offers one, is a progressive enhancement and is absent without JavaScript.',
+  },
+  {
+    // A table of data with a caption and header cells (micelio-cms#449). Every field is optional and
+    // none has a default. At save each row has one cell per column (`tableCellsInvalid`).
+    id: 'table',
+    group: 'both',
+    schema: part('shared.table', {
+      blockId: BLOCK_ID,
+      caption: text(),
+      columns: component(tableColumn, { repeatable: true }),
+      rows: component(tableRow, { repeatable: true }),
+      headerColumn: boolean(),
+    }),
+    options: { ...presentation('table', 'both', 'density', 'width') },
+    // Its own measure is not declared yet: the cost of `pricing` as measured on `v0.4.0`, whose `table`
+    // variant renders a table too. `docs/blocks.md`, "Table".
+    cost: { css: 805, js: 1186, island: null },
+    static:
+      'Itself: a `<table>` with its `<caption>` and `scope` on its header cells, which scrolls ' +
+      'inside its own box at phone width and needs no JavaScript.',
+  },
+]
