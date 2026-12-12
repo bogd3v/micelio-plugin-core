@@ -292,6 +292,22 @@ describe('page templates page and Template tab', () => {
     await page.getByText('Prose: now fixed').waitFor()
   })
 
+  it('counts in the template editor’s search box only the blocks its palette lists', async () => {
+    const template = await newTemplate('Counted')
+    const page = await open(`${base}/admin/plugins/micelio/templates/${template.id}/edit`)
+    const palette = page.getByRole('complementary', { name: 'Block palette' })
+    await palette.locator('[data-block="prose"]').waitFor()
+    const listedIds = await palette
+      .locator('[data-block]')
+      .evaluateAll((rows) => rows.map((row) => row.getAttribute('data-block')))
+    const different = new Set(listedIds).size
+    expect(await page.getByLabel('Search blocks').getAttribute('placeholder')).toBe(
+      `Search ${different} blocks`
+    )
+    await page.getByLabel('Search blocks').fill('reusable')
+    await page.getByText(`0 of ${different} match "reusable"`).waitFor()
+  })
+
   it('moves, duplicates and removes a block of a template with the keys it announces, and no other', async () => {
     const template = await newTemplate('Keyed', [false, false])
     const page = await open(`${base}/admin/plugins/micelio/templates/${template.id}/edit`)

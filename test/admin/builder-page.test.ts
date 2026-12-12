@@ -400,6 +400,36 @@ describe('the builder page in the admin', () => {
     }
   })
 
+  it('counts in the search box only the blocks the palette lists', async () => {
+    // The zone of a `page` accepts `reusable`, which the palette never lists.
+    const created = await strapi.documents('api::page.page' as UID.ContentType).create({
+      locale: 'en',
+      data: {
+        title: 'A page',
+        slug: 'palette-count',
+        site: siteDocumentId,
+        sections: [{ __component: 'shared.rich-text', body: 'One' }],
+      } as never,
+    })
+    const page = await open(
+      `${base}/admin/plugins/micelio/builder/api::page.page/${created.documentId}?locale=en`
+    )
+    const palette = page.getByRole('complementary', { name: 'Block palette' })
+    // Once inserted, a block is listed twice: under "Recently used" and in its own group.
+    await palette.locator('[data-block="prose"]').click()
+    await palette.getByRole('region', { name: 'Recently used' }).waitFor()
+    const listedIds = await palette
+      .locator('[data-block]')
+      .evaluateAll((rows) => rows.map((row) => row.getAttribute('data-block')))
+    const different = new Set(listedIds).size
+    expect(listedIds.length).toBeGreaterThan(different)
+    expect(await page.getByLabel('Search blocks').getAttribute('placeholder')).toBe(
+      `Search ${different} blocks`
+    )
+    await page.getByLabel('Search blocks').fill('reusable')
+    await page.getByText(`0 of ${different} match "reusable"`).waitFor()
+  })
+
   it('says by how much a page already over its budget is over, in the palette row’s note', async () => {
     // A standard page may weigh 120 kB: one block of 199.2 kB leaves -79.19999999999999.
     const { baseKb, blockKb } = site.weight
