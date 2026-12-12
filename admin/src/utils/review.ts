@@ -1,5 +1,6 @@
 import type { EditorialState } from '../../../server/src/constants/editorial'
 import { refusalNotice, type RefusedEntry } from './refusal'
+import { withoutUndefined } from '../../../server/src/utils/without-undefined'
 
 export type { EditorialState }
 
@@ -141,7 +142,7 @@ export function transitionNotice(
   }
   const budget = page ? refusalNotice(problem, page, locale) : undefined
   if (budget) {
-    return {
+    return withoutUndefined({
       type,
       code,
       title: `review.refusal.${code}.title`,
@@ -149,12 +150,19 @@ export function transitionNotice(
       values: budget.message.values,
       target,
       previewPath: target ? undefined : budget.previewPath,
-    }
+    })
   }
   if (code === 'pageOverBudget' || code === 'previewUnavailable') {
     // Without the members `refusalNotice` reads, or the page: the server's own sentence.
     const title = `review.refusal.${code}.title`
-    return { type, code, title, message: 'review.refusal.other', values: { detail }, target }
+    return withoutUndefined({
+      type,
+      code,
+      title,
+      message: 'review.refusal.other',
+      values: { detail },
+      target,
+    })
   }
   if (code === 'islandAlternativeMissing' || code === 'sampleTextPresent') {
     values.fields = Array.isArray(first?.fields) ? first.fields.join(', ') : ''
@@ -173,14 +181,14 @@ export function transitionNotice(
     )
     values.pages = [...new Set(pages)].join(', ')
   }
-  return {
+  return withoutUndefined({
     type,
     code,
     title: `review.refusal.${code}.title`,
     message: `review.refusal.${code}`,
     values,
     target,
-  }
+  })
 }
 
 /** The warnings of an answer of `POST /micelio/transitions`, each a problem detail. */
@@ -242,8 +250,8 @@ function wallOf(ms: number, zone: string): number {
   const fields: Record<string, number> = {}
   for (const part of format.formatToParts(ms)) fields[part.type] = Number(part.value)
   return Date.UTC(
-    fields.year,
-    fields.month - 1,
+    Number(fields.year),
+    Number(fields.month) - 1,
     fields.day,
     fields.hour,
     fields.minute,

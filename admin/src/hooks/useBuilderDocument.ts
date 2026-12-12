@@ -30,6 +30,7 @@ import {
 } from '../utils/builder/refusal'
 import { statusOf } from '../utils/fetchError'
 import { SAVE_POLL_MS } from '../utils/previewPane'
+import { withoutUndefined } from '../../../server/src/utils/without-undefined'
 
 export { editorialOf, type BuilderDocument } from '../utils/builder/document'
 
@@ -223,7 +224,7 @@ export function useBuilderDocument(
         setRefusal(undefined)
         setStatus('idle')
         const document = toDocument(answer, documentId)
-        document.held = loaded.map(({ component, id }) => ({ component, id }))
+        document.held = loaded.map(({ component, id }) => withoutUndefined({ component, id }))
         // The Content Manager's answer carries no relations: the site comes from its relations route.
         if (!document.site) {
           try {
@@ -484,7 +485,9 @@ export function useBuilderDocument(
         }
         const fresh = toDocument(answer, documentId)
         // From this answer, as its `fixed`: a save that shifted a fixed block moved its mark.
-        fresh.held = readBlocks(answer.data[ZONE]).map(({ component, id }) => ({ component, id }))
+        fresh.held = readBlocks(answer.data[ZONE]).map(({ component, id }) =>
+          withoutUndefined({ component, id })
+        )
         setResource((now) =>
           now.kind === 'ready'
             ? {

@@ -1,4 +1,5 @@
 import type { BuilderBlock } from './model'
+import { withoutUndefined } from '../../../../server/src/utils/without-undefined'
 
 /** The header that names the version of the draft a save was made over; `server/src/constants/document-version.ts`. */
 export const EXPECTED_VERSION_HEADER = 'X-Micelio-Expected-Version'
@@ -36,11 +37,11 @@ export function refusalOf(error: unknown): SaveRefusal | undefined {
   const members = isRecord(strapi?.details) ? strapi.details : data
   const code = text(members.code) ?? text(strapi?.name)
   if (!code) return undefined
-  return {
+  return withoutUndefined({
     code,
     detail: text(data.detail) ?? text(strapi?.message) ?? code,
     block: text(members.block),
-  }
+  })
 }
 
 /**

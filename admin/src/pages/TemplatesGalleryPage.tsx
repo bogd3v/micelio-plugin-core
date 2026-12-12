@@ -137,11 +137,13 @@ function Gallery({ uid }: { uid: string }) {
 
   // The first template is the one chosen until the editor picks another or the empty page.
   useEffect(() => {
-    if (selected === undefined && list.length > 0) setSelected(list[0].id)
+    const [first] = list
+    if (selected === undefined && first) setSelected(first.id)
   }, [list, selected])
   // A site the chosen template does not belong to leaves nothing chosen.
   useEffect(() => {
-    if (selected && selected !== EMPTY && list.length > 0 && !chosen) setSelected(list[0].id)
+    const [first] = list
+    if (selected && selected !== EMPTY && first && !chosen) setSelected(first.id)
   }, [list, selected, chosen])
 
   const contentList = `/content-manager/collection-types/${uid}`

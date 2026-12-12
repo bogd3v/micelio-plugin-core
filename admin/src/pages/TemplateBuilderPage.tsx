@@ -38,6 +38,7 @@ import {
   stateOf,
   type PaletteRow,
 } from '../utils/builder/palette'
+import { withoutUndefined } from '../../../server/src/utils/without-undefined'
 
 // A template has no frame, so a Playground block cannot run here (ADR-0019, amendment of 2026-11-06).
 const NO_RUN = { phase: undefined, canRun: false, onRun: () => undefined }
@@ -337,7 +338,7 @@ function TemplateBuilder() {
                   key: block.key,
                   name: nameFor(block),
                   hasProblem: false,
-                  island: islandOf(entryOf(block)),
+                  ...withoutUndefined({ island: islandOf(entryOf(block)) }),
                   isFixed: state.ruleOf(block.key).fixed,
                 }))}
                 selectedKey={selectedKey}
@@ -349,7 +350,7 @@ function TemplateBuilder() {
                 onDropAt={dropAtPosition}
                 onHoverGap={setListGap}
                 hoveredGap={listGap}
-                carrying={carrying}
+                {...withoutUndefined({ carrying })}
                 isReadOnly={isReadOnly}
               />
               {selectedBlock && rule ? (
@@ -405,7 +406,7 @@ function TemplateBuilder() {
                     ? { kb: costKbOf(selectedEntry), isIsland: selectedEntry.cost.island !== null }
                     : undefined
                 }
-                island={islandOf(selectedEntry)}
+                {...withoutUndefined({ island: islandOf(selectedEntry) })}
                 run={NO_RUN}
                 isReadOnly={isReadOnly}
                 onSetFields={setValues}

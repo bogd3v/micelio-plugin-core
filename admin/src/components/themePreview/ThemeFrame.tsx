@@ -9,6 +9,7 @@ import type { PreviewMode } from '../../utils/previewPane'
 import { Notice } from '../Notice'
 import { PreviewFrame, type FrameState } from '../PreviewFrame'
 import { Column, FrameBox } from './layout'
+import { withoutUndefined } from '../../../../server/src/utils/without-undefined'
 
 /**
  * One frame of the theme preview's comparison: its label row over the page, with its own token, in
@@ -56,7 +57,7 @@ export function ThemeFrame(props: {
   }, [source.kind, isBlocked, frameState?.isSilent])
   return (
     <Column aria-label={props.label} hidden={props.isHidden}>
-      <FrameLabel label={props.label} isCandidate={props.isCandidate} />
+      <FrameLabel label={props.label} {...withoutUndefined({ isCandidate: props.isCandidate })} />
       {source.kind === 'error' ? (
         <Notice role="alert" text={t(`preview.error.${source.reason}`)} />
       ) : null}
@@ -75,7 +76,11 @@ export function ThemeFrame(props: {
           {t('themePreview.waiting')}
         </Typography>
       ) : null}
-      <FrameBox $isCandidate={props.isCandidate} $width={props.width} data-frame-box>
+      <FrameBox
+        {...withoutUndefined({ $isCandidate: props.isCandidate })}
+        $width={props.width}
+        data-frame-box
+      >
         {isBlocked || source.kind === 'error' ? null : (
           <PreviewFrame
             src={source.kind === 'ready' ? source.src : undefined}

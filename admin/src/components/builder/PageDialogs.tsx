@@ -10,6 +10,7 @@ import { nameOf } from '../../utils/builder/palette'
 import { cardRoute } from '../../utils/builder/seo'
 import { SaveTemplateDialog } from '../SaveTemplateDialog'
 import { PageSettingsDrawer, type SettingsTab } from './PageSettingsDrawer'
+import { withoutUndefined } from '../../../../server/src/utils/without-undefined'
 
 /** The page settings drawer and the Save as template dialog it opens. */
 export function PageDialogs(props: {
@@ -46,7 +47,9 @@ export function PageDialogs(props: {
           data={pageSettings}
           isReadOnly={isReadOnly}
           onSave={state.saveSettings}
-          onSaveAsTemplate={canSaveTemplate ? () => setIsTemplateOpen(true) : undefined}
+          {...withoutUndefined({
+            onSaveAsTemplate: canSaveTemplate ? () => setIsTemplateOpen(true) : undefined,
+          })}
           isDirty={state.isDirty || state.status === 'saving'}
           blockName={(id) => {
             const entry = catalogue?.entries.find((candidate) => candidate.id === id)

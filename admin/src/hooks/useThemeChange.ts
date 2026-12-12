@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { FrontendThemeStatus, ThemeActivationAnswer } from '../../../server/src/types/themes'
 import { ANSWER_REFUSALS, outcomeOf } from '../utils/fetchError'
 import { switchOutcome, themeOfPin, type ThemeRef } from '../utils/themes'
+import { withoutUndefined } from '../../../server/src/utils/without-undefined'
 
 // How often the page reads the frontend's status while it waits, and for how long: the frontend
 // reads the site settings again after up to a minute (its cache), then switches in the background, a
@@ -84,7 +85,9 @@ export function useThemeChange(
           await client.post(`/micelio/themes/${action}`, body, ANSWER_REFUSALS)
         )
         if (!outcome.ok) {
-          setChange({ kind: 'refused', code: outcome.code, detail: outcome.detail })
+          setChange(
+            withoutUndefined({ kind: 'refused', code: outcome.code, detail: outcome.detail })
+          )
           return
         }
         setChange({

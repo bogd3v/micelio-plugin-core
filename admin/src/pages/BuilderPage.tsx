@@ -39,6 +39,7 @@ import { islandOf } from '../utils/builder/islands'
 import { lockedKeysOf } from '../utils/templateFixed'
 import { DEVICES, type DeviceId, type PreviewMode } from '../utils/previewPane'
 import { useIntl } from 'react-intl'
+import { withoutUndefined } from '../../../server/src/utils/without-undefined'
 
 /** The builder (issue #49): compose a page from the palette while the frontend renders it. */
 export default function BuilderPage() {
@@ -381,10 +382,10 @@ function Builder() {
                     ? { kb: costKbOf(selectedEntry), isIsland: selectedEntry.cost.island !== null }
                     : undefined
                 }
-                island={islandOf(selectedEntry)}
+                {...withoutUndefined({ island: islandOf(selectedEntry) })}
                 samples={samples}
                 isFixed={lockedKeys.has(selectedBlock.key)}
-                site={doc?.site}
+                {...withoutUndefined({ site: doc?.site })}
                 run={{
                   phase: playgroundRun.phaseOf(selectedBlock.key),
                   canRun: playgroundRun.canRun,

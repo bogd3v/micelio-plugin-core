@@ -13,6 +13,7 @@ import {
   moveInGrid,
   type IconAnswerEntry,
 } from '../utils/icons'
+import { withoutUndefined } from '../../../server/src/utils/without-undefined'
 
 const Row = styled.div`
   display: flex;
@@ -283,7 +284,13 @@ export function IconPicker(props: IconPickerProps) {
   const value = isName(props.value) ? props.value : null
   const current = useIconEntry(value, props.site, language)
   const resource = useIcons(
-    { site: props.site, q: query, category, locale: language, limit },
+    {
+      ...withoutUndefined({ site: props.site }),
+      q: query,
+      category,
+      locale: language,
+      limit,
+    },
     isOpen
   )
   const answer =

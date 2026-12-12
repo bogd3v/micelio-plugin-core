@@ -96,7 +96,8 @@ describe('transitionNotice', () => {
       'en',
       PAGE
     )
-    expect(unavailable).toMatchObject({ message: 'refusal.previewUnavailable', target: undefined })
+    expect(unavailable).toMatchObject({ message: 'refusal.previewUnavailable' })
+    expect(unavailable.target).toBeUndefined()
     expect(unavailable.previewPath).toBe(
       '/plugins/micelio/preview/api%3A%3Apage.page/doc1?locale=en'
     )

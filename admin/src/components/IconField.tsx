@@ -1,6 +1,7 @@
 import { useIntl } from 'react-intl'
 
 import { IconPicker } from './IconPicker'
+import { withoutUndefined } from '../../../server/src/utils/without-undefined'
 
 interface MessageDescriptor {
   id?: string
@@ -34,17 +35,21 @@ export function IconField(props: IconFieldProps) {
   const { formatMessage } = useIntl()
   const described = (descriptor: MessageDescriptor | null | undefined): string | undefined =>
     descriptor?.id
-      ? formatMessage({ id: descriptor.id, defaultMessage: descriptor.defaultMessage })
+      ? formatMessage(
+          withoutUndefined({ id: descriptor.id, defaultMessage: descriptor.defaultMessage })
+        )
       : undefined
   return (
     <IconPicker
       id={props.name}
       label={props.label || described(props.intlLabel) || props.name}
-      hint={props.hint || described(props.description)}
+      {...withoutUndefined({
+        hint: props.hint || described(props.description),
+        error: props.error,
+        required: props.required,
+        disabled: props.disabled,
+      })}
       value={typeof props.value === 'string' && props.value !== '' ? props.value : null}
-      error={props.error}
-      required={props.required}
-      disabled={props.disabled}
       onChange={(value) => props.onChange({ target: { name: props.name, value, type: 'string' } })}
     />
   )
