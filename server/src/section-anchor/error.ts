@@ -10,7 +10,9 @@ import type { AnchorViolation } from './rules'
  * the `site-scope` route middleware turns it into the problem detail `docs/api.md` describes.
  */
 export class SectionAnchorError extends errors.ValidationError {
-  constructor(readonly violation: AnchorViolation) {
+  readonly violation: AnchorViolation
+
+  constructor(violation: AnchorViolation) {
     const { reason, zone, position, block, anchor, firstUse } = violation
     const where = `The ${block} block at ${zone}.${position}`
     super(
@@ -19,5 +21,6 @@ export class SectionAnchorError extends errors.ValidationError {
         : `${where} has the anchor "${anchor}", which ${firstUse!.zone}.${firstUse!.position} already uses`,
       { code: SECTION_ANCHOR_INVALID, ...violation }
     )
+    this.violation = violation
   }
 }

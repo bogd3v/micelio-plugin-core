@@ -22,6 +22,7 @@ import { TemplateError } from './error'
 import { attributesOfHost, read, revisionsOf, type Row } from './read'
 import { samplesOf, thumbnailOf } from './rules'
 import { invalid } from './write-checks'
+import { withoutUndefined } from '../utils/without-undefined'
 
 /** What the Template tab shows for a page: its template, what changed since, what is fixed. */
 export async function pageOffer(strapi: Core.Strapi, target: PageTarget): Promise<TemplateOffer> {
@@ -266,10 +267,12 @@ async function writePage(
   data: Record<string, unknown>
 ): Promise<void> {
   await asTemplateWrite(() =>
-    strapi.documents(uid).update({
-      documentId: target.documentId,
-      locale: target.locale ?? undefined,
-      data: data as never,
-    })
+    strapi.documents(uid).update(
+      withoutUndefined({
+        documentId: target.documentId,
+        locale: target.locale ?? undefined,
+        data: data as never,
+      })
+    )
   )
 }

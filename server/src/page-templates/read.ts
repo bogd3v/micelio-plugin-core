@@ -15,6 +15,7 @@ import type {
 } from '../types/page-templates'
 import { TemplateError } from './error'
 import { costKbOf, optionsSummary, thumbnailOf, type AttributesOf } from './rules'
+import { withoutUndefined } from '../utils/without-undefined'
 
 /** A row the database or the document service answers: a template, a page or a block setting. */
 export interface Row extends Record<string, unknown> {
@@ -43,7 +44,9 @@ export async function siteOf(strapi: Core.Strapi, slug: string): Promise<Templat
   const row = (await strapi.db
     .query(SITE_UID as UID.ContentType)
     .findOne({ where: { slug }, select: ['documentId', 'slug', 'name'] })) as TemplateSite | null
-  return row ? { documentId: row.documentId, slug: row.slug, name: row.name } : null
+  return row
+    ? withoutUndefined({ documentId: row.documentId, slug: row.slug, name: row.name })
+    : null
 }
 
 /** What the gallery and the service answer for a template row read with its site. */

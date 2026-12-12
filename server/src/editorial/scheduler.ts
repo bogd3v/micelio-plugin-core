@@ -2,6 +2,7 @@ import type { Core, UID } from '@strapi/strapi'
 import { EDITORIAL_ATTRIBUTE } from '../constants/editorial'
 import { isEditorial } from '.'
 import { performTransition } from './transitions'
+import { withoutUndefined } from '../utils/without-undefined'
 
 /** Name of the cron job that publishes scheduled entries. */
 export const SCHEDULER_JOB = 'micelio-publish-scheduled'
@@ -31,13 +32,16 @@ export async function publishDueEntries(strapi: Core.Strapi, now = new Date()): 
     })) as { documentId: string; locale?: string | null }[]
     for (const entry of due) {
       try {
-        await performTransition(strapi, {
-          uid,
-          documentId: entry.documentId,
-          locale: entry.locale ?? undefined,
-          to: 'published',
-          actor: { kind: 'system' },
-        })
+        await performTransition(
+          strapi,
+          withoutUndefined({
+            uid,
+            documentId: entry.documentId,
+            locale: entry.locale ?? undefined,
+            to: 'published',
+            actor: { kind: 'system' },
+          })
+        )
         published += 1
       } catch (error) {
         strapi.log.error(

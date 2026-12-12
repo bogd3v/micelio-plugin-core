@@ -639,6 +639,19 @@ describe('page templates', () => {
       expect(full.data).toMatchObject({ title: 'Open source', pageType: 'landing' })
     })
 
+    it('weighs a template that names no page type against the standard budget', async () => {
+      const source = await pageWith()
+      const json = { uid: GUIDE, documentId: source, locale: 'en', scope: 'site', pageTypes: [] }
+      const response = await micelio('/templates/inspect?site=default', { method: 'POST', json })
+      expect(response.status).toBe(200)
+      const { data } = (await response.json()) as {
+        data: { checks: { id: string; detail: string }[] }
+      }
+      expect(data.checks.find(({ id }) => id === 'budget')?.detail).toMatch(
+        /^[\d.]+ kB of 120 kB standard budget \(before content\)$/
+      )
+    })
+
     it('saves a template for a manager that may not read the title or type, without either', async () => {
       const source = await pageWith()
       const json = { uid: GUIDE, documentId: source, locale: 'en', name: 'Untitled', scope: 'site' }

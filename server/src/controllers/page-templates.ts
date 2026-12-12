@@ -16,6 +16,7 @@ import type {
 } from '../services/page-templates'
 import { readSites } from '../status/read'
 import { sendProblem } from '../utils/problem'
+import { withoutUndefined } from '../utils/without-undefined'
 
 interface UserAbility {
   can(action: string): boolean
@@ -197,9 +198,7 @@ export default ({ strapi }: { strapi: Core.Strapi }): Record<Action, Handler> =>
     }
     const checker = checkerOf(ctx, uid)
     return {
-      uid,
-      documentId,
-      locale: locale ?? undefined,
+      ...withoutUndefined({ uid, documentId, locale: locale ?? undefined }),
       mayRead: (draft) => checker !== undefined && !checker.cannot.read(draft),
       mayUpdate: (draft, zone) =>
         checker !== undefined && !checker.cannot.update(draft, zone === '' ? undefined : zone),
@@ -236,7 +235,7 @@ export default ({ strapi }: { strapi: Core.Strapi }): Record<Action, Handler> =>
       )
       return undefined
     }
-    return {
+    return withoutUndefined({
       site,
       uid,
       documentId,
@@ -247,7 +246,7 @@ export default ({ strapi }: { strapi: Core.Strapi }): Record<Action, Handler> =>
       scope,
       blocks: choices as TemplateRequest['blocks'],
       by: byOf(ctx),
-    }
+    })
   }
 
   return {
@@ -479,10 +478,7 @@ export default ({ strapi }: { strapi: Core.Strapi }): Record<Action, Handler> =>
       if (!(await mayCreateIn(ctx, uid, locale))) return
       const checker = checkerOf(ctx, uid)
       const request: PageRequest = {
-        uid,
-        site,
-        locale,
-        title,
+        ...withoutUndefined({ uid, site, locale, title }),
         // What the Content Manager would keep of the data for this role; a field it strips is refused.
         mayWrite: async (data) => (checker ? await checker.sanitizeCreateInput(data) : {}),
       }

@@ -37,11 +37,12 @@ export interface WeightDeps {
 
 /** The weight could not be measured, so the publish is refused (`previewUnavailable`). */
 export class WeightUnavailableError extends Error {
-  constructor(
-    /** Why, without a grant or a URL. It may name hosts of the CMS's network, so it is logged and never sent to an editor. */
-    readonly reason: string
-  ) {
+  /** Why, without a grant or a URL. It may name hosts of the CMS's network, so it is logged and never sent to an editor. */
+  readonly reason: string
+
+  constructor(reason: string) {
     super(reason)
+    this.reason = reason
     this.name = 'WeightUnavailableError'
   }
 }

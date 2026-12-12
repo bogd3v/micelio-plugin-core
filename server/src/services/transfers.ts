@@ -36,20 +36,22 @@ export interface Operator {
   can(action: string, subject?: string): boolean
 }
 
+type TransferErrorCode =
+  | 'transferNotFound'
+  | 'transferExpired'
+  | 'exportQueueFull'
+  | 'importNotStaged'
+  | 'importNotConfirmed'
+  | 'importBusy'
+  | 'importQueueFull'
+
 /** Why a transfer route refuses, besides the `ExportError`s of the export and import themselves. */
 export class TransferError extends Error {
-  constructor(
-    readonly code:
-      | 'transferNotFound'
-      | 'transferExpired'
-      | 'exportQueueFull'
-      | 'importNotStaged'
-      | 'importNotConfirmed'
-      | 'importBusy'
-      | 'importQueueFull',
-    message: string
-  ) {
+  readonly code: TransferErrorCode
+
+  constructor(code: TransferErrorCode, message: string) {
     super(message)
+    this.code = code
     this.name = 'TransferError'
   }
 }

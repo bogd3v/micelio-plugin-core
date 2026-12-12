@@ -24,6 +24,7 @@ import type {
 } from '../types/preview'
 import { createRateLimiter } from '../utils/rate-limit'
 import { sendProblem } from '../utils/problem'
+import { withoutUndefined } from '../utils/without-undefined'
 
 const TITLES: Record<number, string> = {
   400: 'Bad Request',
@@ -99,11 +100,16 @@ export default ({ strapi }: { strapi: Core.Strapi }): PreviewController => {
     binding: PreviewResolvedGrant & { reusableBlock: PreviewReusableBlockVersion }
   ): Promise<boolean> {
     const fields = referenceFields(strapi).filter((field) => field.uid === uid)
-    const references = await storedReferences(strapi, uid, fields, {
-      documentId: binding.entryDocumentId,
-      locale: binding.entryLocale ?? undefined,
-      published: true,
-    })
+    const references = await storedReferences(
+      strapi,
+      uid,
+      fields,
+      withoutUndefined({
+        documentId: binding.entryDocumentId,
+        locale: binding.entryLocale ?? undefined,
+        published: true,
+      })
+    )
     if (!references.includes(binding.reusableBlock.documentId)) return false
     const current = await reusableBlockDraftVersion(strapi, {
       documentId: binding.reusableBlock.documentId,
@@ -214,11 +220,14 @@ export default ({ strapi }: { strapi: Core.Strapi }): PreviewController => {
         )
         return
       }
-      const binding = await previews().resolveGrant(grant, {
-        siteDocumentId: siteOf(ctx),
-        entryDocumentId: documentId,
-        entryLocale: locale === undefined ? undefined : String(locale),
-      })
+      const binding = await previews().resolveGrant(
+        grant,
+        withoutUndefined({
+          siteDocumentId: siteOf(ctx),
+          entryDocumentId: documentId,
+          entryLocale: locale === undefined ? undefined : String(locale),
+        })
+      )
       if (!binding) {
         refuse(ctx, 404, 'previewRefused', REFUSED)
         return

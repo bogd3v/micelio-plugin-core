@@ -23,6 +23,7 @@ import { isEditorial } from '.'
 import { runAsTransition } from './context'
 import { findLinksToDraftsIn, type LinkToDraft } from './links'
 import { type Actor, isTransition, mayPerform, parseEditorialPolicy } from './machine'
+import { withoutUndefined } from '../utils/without-undefined'
 
 /** What a transition is asked to do. */
 export interface TransitionRequest {
@@ -107,14 +108,21 @@ export type TransitionErrorCode =
 
 /** A refused transition, with the HTTP status and code it answers. */
 export class TransitionError extends Error {
+  readonly status: number
+  readonly code: TransitionErrorCode
+  /** Members the problem detail carries besides the standard ones (`pageOverBudget`: the blocks and the excess). */
+  readonly extensions: Record<string, unknown>
+
   constructor(
-    readonly status: number,
-    readonly code: TransitionErrorCode,
+    status: number,
+    code: TransitionErrorCode,
     message: string,
-    /** Members the problem detail carries besides the standard ones (`pageOverBudget`: the blocks and the excess). */
-    readonly extensions: Record<string, unknown> = {}
+    extensions: Record<string, unknown> = {}
   ) {
     super(message)
+    this.status = status
+    this.code = code
+    this.extensions = extensions
     this.name = 'TransitionError'
   }
 }
@@ -260,16 +268,13 @@ export async function performTransition(
   } else if (transition.to === 'draft') {
     publishAt = null
   }
+  const draft = withoutUndefined({ uid, documentId: entry.documentId, locale: entry.locale })
   // A page goes to review, is scheduled or is published with the static alternative of each island
   // filled in: it is what a visitor gets before the island loads and what a static build and a feed
   // carry. Moving back to draft is not checked, and the scheduler's own move was checked when the
   // page was scheduled.
   if (request.to !== 'draft' && transition.from !== 'scheduled') {
-    const missing = await findMissingAlternativesIn(strapi, {
-      uid,
-      documentId: entry.documentId,
-      locale: entry.locale,
-    })
+    const missing = await findMissingAlternativesIn(strapi, draft)
     if (missing.length > 0) {
       throw new TransitionError(
         409,
@@ -281,11 +286,7 @@ export async function performTransition(
   }
   // A page made from a template publishes once the sample text it copied is replaced.
   if (request.to === 'published' || request.to === 'scheduled') {
-    const samples = await findSampleTextIn(strapi, {
-      uid,
-      documentId: entry.documentId,
-      locale: entry.locale,
-    })
+    const samples = await findSampleTextIn(strapi, draft)
     if (samples.length > 0) {
       throw new TransitionError(
         409,
@@ -297,11 +298,7 @@ export async function performTransition(
   }
   const warnings: TransitionWarning[] = []
   if (request.to !== 'draft' && transition.from !== 'scheduled') {
-    const seo = await checkSeoOf(strapi, {
-      uid,
-      documentId: entry.documentId,
-      locale: entry.locale,
-    })
+    const seo = await checkSeoOf(strapi, draft)
     if (seo && seo.problems.length > 0) {
       throw new TransitionError(
         409,
@@ -321,9 +318,7 @@ export async function performTransition(
   }
   if (request.to !== 'draft' && request.actor.kind === 'user') {
     const links = await findLinksToDraftsIn(strapi, {
-      uid,
-      documentId: entry.documentId,
-      locale: entry.locale,
+      ...draft,
       site: entry.site?.documentId ?? null,
     })
     if (links.length > 0) warnings.push(linkWarning(links))
@@ -354,21 +349,13 @@ export async function performTransition(
   const budget = strapi.plugin('micelio').service('budget') as BudgetService
   const measured =
     transition.to === 'published' && budget.applies(request.uid)
-      ? await budget.assertWithinBudget({
-          uid: request.uid,
-          documentId: entry.documentId,
-          locale: entry.locale,
-        })
+      ? await budget.assertWithinBudget(draft)
       : null
   // A reusable block shows on every page that references it at once: each published one is
   // measured with the block's draft in place, and none may go over its budget (ADR-0022, section 1).
   const references =
     transition.to === 'published' && request.uid === REUSABLE_BLOCK_UID
-      ? await budget.assertPagesWithinBudget({
-          uid: request.uid,
-          documentId: entry.documentId,
-          locale: entry.locale,
-        })
+      ? await budget.assertPagesWithinBudget(draft)
       : null
   const result: TransitionResult = {
     uid: request.uid,
@@ -388,18 +375,10 @@ export async function performTransition(
   }
 
   if (measured) {
-    await budget.assertUnchanged(measured, {
-      uid: request.uid,
-      documentId: entry.documentId,
-      locale: entry.locale,
-    })
+    await budget.assertUnchanged(measured, draft)
   }
   if (references) {
-    await budget.assertReferenceUnchanged(references, {
-      uid: request.uid,
-      documentId: entry.documentId,
-      locale: entry.locale,
-    })
+    await budget.assertReferenceUnchanged(references, draft)
   }
   const slugChange =
     transition.to === 'published' && hasPageSettings(strapi.contentType(uid))

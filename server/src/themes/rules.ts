@@ -17,6 +17,7 @@ import type {
   ThemeIndex,
   ThemePin,
 } from '../types/themes'
+import { withoutUndefined } from '../utils/without-undefined'
 
 /**
  * What activating a theme does: the pin it writes, or why it cannot.
@@ -296,7 +297,13 @@ export function parseThemeStatus(body: unknown): FrontendThemeStatus | null {
     available: {
       builtIn: available.builtIn.flatMap((item: unknown) =>
         isRecord(item) && isString(item.id)
-          ? [{ id: item.id, version: optionalString(item.version), code: item.code === true }]
+          ? [
+              withoutUndefined({
+                id: item.id,
+                version: optionalString(item.version),
+                code: item.code === true,
+              }),
+            ]
           : []
       ),
     },
@@ -317,7 +324,7 @@ export function parseThemeCatalogue(body: unknown): FrontendThemeCatalogue | nul
     installed: list(body.installed).flatMap((item) =>
       isString(item.id) && isString(item.version)
         ? [
-            {
+            withoutUndefined({
               id: item.id,
               version: item.version,
               packageDigest: isString(item.packageDigest) ? item.packageDigest : '',
@@ -328,7 +335,7 @@ export function parseThemeCatalogue(body: unknown): FrontendThemeCatalogue | nul
               name: isString(item.name) && item.name !== '' ? item.name : undefined,
               modes: modesOf(item.modes),
               layout: layoutOf(item.layout),
-            },
+            }),
           ]
         : []
     ),
@@ -341,7 +348,7 @@ export function parseThemeCatalogue(body: unknown): FrontendThemeCatalogue | nul
                   versions: list(theme.versions).flatMap((version) =>
                     isString(version.version) && isString(version.digest)
                       ? [
-                          {
+                          withoutUndefined({
                             version: version.version,
                             digest: version.digest,
                             contract: isString(version.contract) ? version.contract : '',
@@ -351,7 +358,7 @@ export function parseThemeCatalogue(body: unknown): FrontendThemeCatalogue | nul
                             code: version.code === true,
                             report: optionalString(version.report),
                             runs: version.runs === true,
-                          },
+                          }),
                         ]
                       : []
                   ),
@@ -378,7 +385,7 @@ export function parseThemeCatalogue(body: unknown): FrontendThemeCatalogue | nul
     reports: list(body.reports).flatMap((report) =>
       isString(report.id) && isString(report.version) && isString(report.digest)
         ? [
-            {
+            withoutUndefined({
               id: report.id,
               version: report.version,
               digest: report.digest,
@@ -386,7 +393,7 @@ export function parseThemeCatalogue(body: unknown): FrontendThemeCatalogue | nul
               summary: isString(report.summary) ? report.summary : '',
               checks: checksOf(report.checks),
               accessibility: accessibilityOf(report.accessibility),
-            },
+            }),
           ]
         : []
     ),
@@ -397,7 +404,7 @@ function modesOf(value: unknown): CatalogueMode[] | undefined {
   if (!Array.isArray(value)) return undefined
   return value.flatMap((mode: unknown) =>
     isRecord(mode) && isString(mode.id) && (mode.scheme === 'light' || mode.scheme === 'dark')
-      ? [{ id: mode.id, scheme: mode.scheme, name: optionalString(mode.name) }]
+      ? [withoutUndefined({ id: mode.id, scheme: mode.scheme, name: optionalString(mode.name) })]
       : []
   )
 }
@@ -473,21 +480,21 @@ function reportedPinOf(value: unknown): FrontendInstalledPin[] {
 
 function identityOf(value: unknown): ThemeIdentity | null {
   if (!isRecord(value) || !isString(value.id) || !isString(value.digest)) return null
-  return {
+  return withoutUndefined({
     id: value.id,
     version: optionalString(value.version),
     digest: value.digest,
     packageDigest: isString(value.packageDigest) ? value.packageDigest : '',
-  }
+  })
 }
 
 function requestedOf(value: unknown): RequestedTheme | null {
   if (!isRecord(value) || !isString(value.id)) return null
-  return {
+  return withoutUndefined({
     id: value.id,
     version: optionalString(value.version),
     digest: optionalString(value.digest),
-  }
+  })
 }
 
 function errorOf(value: unknown): FrontendThemeStatus['error'] {

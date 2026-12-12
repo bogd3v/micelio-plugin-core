@@ -12,7 +12,9 @@ export const BLOCK_OPTION_INVALID = 'blockOptionInvalid'
  * the `site-scope` route middleware turns it into the problem detail `docs/api.md` describes.
  */
 export class BlockOptionError extends errors.ValidationError {
-  constructor(readonly violation: BlockOptionViolation) {
+  readonly violation: BlockOptionViolation
+
+  constructor(violation: BlockOptionViolation) {
     const { block, option, allowed } = violation
     super(
       allowed.length
@@ -20,5 +22,6 @@ export class BlockOptionError extends errors.ValidationError {
         : `The ${block} block does not expose the option ${option}`,
       { code: BLOCK_OPTION_INVALID, block, option, allowed }
     )
+    this.violation = violation
   }
 }

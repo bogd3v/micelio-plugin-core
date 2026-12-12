@@ -8,6 +8,7 @@ import {
 } from '../constants/editorial'
 import { TransitionError, type TransitionRequest } from '../editorial/transitions'
 import { sendProblem } from '../utils/problem'
+import { withoutUndefined } from '../utils/without-undefined'
 
 interface AdminUser {
   id: number
@@ -18,7 +19,7 @@ interface PermissionChecker {
   cannot: Record<'read' | 'update' | 'publish', (entity: object, field?: string) => boolean>
 }
 
-const TITLES: Record<number, string> = {
+const TITLES: Record<number, string> & Record<400 | 403, string> = {
   400: 'Bad Request',
   403: 'Forbidden',
   404: 'Not Found',
@@ -122,5 +123,13 @@ function readBody(body: unknown): TransitionBody | undefined {
   if (publishAt !== undefined && typeof publishAt !== 'string') return undefined
   if (note !== undefined && typeof note !== 'string') return undefined
   if (dryRun !== undefined && typeof dryRun !== 'boolean') return undefined
-  return { uid, documentId, to: to as EditorialState, locale, publishAt, note, dryRun }
+  return withoutUndefined({
+    uid,
+    documentId,
+    to: to as EditorialState,
+    locale,
+    publishAt,
+    note,
+    dryRun,
+  })
 }

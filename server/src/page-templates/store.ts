@@ -27,6 +27,7 @@ import {
 } from './read'
 import { parseTemplateBlocks, thumbnailOf } from './rules'
 import { evaluate, invalid, mustBeEditable } from './write-checks'
+import { withoutUndefined } from '../utils/without-undefined'
 
 /** Creates the row of a template that passed its checks, with the first entry of its history. */
 export async function store(
@@ -162,5 +163,10 @@ export async function duplicateTemplate(
   }
   const { failure } = await evaluate(strapi, site, template)
   if (failure) throw failure
-  return store(strapi, site, template, { cause: 'duplicate', source: String(row.name), by })
+  return store(
+    strapi,
+    site,
+    template,
+    withoutUndefined({ cause: 'duplicate', source: String(row.name), by })
+  )
 }

@@ -13,6 +13,7 @@ import {
 import { readThemes } from '../themes/read'
 import { sendProblem } from '../utils/problem'
 import { createRateLimiter, type RateLimiter } from '../utils/rate-limit'
+import { withoutUndefined } from '../utils/without-undefined'
 
 interface UserAbility {
   /** A plugin permission has no subject, so `can` takes the action alone. */
@@ -111,7 +112,11 @@ export default ({
         return
       }
       await answer(ctx, () =>
-        activateTheme(strapi, { site: site ?? null, id, version }, adminUserOf(ctx))
+        activateTheme(
+          strapi,
+          withoutUndefined({ site: site ?? null, id, version }),
+          adminUserOf(ctx)
+        )
       )
     },
 

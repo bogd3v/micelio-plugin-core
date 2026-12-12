@@ -30,6 +30,7 @@ import { exportedTypes, type ExportedType, type Row } from './model'
 import { mayChangeTheme } from '../themes/documents'
 import type { Attributes } from './serialise'
 import type { ExportDocument, ExportVersion } from './types'
+import { withoutUndefined } from '../utils/without-undefined'
 
 /** The target's site, as an import resolves it. */
 interface SiteRow {
@@ -340,19 +341,22 @@ async function checkBlocksAllowed(
   if (type.uid === SITE_UID) return
   const isThere = plan.targetHas.has(`${type.name}:${document.documentId}`)
   if (isThere && plan.existing === 'skip') return
-  const violation = await findBlockNotAllowedIn(strapi, {
-    uid: type.uid as UID.ContentType,
-    action: isThere && plan.existing === 'update' ? 'update' : 'create',
-    site: { documentId: plan.site.documentId, slug: plan.site.slug },
-    documentId: document.documentId,
-    locale: version.locale ?? undefined,
-    data,
-    // The site's modules are the archive's when the import creates the site or rewrites it
-    // (`update`, which writes the site document before the pages); else the stored ones.
-    ...(plan.site.isNew || plan.existing === 'update'
-      ? { modules: plan.staged.contents.get('site')?.documents[0]?.versions[0]?.data.modules }
-      : {}),
-  })
+  const violation = await findBlockNotAllowedIn(
+    strapi,
+    withoutUndefined({
+      uid: type.uid as UID.ContentType,
+      action: isThere && plan.existing === 'update' ? 'update' : 'create',
+      site: { documentId: plan.site.documentId, slug: plan.site.slug },
+      documentId: document.documentId,
+      locale: version.locale ?? undefined,
+      data,
+      // The site's modules are the archive's when the import creates the site or rewrites it
+      // (`update`, which writes the site document before the pages); else the stored ones.
+      ...(plan.site.isNew || plan.existing === 'update'
+        ? { modules: plan.staged.contents.get('site')?.documents[0]?.versions[0]?.data.modules }
+        : {}),
+    })
+  )
   if (!violation) return
   throw new ExportError(
     'exportDocumentInvalid',

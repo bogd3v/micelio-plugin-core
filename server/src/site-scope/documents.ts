@@ -108,7 +108,7 @@ async function keepSiteOfLocales(
   if (named !== undefined) {
     // A document with no site, or with several, takes the one the update names.
     if (sites.size !== 1) return
-    const [[shared]] = [...sites]
+    const [shared] = sites.keys()
     for (const documentIdOfNamed of await namedSites(strapi, named)) {
       if (documentIdOfNamed !== shared) {
         throw new errors.ValidationError(`${SITE_ATTRIBUTE} must be the site of the other locales`)

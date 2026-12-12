@@ -26,6 +26,7 @@ import { TEMPLATE_CODES } from '../constants/page-templates'
 import { FixedBlockError } from '../page-templates/error'
 import { pickSite, type SiteSummary } from '../site-scope/resolve'
 import { sendProblem } from '../utils/problem'
+import { withoutUndefined } from '../utils/without-undefined'
 
 const UNKNOWN_SITE_STATUS = 404
 const BLOCK_OPTION_STATUS = 400
@@ -51,10 +52,13 @@ const siteScope: Core.MiddlewareFactory = (_config, { strapi }) => {
   return async (ctx, next) => {
     const { site: slug, ...query } = ctx.query as Record<string, unknown>
     if (slug !== undefined) ctx.query = query
-    const site = pickSite(await loadSites(strapi), {
-      slug: slug === undefined ? undefined : String(slug),
-      host: ctx.request.hostname,
-    })
+    const site = pickSite(
+      await loadSites(strapi),
+      withoutUndefined({
+        slug: slug === undefined ? undefined : String(slug),
+        host: ctx.request.hostname,
+      })
+    )
     if (!site) {
       sendProblem(ctx, {
         type: 'about:blank',
