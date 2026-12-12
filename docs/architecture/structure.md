@@ -81,8 +81,13 @@ its own result changes nothing); `samplesOf` and `findSampleText` are the sample
 copies and the blocks that still hold them; `costKbOf`, `thumbnailOf` and `parseTemplateDocument`
 are the structure's weight, its thumbnail and the read of an exported file. `check.ts` reads a
 draft for `performTransition`, which refuses `sampleTextPresent`. The `pageTemplates` service
-(`services/page-templates.ts`) runs the checks (`evaluate`: options, budget, scope over every site,
-name), stores the template through the document service and makes a page from one;
+(`services/page-templates.ts`) declares the service's types and hands each call to a module by job:
+`read.ts` reads templates (the list, one template, the manage page and the pages made from each);
+`write-checks.ts` is what a write passes first (`evaluate`: options, budget, scope over every site,
+name; `validated` and `mustBeEditable`); `from-page.ts` inspects a page and saves it as a template;
+`store.ts` writes the template through the document service (create, new version, retire,
+duplicate); `create-page.ts` makes a page from one; `export-import.ts` is the JSON document; and
+`offers.ts` is the Template tab (`offer`, `apply`, `switchTo`, `detach`).
 `controllers/page-templates.ts` checks the permissions and answers the problem details.
 `permissions.ts` registers `plugin::micelio.templates.manage`. A CMS-wide template is a row of the
 site that saved it with `scope: cms`, so the type keeps `withSiteScope`. `withPageSettings` adds
