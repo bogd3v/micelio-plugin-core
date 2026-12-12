@@ -99,7 +99,7 @@ export interface PageTarget {
 }
 
 /** What the builder sends to save a new version of a template. */
-export interface TemplateEdit {
+interface TemplateEdit {
   /** The version the editor read; another one means someone saved first. */
   expectedVersion: number
   /** The blocks as `{ block, content, fixed, data }`. */

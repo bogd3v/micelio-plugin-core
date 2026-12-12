@@ -17,7 +17,7 @@ interface Heading {
 }
 
 /** Why a body is refused. */
-export type ProseHeadingReason =
+type ProseHeadingReason =
   /** The first heading is an `h1`. */
   | 'opensWithH1'
   /** The first heading is below `h2` (`h3` to `h6`). */

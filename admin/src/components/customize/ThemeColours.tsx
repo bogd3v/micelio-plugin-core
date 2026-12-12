@@ -16,7 +16,7 @@ import {
 import { Field, SelectInput, TextInput } from './fields'
 
 /** What the page knows of one mode's accent: the route's result, or why there is none yet. */
-export type ModeCheck =
+type ModeCheck =
   | AccentResult
   | { kind: 'checking' }
   | { kind: 'invalid' }

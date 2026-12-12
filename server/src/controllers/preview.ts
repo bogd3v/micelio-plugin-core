@@ -49,7 +49,12 @@ interface ApiAuth {
   credentials?: { id?: number }
 }
 
-/** The handlers of the preview routes. */
+/**
+ * The handlers of the preview routes.
+ *
+ * @public Part of the type of the server entry's default export: without `export` the build emits no
+ * `dist/server/src/index.d.ts` (TS4082), the types of `./strapi-server`.
+ */
 export interface PreviewController {
   token(ctx: Context): Promise<void>
   exchange(ctx: Context): Promise<void>

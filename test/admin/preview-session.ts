@@ -47,7 +47,7 @@ export const text = (
   )
 
 /** How `open` opens a page. */
-export interface PreviewOpenOptions {
+interface PreviewOpenOptions {
   bypassCSP?: boolean
   reducedMotion?: 'reduce' | 'no-preference'
   /** Runs once the admin user is logged in, before the preview page opens. */

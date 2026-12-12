@@ -25,7 +25,7 @@ const envelope = z.object({
  * `version` is the `updatedAt` of the draft the frame shows; the admin drops a message that names
  * another version (ADR-0019, section 4).
  */
-export const readyMessage = envelope
+const readyMessage = envelope
   .extend({
     type: z.literal('ready'),
     payload: z.object({
@@ -44,7 +44,7 @@ export const readyMessage = envelope
   })
 
 /** Admin → frame: reload the draft after a save. */
-export const loadDraftMessage = envelope
+const loadDraftMessage = envelope
   .extend({
     type: z.literal('load-draft'),
     payload: z.object({
@@ -68,7 +68,7 @@ const zone = z.literal('sections')
  * `version` is the `updatedAt` of the draft the frame shows; the frame drops a message that names
  * another one, so a reorder that crosses a reload cannot move the wrong block.
  */
-export const blockAddress = z.object({
+const blockAddress = z.object({
   zone,
   /** The position among the blocks the frontend renders (`data-myc-index`). */
   index: z.int().nonnegative(),
@@ -78,7 +78,7 @@ export const blockAddress = z.object({
 })
 
 /** A rectangle in CSS pixels from the top left corner of the document, scroll included. */
-export const previewBox = z.object({
+const previewBox = z.object({
   x: z.number(),
   y: z.number(),
   width: z.number(),
@@ -89,7 +89,7 @@ export const previewBox = z.object({
 const patchContent = z.record(z.string(), z.string().nullable())
 
 /** Admin → frame: outline a block, or an item of it, or nothing (`address: null`). */
-export const selectMessage = envelope
+const selectMessage = envelope
   .extend({
     type: z.literal('micelio:select'),
     payload: z.object({
@@ -107,7 +107,7 @@ export const selectMessage = envelope
   })
 
 /** Admin → frame: the block or item the admin's list is pointing at, or nothing. */
-export const hoverMessage = envelope
+const hoverMessage = envelope
   .extend({
     type: z.literal('micelio:hover'),
     payload: z.object({
@@ -122,7 +122,7 @@ export const hoverMessage = envelope
   })
 
 /** Admin → frame: open a gap after a block, to show where an insert will land. */
-export const insertGapMessage = envelope
+const insertGapMessage = envelope
   .extend({
     type: z.literal('micelio:insertGap'),
     payload: z.object({
@@ -141,7 +141,7 @@ export const insertGapMessage = envelope
   })
 
 /** Admin → frame: new text for a block or its items, shown without a reload and never saved by the frame. */
-export const patchMessage = envelope
+const patchMessage = envelope
   .extend({
     type: z.literal('micelio:patch'),
     payload: z.object({
@@ -157,7 +157,7 @@ export const patchMessage = envelope
   })
 
 /** How a block is shown: as the page renders it, or as its static alternative. */
-export const renderMode = z.enum(['dynamic', 'static'])
+const renderMode = z.enum(['dynamic', 'static'])
 
 /**
  * Admin → frame: show a block in a render mode.
@@ -167,7 +167,7 @@ export const renderMode = z.enum(['dynamic', 'static'])
  * sends the message again after the next `ready`. The frame answers nothing. `micelio:patch` is for
  * text and carries no mode (ADR-0019, amendment of 2026-11-04).
  */
-export const renderModeMessage = envelope
+const renderModeMessage = envelope
   .extend({
     type: z.literal('micelio:renderMode'),
     payload: z.object({
@@ -190,7 +190,7 @@ export const renderModeMessage = envelope
  * (ADR-0019, amendment of 2026-11-06). `requestId` is unique among the runs the admin has open for
  * the frame, which answers with `micelio:runResult`.
  */
-export const runMessage = envelope
+const runMessage = envelope
   .extend({
     type: z.literal('micelio:run'),
     payload: z.strictObject({
@@ -215,7 +215,7 @@ const runFailure = z.enum(['codeError', 'timeout', 'runtimeUnavailable', 'notRun
  * `reason`, and `codeError` the message a reader would see as `output`. The output is plain text:
  * the admin shows it as text, never as HTML.
  */
-export const runResultMessage = envelope
+const runResultMessage = envelope
   .extend({
     type: z.literal('micelio:runResult'),
     payload: z.discriminatedUnion('ok', [
@@ -243,7 +243,7 @@ export const runResultMessage = envelope
   })
 
 /** Frame → admin: every block and item with its box, on each reflow and scroll. */
-export const blocksMessage = envelope
+const blocksMessage = envelope
   .extend({
     type: z.literal('micelio:blocks'),
     payload: z.object({
@@ -273,7 +273,7 @@ const pointed = z.object({
 })
 
 /** Frame → admin: the selection the frame found: the answer to `micelio:select` and a click on a block. */
-export const selectedMessage = envelope
+const selectedMessage = envelope
   .extend({ type: z.literal('micelio:selected'), payload: pointed })
   .meta({
     id: 'micelio:selected',
@@ -282,7 +282,7 @@ export const selectedMessage = envelope
   })
 
 /** Frame → admin: the block under the pointer, or the answer to `micelio:hover`. */
-export const hoveredMessage = envelope
+const hoveredMessage = envelope
   .extend({ type: z.literal('micelio:hovered'), payload: pointed })
   .meta({
     id: 'micelio:hovered',
@@ -291,7 +291,7 @@ export const hoveredMessage = envelope
   })
 
 /** The messages of phases 1 and 2, the render mode and the run of a Playground block. */
-export const previewMessage = z.union([
+const previewMessage = z.union([
   readyMessage,
   loadDraftMessage,
   selectMessage,

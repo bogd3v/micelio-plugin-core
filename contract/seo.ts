@@ -15,7 +15,7 @@ export const SEO_LIMITS = {
 } as const
 
 /** The separator between a page's title and its site's name in a derived meta title. */
-export const TITLE_SEPARATOR = ' · '
+const TITLE_SEPARATOR = ' · '
 
 /** Why a page is not ready to leave `draft`: the `code` of one problem of `checkSeo`. */
 export type SeoProblemCode =
@@ -28,7 +28,7 @@ export type SeoProblemCode =
   | 'metaImageSize'
 
 /** A warning of `checkSeo`: the page may go on, the editor should know. */
-export type SeoWarningCode = 'descriptionRepeatsTitle'
+type SeoWarningCode = 'descriptionRepeatsTitle'
 
 /** The `shared.seo` fields the checks read. */
 export interface SeoFacts {
@@ -245,7 +245,7 @@ export function structuredDataFor(source: StructuredDataSource): Record<string, 
 }
 
 /** The longest hand-written structured data, in characters of its JSON. */
-export const STRUCTURED_DATA_MAX = 20_000
+const STRUCTURED_DATA_MAX = 20_000
 
 /**
  * Why a hand-written structured data is not valid JSON-LD for a page, or `null` when it is: a

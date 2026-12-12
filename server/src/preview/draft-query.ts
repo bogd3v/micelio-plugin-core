@@ -20,7 +20,7 @@ export interface PopulateSpec {
 }
 
 /** What is asked of one populated attribute. */
-export interface PopulateNode {
+interface PopulateNode {
   /** The fields of the attribute's entry, or all of its scalar fields when absent. */
   fields?: string[]
   /** Under a component, its own populate; under a relation, only media attributes of the related entry. */

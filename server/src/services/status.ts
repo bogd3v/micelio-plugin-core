@@ -4,7 +4,12 @@ import { readSites, readStatus } from '../status/read'
 import type { HostCheckReport } from '../types/host-check'
 import type { StatusReport } from '../types/status'
 
-/** The `status` service: `strapi.plugin('micelio').service('status')`, behind the status page. */
+/**
+ * The `status` service: `strapi.plugin('micelio').service('status')`, behind the status page.
+ *
+ * @public Part of the type of the server entry's default export: without `export` the build emits no
+ * `dist/server/src/index.d.ts` (TS4082), the types of `./strapi-server`.
+ */
 export interface StatusService {
   /** What the status page shows; asks each site's frontend for `/_health` on every call. `can` limits the ids `siblings` lists to the permissions the caller holds (all when omitted). */
   read(can?: (permission: string) => boolean): Promise<StatusReport>

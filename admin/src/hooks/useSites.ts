@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { SiteSectionSummary, SiteWithSections } from '../../../server/src/types/status'
 
 /** What `GET /micelio/sites` answers: the sites and the sections the caller may read. */
-export interface SitesAnswer {
+interface SitesAnswer {
   sites: SiteWithSections[]
   sections: SiteSectionSummary[]
 }

@@ -8,7 +8,7 @@ import { GripIcon } from './icons'
 import { IslandBadge } from './IslandBadge'
 
 /** A block of the page as the list shows it. */
-export interface ListedBlock {
+interface ListedBlock {
   key: string
   name: string
   /** The required text the block still lacks, as the reason shown beside its name. */

@@ -11,7 +11,7 @@ export const RUN_ANSWER_MS = 70_000
  * limit of {@link RUN_ANSWER_MS} on an answer, and `notStarted` the same limit on the wait for the
  * save, or a save that will not happen without the editor.
  */
-export type RunProblem = RunFailure | 'noAnswer' | 'notStarted'
+type RunProblem = RunFailure | 'noAnswer' | 'notStarted'
 
 /** Where the run of one block stands, as the panel shows it. */
 export type RunPhase =
@@ -34,7 +34,7 @@ export interface OpenRun {
 }
 
 /** Whether two addresses name the same block of the same version. */
-export function isSameAddress(a: BlockAddress, b: BlockAddress): boolean {
+function isSameAddress(a: BlockAddress, b: BlockAddress): boolean {
   return a.zone === b.zone && a.index === b.index && a.block === b.block && a.version === b.version
 }
 

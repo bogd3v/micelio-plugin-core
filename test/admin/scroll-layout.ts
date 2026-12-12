@@ -58,7 +58,7 @@ export async function wheelOver(page: Page, target: Locator, by = 600): Promise<
 }
 
 /** The controls of `column` Tab stops at, in the order of the document. */
-export const controlsOf = (column: Locator) =>
+const controlsOf = (column: Locator) =>
   column.locator(
     ['button', 'input', 'select', 'textarea', 'a[href]']
       .map((tag) => `${tag}:not([disabled]):not([tabindex="-1"]):not([type="hidden"])`)
@@ -66,7 +66,7 @@ export const controlsOf = (column: Locator) =>
   )
 
 /** Whether the element with the focus is inside both `column` and the window. */
-export async function focusInView(page: Page, column: Locator): Promise<boolean> {
+async function focusInView(page: Page, column: Locator): Promise<boolean> {
   return column.evaluate((node) => {
     const focused = node.ownerDocument.activeElement
     if (!focused || !node.contains(focused)) return false

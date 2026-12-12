@@ -10,7 +10,12 @@ interface UserAbility {
 
 const READ = 'plugin::content-manager.explorer.read'
 
-/** The handler of the pages that show a reusable block. */
+/**
+ * The handler of the pages that show a reusable block.
+ *
+ * @public Part of the type of the server entry's default export: without `export` the build emits no
+ * `dist/server/src/index.d.ts` (TS4082), the types of `./strapi-server`.
+ */
 export interface ReusableBlocksController {
   usedOn(ctx: Context): Promise<void>
 }

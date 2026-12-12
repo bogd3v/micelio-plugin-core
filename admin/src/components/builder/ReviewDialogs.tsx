@@ -33,7 +33,7 @@ const Pair = styled.div`
 `
 
 /** A round mark before a line of the checklist: a tick on success, an exclamation on a warning. */
-export function Mark({ tone }: { tone: 'success' | 'warning' }) {
+function Mark({ tone }: { tone: 'success' | 'warning' }) {
   const { colors } = useTheme()
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false">

@@ -38,7 +38,7 @@ export interface SocialLink {
 }
 
 /** The theme's pin, which the page shows and sends back as it was read. */
-export interface ThemePin {
+interface ThemePin {
   themeId: string | null
   themeVersion: string | null
   themeDigest: string | null
@@ -80,7 +80,7 @@ export interface ContrastPair {
 }
 
 /** One mode of the contrast route's answer. */
-export interface ContrastMode {
+interface ContrastMode {
   mode: string
   /** The accent the candidate resolves to, or `null` when the theme's own stays. */
   accent: string | null

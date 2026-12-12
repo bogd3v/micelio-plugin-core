@@ -1,7 +1,7 @@
 import { ICON_FIELD } from '../icons'
 
 /** An attribute of a component as the Content Manager's API describes it (`/content-manager/components`). */
-export interface ComponentAttribute {
+interface ComponentAttribute {
   type: string
   required?: boolean
   repeatable?: boolean
@@ -31,14 +31,14 @@ export interface TextField {
 }
 
 /** A presentation option of the panel: an enumeration of the host's component the contract exposes. */
-export interface OptionField {
+interface OptionField {
   name: string
   /** The values the editor may pick: the contract's, as the site merges them, that the host stores. */
   values: string[]
 }
 
 /** A repeatable component of the block: its items open one level down. */
-export interface ItemsField {
+interface ItemsField {
   name: string
   component: string
   required: boolean

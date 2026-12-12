@@ -11,19 +11,19 @@ import { newKey, type BuilderBlock } from '../utils/builder/model'
 import { ANSWER_REFUSALS, outcomeOf, statusOf } from '../utils/fetchError'
 
 /** What a template's block keeps in the pages made from it, besides its options. */
-export interface BlockRule {
+interface BlockRule {
   content: TemplateContent
   fixed: boolean
 }
 
 /** What the page knows of the template. */
-export type TemplateResource =
+type TemplateResource =
   | { kind: 'loading' }
   | { kind: 'ready'; template: TemplateEditable }
   | { kind: 'error'; status: number | undefined }
 
 /** Where saving stands: `conflict` when another session saved a version first. */
-export type TemplateSaveStatus = 'idle' | 'saving' | 'saved' | 'failed' | 'conflict'
+type TemplateSaveStatus = 'idle' | 'saving' | 'saved' | 'failed' | 'conflict'
 
 /** What {@link useTemplateDocument} gives the page. The blocks part is what the builder's edits read. */
 export interface TemplateDocumentState {

@@ -1,11 +1,5 @@
 // The archive of format 1.x as the exporter writes it (`docs/export-format.md`).
 
-/** A reference to another document of the archive. */
-export interface DocumentRef {
-  ref: string
-  documentId: string
-}
-
 /** A reference to a media file of the archive, by its SHA-256. */
 export interface MediaRef {
   media: string
@@ -52,7 +46,7 @@ export interface MediaEntry {
 }
 
 /** An entry of `manifest.types`. */
-export interface ManifestType {
+interface ManifestType {
   name: string
   uid: string
   file: string

@@ -28,11 +28,11 @@ export interface BlockOption {
   default: string
 }
 
-export { ISLAND_KINDS, ON_CLICK_ABOVE_KB, type IslandKind } from './islands'
+export { ISLAND_KINDS } from './islands'
 export { costBytes } from './cost'
 
 /** The heavy island a block renders (`app/islands/lib/constants.ts` in `micelio`). */
-export interface BlockIsland {
+interface BlockIsland {
   /** Its `id` in the heavy island registry. */
   id: string
   /** Its key in `scripts/perf/budgets.json` of `micelio`. */
@@ -125,7 +125,7 @@ export interface Block {
 }
 
 /** The options a block exposes, by name. */
-export type BlockOptions = { variant?: BlockOption } & { [Name in OptionName]?: BlockOption }
+type BlockOptions = { variant?: BlockOption } & { [Name in OptionName]?: BlockOption }
 
 /** Where a block can be used today: the page zone, the article zone or both (`prose`). */
 type BlockGroup = 'section' | 'article' | 'both'
@@ -280,7 +280,7 @@ const tableRow = part('shared.table-row', {
  * highlight.js, its core with these languages; `micelio` generates its list from the highlighter, and
  * `shared.code` of `micelio-cms` stores the same enumeration).
  */
-export const CODE_LANGUAGES = [
+const CODE_LANGUAGES = [
   'bash',
   'shell',
   'javascript',

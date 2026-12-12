@@ -11,7 +11,7 @@ import { themeRoutes, type ThemeRoutes } from './theme-site'
 import { answerWeight, newWeightBehaviour, type WeightBehaviour } from './weight-site'
 
 /** One pair of the contrast matrix, as the frontend's contrast route answers it. */
-export interface ContrastPairAnswer {
+interface ContrastPairAnswer {
   role: string
   surface: string
   ratio: number | null
@@ -20,7 +20,7 @@ export interface ContrastPairAnswer {
 }
 
 /** How one mode of the stub's theme answers the contrast route. */
-export interface ContrastModeBehaviour {
+interface ContrastModeBehaviour {
   /**
    * The accent a candidate of the mode resolves to: the candidate itself, another colour (the
    * frontend would move it) or `null` (none passes). A mode with no candidate answers `null`.
@@ -56,7 +56,7 @@ export function newContrastBehaviour(): ContrastBehaviour {
 }
 
 /** The `overrides` of one exchange's answer, or `null` when it had none. */
-export type ExchangedOverrides = {
+type ExchangedOverrides = {
   theme?: { id: string; version: string }
   accentOverrides?: { mode: string; color: string }[]
 } | null

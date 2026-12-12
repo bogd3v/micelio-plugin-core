@@ -13,7 +13,7 @@ import { populateOf, type Attributes, type SerialiseContext, type StoredFile } f
 import type { ExportDocument, ExportVersion } from './types'
 
 /** What an import does with one document of the archive. */
-export type DocumentResult = 'created' | 'replaced' | 'skipped'
+type DocumentResult = 'created' | 'replaced' | 'skipped'
 
 /** A document of the archive set against what the target holds. */
 export interface Inspection {

@@ -76,7 +76,7 @@ export interface ImportRequest {
 }
 
 /** What an import did to the documents of one export name. */
-export interface ImportTypeReport {
+interface ImportTypeReport {
   created: number
   replaced: number
   deleted: number

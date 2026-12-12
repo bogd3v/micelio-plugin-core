@@ -105,7 +105,7 @@ export function editorialOf(data: Record<string, unknown>): EditorialFacts | und
 export type SaveStatus = 'idle' | 'saving' | 'saved' | 'failed' | 'conflict' | 'incomplete'
 
 /** What the page knows of the document. */
-export type DocumentResource =
+type DocumentResource =
   | { kind: 'loading' }
   | { kind: 'ready'; document: BuilderDocument }
   | { kind: 'error'; status: number | undefined }
