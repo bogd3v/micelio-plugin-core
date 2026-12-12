@@ -32,6 +32,7 @@ import type { BuilderBlock } from '../utils/builder/model'
 import {
   costKbOf,
   groupRows,
+  listedRows,
   matches,
   nameOf,
   stateOf,
@@ -194,13 +195,15 @@ function TemplateBuilder() {
   const pageType = template?.pageTypes[0] ?? 'standard'
   const rows = useMemo<PaletteRow[]>(
     () =>
-      (catalogue?.entries ?? []).map((entry) => ({
-        entry,
-        name: nameOf(entry, language),
-        costKb: costKbOf(entry),
-        isIsland: entry.cost.island !== null,
-        state: stateOf(entry, pageType, undefined),
-      })),
+      listedRows(
+        (catalogue?.entries ?? []).map((entry) => ({
+          entry,
+          name: nameOf(entry, language),
+          costKb: costKbOf(entry),
+          isIsland: entry.cost.island !== null,
+          state: stateOf(entry, pageType, undefined),
+        }))
+      ),
     [catalogue, language, pageType]
   )
   const groups = groupRows(rows, search, recent)

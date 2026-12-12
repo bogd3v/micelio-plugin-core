@@ -3,6 +3,7 @@ import { useMemo, useState, type Dispatch, type SetStateAction } from 'react'
 import {
   costKbOf,
   groupRows,
+  listedRows,
   matches,
   nameOf,
   stateOf,
@@ -13,7 +14,7 @@ import { RECENT_KEY } from './useBuilderEdits'
 
 /** What the page gets from {@link useBuilderPalette}. */
 export interface BuilderPalette {
-  /** Every block the palette offers. */
+  /** Every block the palette lists. */
   rows: PaletteRow[]
   /** The rows the search leaves, by category. */
   groups: ReturnType<typeof groupRows>
@@ -51,15 +52,17 @@ export function useBuilderPalette(ctx: {
   // Palette: the blocks the site offers that this page type's zone accepts.
   const rows = useMemo<PaletteRow[]>(
     () =>
-      (catalogue?.entries ?? [])
-        .filter((entry) => catalogue?.zoneComponents.includes(entry.component))
-        .map((entry) => ({
-          entry,
-          name: nameOf(entry, language),
-          costKb: costKbOf(entry),
-          isIsland: entry.cost.island !== null,
-          state: stateOf(entry, pageType, leftKb),
-        })),
+      listedRows(
+        (catalogue?.entries ?? [])
+          .filter((entry) => catalogue?.zoneComponents.includes(entry.component))
+          .map((entry) => ({
+            entry,
+            name: nameOf(entry, language),
+            costKb: costKbOf(entry),
+            isIsland: entry.cost.island !== null,
+            state: stateOf(entry, pageType, leftKb),
+          }))
+      ),
     [catalogue, language, pageType, leftKb]
   )
   const groups = groupRows(rows, search, recent)

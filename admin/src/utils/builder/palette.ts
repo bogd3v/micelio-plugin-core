@@ -138,15 +138,24 @@ export function highlight(
 }
 
 /**
+ * The rows the palette lists, which its groups and both of its counts are made from: every one but
+ * the `reusable` entry, since a reference is inserted from the site's reusable blocks, never from
+ * the catalogue.
+ */
+export function listedRows(rows: PaletteRow[]): PaletteRow[] {
+  return rows.filter((row) => row.entry.id !== REUSABLE)
+}
+
+/**
  * The groups of the palette: with a search, one group of results; without, the recently used
  * blocks and then the catalogue's own groups, "Sections" and "Shared", and last the blocks that
- * cost more than what is left on the page, apart from the rest. The `reusable` entry is in none:
- * a reference is inserted from the site's reusable blocks, never from the catalogue.
+ * cost more than what is left on the page, apart from the rest. Only the rows of
+ * {@link listedRows} are in them.
  *
  * @param recent - The `id`s the editor inserted last, newest first.
  */
 export function groupRows(allRows: PaletteRow[], search: string, recent: string[]): PaletteGroup[] {
-  const rows = allRows.filter((row) => row.entry.id !== REUSABLE)
+  const rows = listedRows(allRows)
   if (search.trim() !== '')
     return [{ id: 'results', rows: rows.filter((row) => matches(row, search)) }]
   const within = rows.filter((row) => row.state !== 'overBudget')
