@@ -1,5 +1,5 @@
 {
-  "extends": "@strapi/typescript-utils/tsconfigs/server",
+  "extends": ["@micelio/tsconfig", "@strapi/typescript-utils/tsconfigs/server"],
   "include": ["./src"],
   "compilerOptions": {
     "rootDir": "../",

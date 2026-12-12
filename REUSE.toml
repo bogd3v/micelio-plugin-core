@@ -17,6 +17,7 @@ path = [
   "admin/src/index.ts",
   "admin/src/pluginId.ts",
   "admin/src/utils/getTranslation.ts",
+  "admin/tsconfig.json",
   "server/tsconfig.json",
   "server/src/index.ts",
   "server/src/register.ts",
@@ -36,7 +37,6 @@ SPDX-License-Identifier = "AGPL-3.0-only AND MIT"
 [[annotations]]
 path = [
   "admin/custom.d.ts",
-  "admin/tsconfig.json",
   "admin/tsconfig.build.json",
   "admin/src/components/Initializer.tsx",
   "server/tsconfig.build.json",
