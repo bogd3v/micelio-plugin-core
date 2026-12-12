@@ -3,22 +3,18 @@ import { useId } from 'react'
 import styled, { useTheme } from 'styled-components'
 
 import { useMessages } from '../../messages'
-import {
-  itemsOf,
-  missingRequired,
-  type BlockFields,
-  type IconField,
-  type TextField,
-} from '../../utils/builder/fields'
+import { itemsOf, missingRequired, type BlockFields } from '../../utils/builder/fields'
 import type { BuilderBlock } from '../../utils/builder/model'
-import { alternativeMark, weightText, type IslandInfo } from '../../utils/builder/islands'
-import { IconPicker } from '../IconPicker'
+import { alternativeMark, type IslandInfo } from '../../utils/builder/islands'
 import { Segment, Tool } from './controls'
-import { fieldLabel, Input, labelStyle } from './fieldStyle'
+import { fieldLabel, labelStyle } from './fieldStyle'
 import { MediaInputs } from './MediaInputs'
 import { ChevronRightIcon, DownIcon, DuplicateIcon, TrashIcon, UpIcon } from './icons'
-import { IslandBadge, alternativeName } from './IslandBadge'
+import { IconInputs } from './IconInputs'
+import { IslandBadge } from './IslandBadge'
+import { IslandCost } from './IslandCost'
 import { RunHere } from './RunHere'
+import { TextInputs } from './TextInputs'
 import type { RunPhase } from '../../utils/builder/run'
 
 const Aside = styled.aside`
@@ -53,27 +49,6 @@ const Heading = styled.h3`
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: ${({ theme }) => theme.colors.neutral600};
-`
-
-const Textarea = styled.textarea`
-  width: 100%;
-  min-height: 96px;
-  box-sizing: border-box;
-  padding: 10px 12px;
-  font: inherit;
-  font-size: 14px;
-  color: ${({ theme }) => theme.colors.neutral800};
-  background: ${({ theme }) => theme.colors.neutral0};
-  border: 1px solid ${({ theme }) => theme.colors.neutral200};
-  border-radius: 4px;
-  resize: vertical;
-  &[aria-invalid='true'] {
-    border-color: ${({ theme }) => theme.colors.danger600};
-  }
-  &[data-sample='true'] {
-    color: ${({ theme }) => theme.colors.neutral500};
-    font-style: italic;
-  }
 `
 
 const ItemRow = styled.button`
@@ -118,35 +93,6 @@ const AddItem = styled.button`
   }
 `
 
-/** What the island costs the visitor, and when (the Heavy island artboard): in the design's blue. */
-function IslandCost(props: { island: IslandInfo; name: string }) {
-  const { colors } = useTheme()
-  const { t } = useMessages()
-  const { island } = props
-  const weight = weightText(island.loadKb)
-  return (
-    <section
-      aria-label={t('builder.island.cost.title')}
-      data-testid="island-cost"
-      style={{
-        padding: 12,
-        borderRadius: 4,
-        background: colors.secondary100,
-        border: `1px solid ${colors.secondary200}`,
-        fontSize: 13,
-      }}
-    >
-      <strong style={{ display: 'block', marginBottom: 4 }}>
-        {t('builder.island.cost.title')}
-      </strong>
-      {t(`builder.island.cost.${island.trigger}`, {
-        weight: t(`builder.island.${weight.unit}`, { value: weight.value }),
-        alternative: alternativeName(t, island.alternative[0]),
-      })}
-    </section>
-  )
-}
-
 interface BlockPanelProps {
   block: BuilderBlock
   name: string
@@ -186,127 +132,6 @@ interface BlockPanelProps {
   onMove: (step: -1 | 1) => void
   onDuplicate: () => void
   onRemove: () => void
-}
-
-function TextInputs(props: {
-  fields: TextField[]
-  values: Record<string, unknown>
-  onChange: (name: string, value: string) => void
-  isReadOnly: boolean
-  idPrefix: string
-  missing: string[]
-  /** The fields of the block's island alternative: required before the page goes to review. */
-  alternative?: readonly string[]
-  /** The sample texts of the page's template that the editor has not replaced: shown greyed. */
-  samples?: ReadonlySet<string>
-}) {
-  const { colors } = useTheme()
-  const { t } = useMessages()
-  return (
-    <>
-      {props.fields.map((field) => {
-        const id = `${props.idPrefix}-${field.name}`
-        const value =
-          typeof props.values[field.name] === 'string' ? (props.values[field.name] as string) : ''
-        const isInvalid = props.missing.includes(field.name)
-        const isAlternative = props.alternative?.includes(field.name) === true
-        const isAlternativeMissing = isAlternative && !isInvalid && value.trim() === ''
-        const isRequired = field.required || isAlternative
-        const isSample = props.samples?.has(value.trim()) === true && value.trim() !== ''
-        const common = {
-          'data-sample': isSample ? 'true' : undefined,
-          id,
-          value,
-          readOnly: props.isReadOnly,
-          required: field.required,
-          'aria-invalid': isInvalid,
-          'aria-describedby': isInvalid
-            ? `${id}-error`
-            : isAlternativeMissing
-              ? `${id}-alternative`
-              : isSample
-                ? `${id}-sample`
-                : undefined,
-          placeholder: isRequired ? undefined : t('builder.panel.optional'),
-        }
-        return (
-          <div key={field.name} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            <label htmlFor={id} style={labelStyle(colors.neutral800)}>
-              {fieldLabel(field.name, t)}
-              {isRequired ? <span aria-hidden="true"> *</span> : null}
-            </label>
-            {field.multiline ? (
-              <Textarea
-                {...common}
-                onChange={(event) => props.onChange(field.name, event.target.value)}
-              />
-            ) : (
-              <Input
-                {...common}
-                onChange={(event) => props.onChange(field.name, event.target.value)}
-              />
-            )}
-            {isInvalid ? (
-              <span id={`${id}-error`} style={{ fontSize: 12, color: colors.danger700 }}>
-                {t('builder.panel.required')}
-              </span>
-            ) : null}
-            {isSample ? (
-              <span
-                id={`${id}-sample`}
-                data-testid="sample-text"
-                style={{ fontSize: 12, color: colors.neutral600 }}
-              >
-                {t('builder.sample.hint')}
-              </span>
-            ) : null}
-            {isAlternativeMissing ? (
-              <span
-                id={`${id}-alternative`}
-                data-testid="alternative-missing"
-                style={{ fontSize: 12, color: colors.danger700 }}
-              >
-                {t('builder.island.alternativeRequired')}
-              </span>
-            ) : null}
-          </div>
-        )
-      })}
-    </>
-  )
-}
-
-/** The fields `micelio.icon` of a block or an item: the picker, with the field's label. */
-function IconInputs(props: {
-  fields: IconField[]
-  values: Record<string, unknown>
-  onChange: (name: string, value: string | null) => void
-  isReadOnly: boolean
-  site?: string
-  missing: string[]
-  idPrefix: string
-}) {
-  const { t } = useMessages()
-  return (
-    <>
-      {props.fields.map((field) => {
-        const stored = props.values[field.name]
-        return (
-          <IconPicker
-            key={field.name}
-            id={`${props.idPrefix}-${field.name}`}
-            label={fieldLabel(field.name, t)}
-            value={typeof stored === 'string' && stored !== '' ? stored : null}
-            site={props.site}
-            required={field.required}
-            disabled={props.isReadOnly}
-            error={props.missing.includes(field.name) ? t('builder.panel.required') : undefined}
-            onChange={(value) => props.onChange(field.name, value)}
-          />
-        )
-      })}
-    </>
-  )
 }
 
 /**

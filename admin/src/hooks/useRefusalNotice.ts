@@ -6,7 +6,7 @@ import type { BuilderState } from './useBuilderDocument'
 
 /**
  * Tells the editor why the server refused a save, as a notification of the admin, once for each
- * refusal. The link to the block it names is in the page itself (`BuilderPage`): a notification's
+ * refusal. The link to the block it names is in the page itself (`BuilderNotices`): a notification's
  * link opens a new tab, which would read the saved draft, where a block that was refused is not.
  *
  * @remarks

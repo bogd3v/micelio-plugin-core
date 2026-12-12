@@ -2,11 +2,14 @@ import { useFetchClient } from '@strapi/strapi/admin'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import {
-  visibilityOf,
-  type PageSettingsValues,
-  type Visibility,
-} from '../utils/builder/pageSettings'
-import { seoOf, type SeoValues } from '../utils/builder/seo'
+  editorialOf,
+  settingsOf,
+  text,
+  toDocument,
+  type BuilderDocument,
+  type CmAnswer,
+} from '../utils/builder/document'
+import type { PageSettingsValues } from '../utils/builder/pageSettings'
 import { redo, remember, undo, type History, EMPTY_HISTORY } from '../utils/builder/history'
 import {
   applyAnswer,
@@ -26,8 +29,9 @@ import {
   type SaveRefusal,
 } from '../utils/builder/refusal'
 import { statusOf } from '../utils/fetchError'
-import type { EditorialState } from '../utils/review'
 import { SAVE_POLL_MS } from '../utils/previewPane'
+
+export { editorialOf, type BuilderDocument } from '../utils/builder/document'
 
 /** The content type of a site; the Content Manager reads the page's site from it. */
 const SITE_UID = 'plugin::micelio.site'
@@ -38,69 +42,6 @@ const NO_SCHEMAS: ComponentSchemas = {}
 /** How long the page waits after the last change before it saves, in milliseconds. */
 const AUTOSAVE_MS = 700
 
-/** The document as the Content Manager's API answers it, reduced to what the builder shows. */
-export interface BuilderDocument {
-  title: string
-  /** `null` for a type that is not localised. */
-  locale: string | null
-  /** The page type (`landing`, `standard`, …) when the type has the attribute, else `undefined`. */
-  pageType: string | undefined
-  /** Whether the content type was made with `withPageSettings`: it has a page type and a visibility. */
-  hasPageSettings: boolean
-  /** The page's slug, `''` when it has none. */
-  slug: string
-  /** Where the page shows up; the defaults while the component was never saved. */
-  visibility: Visibility
-  /** Whether the content type has the `seo` component: it has the SEO and social tab. */
-  hasSeo: boolean
-  /** The page's `shared.seo` as stored; empty values while it was never saved. */
-  seo: SeoValues
-  /** The slug of the page's site, when the answer names it. */
-  site: string | undefined
-  /** The name of the page's site, for the texts an editor reads; its slug when it has no name. */
-  siteName: string | undefined
-  /** The sample texts the page copied from its template and has not replaced yet; empty for a page that has none. */
-  samples: string[]
-  /** The blocks the page's template fixed: `{ block, nth }`, the nth block of that catalogue id. */
-  fixed: { block: string; nth: number }[]
-  /** The blocks of the zone as the page was loaded: a mark is read against these, by row. */
-  held: { component: string; id?: number }[]
-  /** `draft` while no version is published, `published` or `modified` after. */
-  state: 'draft' | 'published' | 'modified'
-  /** Where the page is in the editorial workflow; `undefined` for a type made without `withEditorial`. */
-  editorial: EditorialFacts | undefined
-}
-
-/** The editorial component of the draft, as the builder shows it (issue #57). */
-export interface EditorialFacts {
-  state: EditorialState
-  /** When a scheduled page publishes, as an ISO 8601 date. */
-  publishAt: string | null
-  /** The note of the last transition: for the reviewer, or why the page was sent back. */
-  note: string | null
-}
-
-const EDITORIAL_STATES = new Set(['draft', 'in_review', 'scheduled', 'published'])
-
-/**
- * The editorial component of an answer of the Content Manager, when the type has one: `undefined`
- * for a type made without `withEditorial`. A component that is empty counts as a draft. The edit
- * view's editorial panel reads an entry the same way.
- */
-export function editorialOf(data: Record<string, unknown>): EditorialFacts | undefined {
-  const component = data.editorial as Record<string, unknown> | null | undefined
-  if (!('editorial' in data)) return undefined
-  const state = component?.state
-  return {
-    state:
-      typeof state === 'string' && EDITORIAL_STATES.has(state)
-        ? (state as EditorialState)
-        : 'draft',
-    publishAt: text(component?.publishAt) ?? null,
-    note: text(component?.note) ?? null,
-  }
-}
-
 /** Where autosave stands; `incomplete` while a block lacks a required field, which holds the save. */
 export type SaveStatus = 'idle' | 'saving' | 'saved' | 'failed' | 'conflict' | 'incomplete'
 
@@ -109,68 +50,6 @@ type DocumentResource =
   | { kind: 'loading' }
   | { kind: 'ready'; document: BuilderDocument }
   | { kind: 'error'; status: number | undefined }
-
-interface CmAnswer {
-  data: Record<string, unknown>
-  meta?: { availableStatus?: { updatedAt?: unknown }[] }
-}
-
-const text = (value: unknown): string | undefined =>
-  typeof value === 'string' && value !== '' ? value : undefined
-
-function toDocument(answer: CmAnswer, documentId: string): BuilderDocument {
-  const { data, meta } = answer
-  const site = data.site as { slug?: unknown; name?: unknown } | null | undefined
-  const other = meta?.availableStatus?.[0]
-  const published = typeof other?.updatedAt === 'string' ? other.updatedAt : undefined
-  const updatedAt = text(data.updatedAt)
-  return {
-    title: text(data.title) ?? text(data.name) ?? text(data.slug) ?? documentId,
-    locale: text(data.locale) ?? null,
-    pageType: text(data.pageType) ?? ('pageType' in data ? 'standard' : undefined),
-    hasPageSettings: 'pageType' in data,
-    slug: text(data.slug) ?? '',
-    visibility: visibilityOf(data.visibility),
-    hasSeo: 'seo' in data,
-    seo: seoOf(data.seo),
-    site: text(site?.slug),
-    siteName: text(site?.name) ?? text(site?.slug),
-    samples: Array.isArray(data.templateSamples)
-      ? data.templateSamples.filter((sample): sample is string => typeof sample === 'string')
-      : [],
-    fixed: Array.isArray(data.templateFixed)
-      ? data.templateFixed.filter(
-          (mark): mark is { block: string; nth: number } =>
-            typeof mark === 'object' &&
-            mark !== null &&
-            typeof (mark as { block?: unknown }).block === 'string' &&
-            typeof (mark as { nth?: unknown }).nth === 'number'
-        )
-      : [],
-    held: [],
-    state:
-      meta?.availableStatus === undefined || meta.availableStatus.length === 0
-        ? 'draft'
-        : published && updatedAt && new Date(updatedAt) > new Date(published)
-          ? 'modified'
-          : 'published',
-    editorial: editorialOf(data),
-  }
-}
-
-/** The settings the Content Manager's answer to a save carries, over what the page showed. */
-function settingsOf(
-  saved: Record<string, unknown>,
-  now: BuilderDocument
-): Partial<BuilderDocument> {
-  return {
-    slug: text(saved.slug) ?? now.slug,
-    pageType: text(saved.pageType) ?? now.pageType,
-    visibility: 'visibility' in saved ? visibilityOf(saved.visibility) : now.visibility,
-    seo: 'seo' in saved ? seoOf(saved.seo) : now.seo,
-    editorial: editorialOf(saved) ?? now.editorial,
-  }
-}
 
 // A version names an instant; the frame and the CMS may write it differently.
 const instant = (version: string): string => String(new Date(version).getTime())
