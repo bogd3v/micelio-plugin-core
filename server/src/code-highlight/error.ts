@@ -10,11 +10,14 @@ import type { HighlightViolation } from './rules'
  * the `site-scope` route middleware turns it into the problem detail `docs/api.md` describes.
  */
 export class CodeHighlightError extends errors.ValidationError {
-  constructor(readonly violation: HighlightViolation) {
+  readonly violation: HighlightViolation
+
+  constructor(violation: HighlightViolation) {
     const { zone, position, line, lines } = violation
     super(
       `The code block at ${zone}.${position} highlights ${JSON.stringify(line)}, which is not a line from 1 to ${lines} of its code`,
       { code: CODE_HIGHLIGHT_INVALID, ...violation }
     )
+    this.violation = violation
   }
 }

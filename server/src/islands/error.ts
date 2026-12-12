@@ -10,11 +10,14 @@ import type { BackgroundSceneExcess } from './rules'
  * the `site-scope` route middleware turns it into the problem detail `docs/api.md` describes.
  */
 export class SceneBackgroundLimitError extends errors.ValidationError {
-  constructor(readonly excess: BackgroundSceneExcess) {
+  readonly excess: BackgroundSceneExcess
+
+  constructor(excess: BackgroundSceneExcess) {
     const { block, count, limit } = excess
     super(
       `A page may hold ${limit} ${block} block with variant background, and this one has ${count}`,
       { code: SCENE_BACKGROUND_LIMIT_CODE, block, count, limit }
     )
+    this.excess = excess
   }
 }

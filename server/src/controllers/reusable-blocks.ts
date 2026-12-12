@@ -3,6 +3,7 @@ import type { Context } from 'koa'
 import { REUSABLE_BLOCK_UID } from '../constants/reusable-blocks'
 import type { ReusableBlocksService } from '../services/reusable-blocks'
 import { sendProblem } from '../utils/problem'
+import { withoutUndefined } from '../utils/without-undefined'
 
 interface UserAbility {
   can(action: string, subject?: string): boolean
@@ -50,7 +51,9 @@ export default ({ strapi }: { strapi: Core.Strapi }): ReusableBlocksController =
       return
     }
     const service = strapi.plugin('micelio').service('reusableBlocks') as ReusableBlocksService
-    const pages = await service.usedOn({ documentId: String(ctx.params.documentId), locale })
+    const pages = await service.usedOn(
+      withoutUndefined({ documentId: String(ctx.params.documentId), locale })
+    )
     ctx.set('Cache-Control', 'private, no-store')
     ctx.body = {
       data: pages.filter((page) => ability.can(READ, page.uid)),

@@ -1,5 +1,6 @@
 import type { Core, Schema, UID } from '@strapi/strapi'
 import { isSiteScoped, SITE_ATTRIBUTE } from '../site-scope'
+import { withoutUndefined } from '../utils/without-undefined'
 
 type Entry = Record<string, unknown>
 
@@ -244,12 +245,16 @@ function parseNode(
   switch (attribute.type) {
     case 'media':
       only('fields')
-      return { fields: fieldsOf(given.fields, strapi.contentType(FILE_UID), path) }
+      return withoutUndefined({
+        fields: fieldsOf(given.fields, strapi.contentType(FILE_UID), path),
+      })
     case 'relation': {
       only('fields', 'populate')
       const target = relationTarget(strapi, attribute, path)
       const schema = strapi.contentType(target)
-      const node: PopulateNode = { fields: fieldsOf(given.fields, schema, path) }
+      const node: PopulateNode = withoutUndefined({
+        fields: fieldsOf(given.fields, schema, path),
+      })
       if (given.populate !== undefined) {
         // Of the draft a grant bound to a reference serves, only its blocks, as a zone of the document.
         node.populate = parsePopulate(
@@ -299,8 +304,10 @@ function componentNode(
   path: string,
   draftTarget: UID.ContentType | undefined
 ): PopulateNode {
-  const component = strapi.components[uid]
-  const node: PopulateNode = { fields: fieldsOf(given.fields, component, path) }
+  const component = componentOf(strapi, uid)
+  const node: PopulateNode = withoutUndefined({
+    fields: fieldsOf(given.fields, component, path),
+  })
   if (given.populate !== undefined) {
     node.populate = parsePopulate(
       strapi,
@@ -312,6 +319,16 @@ function componentNode(
     )
   }
   return node
+}
+
+/**
+ * The schema of a component that an attribute names. Strapi does not boot when an attribute names one
+ * that is not registered, so a missing one is a bug: `reduce` throws a `TypeError` on the empty list.
+ */
+function componentOf(strapi: Core.Strapi, uid: UID.Component): Schema.Component {
+  return [strapi.components[uid]]
+    .filter((component) => component !== undefined)
+    .reduce((component) => component)
 }
 
 /** The type a relation points to, when it is one the draft read may follow. */
@@ -389,7 +406,8 @@ function draftPopulate(
 function componentPopulate(strapi: Core.Strapi, node: PopulateNode, uid: UID.Component): unknown {
   const options: Record<string, unknown> = {}
   if (node.fields) options.fields = node.fields
-  if (node.populate) options.populate = draftPopulate(strapi, node.populate, strapi.components[uid])
+  if (node.populate)
+    options.populate = draftPopulate(strapi, node.populate, componentOf(strapi, uid))
   return Object.keys(options).length > 0 ? options : true
 }
 
@@ -422,18 +440,19 @@ async function publishedRelations(
       }
       entry[name] = Array.isArray(value) ? published : (published[0] ?? null)
     } else if (attribute.type === 'component') {
-      const component = strapi.components[attribute.component as UID.Component]
+      const component = componentOf(strapi, attribute.component as UID.Component)
       for (const child of Array.isArray(value) ? (value as Entry[]) : [value as Entry]) {
         await publishedRelations(strapi, child, component, node?.populate ?? NO_POPULATE, draft)
       }
     } else if (attribute.type === 'dynamiczone') {
       for (const child of value as Entry[]) {
         const uid = child.__component as UID.Component
-        if (!(uid in strapi.components)) continue
+        const component = strapi.components[uid]
+        if (!component) continue
         await publishedRelations(
           strapi,
           child,
-          strapi.components[uid],
+          component,
           node?.on?.get(uid)?.populate ?? NO_POPULATE,
           draft
         )
@@ -590,7 +609,7 @@ async function walk(
       for (const child of kept) await walk(strapi, child, strapi.contentType(target), visit)
       entry[name] = many ? kept : (kept[0] ?? null)
     } else if (attribute.type === 'component') {
-      const component = strapi.components[attribute.component]
+      const component = componentOf(strapi, attribute.component)
       for (const child of Array.isArray(value) ? (value as Entry[]) : [value as Entry]) {
         await walk(strapi, child, component, visit)
       }

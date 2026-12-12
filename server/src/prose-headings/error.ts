@@ -11,7 +11,9 @@ import type { ProseHeadingViolation } from './rules'
  * the `site-scope` route middleware turns it into the problem detail `docs/api.md` describes.
  */
 export class ProseHeadingError extends errors.ValidationError {
-  constructor(readonly violation: ProseHeadingViolation) {
+  readonly violation: ProseHeadingViolation
+
+  constructor(violation: ProseHeadingViolation) {
     const { reason, zone, position, level, heading, line, previousLevel } = violation
     const where = `The prose block at ${zone}.${position}`
     const found = `the h${level} "${heading}" on line ${line} of its body`
@@ -24,5 +26,6 @@ export class ProseHeadingError extends errors.ValidationError {
       }[reason],
       { code: PROSE_HEADING_INVALID, ...violation }
     )
+    this.violation = violation
   }
 }

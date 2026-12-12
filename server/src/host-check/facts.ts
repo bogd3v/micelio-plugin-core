@@ -4,6 +4,7 @@ import type { Core } from '@strapi/strapi'
 import packageJson from '../../../package.json'
 import { SITE_UID } from '../constants/site'
 import { SANITISERS, type FrontendFacts, type HostFacts } from './checks'
+import { withoutUndefined } from '../utils/without-undefined'
 
 type MiddlewareEntry = string | { name?: string; config?: Record<string, unknown> }
 
@@ -23,7 +24,7 @@ const SANITISER_PROBE = '<p>ok</p><img src="x" onerror="alert(1)"><script>alert(
 export async function readHostFacts(strapi: Core.Strapi): Promise<HostFacts> {
   const middlewares = strapi.config.get<MiddlewareEntry[]>('middlewares', [])
   const siteOrigins = await readSiteOrigins(strapi)
-  return {
+  return withoutUndefined({
     environment: strapi.config.get<string>('environment', process.env.NODE_ENV ?? 'development'),
     nodeVersion: process.versions.node,
     engines: packageJson.engines.node,
@@ -35,7 +36,7 @@ export async function readHostFacts(strapi: Core.Strapi): Promise<HostFacts> {
     sanitiser: probeSanitisers(strapi.dirs.app.root),
     siteOrigins,
     frontends: await Promise.all(siteOrigins.map(readFrontend)),
-  }
+  })
 }
 
 function middlewareName(entry: MiddlewareEntry): string {
@@ -136,7 +137,11 @@ export async function readFrontend(origin: string): Promise<FrontendFacts> {
     } catch {
       // A health answer without a JSON body: reachable, with no version to compare.
     }
-    return { origin, reachable: true, version: typeof version === 'string' ? version : undefined }
+    return withoutUndefined({
+      origin,
+      reachable: true,
+      version: typeof version === 'string' ? version : undefined,
+    })
   } catch {
     // Refused, timed out or not resolvable: the check reports it as not reachable.
     return { origin, reachable: false }

@@ -6,20 +6,23 @@ import type { ThemeActivationAnswer, ThemePin } from '../types/themes'
 import { readFrontendThemes, readThemeSite, revertTarget, type ThemeSite } from './read'
 import { isPinInstalled, pinFrom, planActivation, type InstalledRefusal } from './rules'
 
+type ThemeChangeCode =
+  | 'themeSiteNotFound'
+  | 'themesFrontendUnavailable'
+  | 'themeRebuildRequired'
+  | 'themeUnknown'
+  | 'themeRevertUnavailable'
+  | InstalledRefusal
+
 /** Why a change of a site's pin or of its installed list wrote nothing; `code` is the problem's, `status` its HTTP status. */
 export class ThemeChangeError extends Error {
-  constructor(
-    readonly code:
-      | 'themeSiteNotFound'
-      | 'themesFrontendUnavailable'
-      | 'themeRebuildRequired'
-      | 'themeUnknown'
-      | 'themeRevertUnavailable'
-      | InstalledRefusal,
-    readonly status: number,
-    message: string
-  ) {
+  readonly code: ThemeChangeCode
+  readonly status: number
+
+  constructor(code: ThemeChangeCode, status: number, message: string) {
     super(message)
+    this.code = code
+    this.status = status
     this.name = 'ThemeChangeError'
   }
 }
@@ -47,7 +50,7 @@ export async function activateTheme(
   const site = await requireSite(strapi, request.site)
   const { status, catalogue } = await readFrontendThemes(site.origin)
   if (!status) throw unavailable(site)
-  const plan = planActivation({ id: request.id, version: request.version }, status, catalogue)
+  const plan = planActivation(request, status, catalogue)
   if (plan.kind === 'rebuild') {
     throw new ThemeChangeError(
       'themeRebuildRequired',

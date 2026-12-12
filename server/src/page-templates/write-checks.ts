@@ -17,6 +17,7 @@ import type { TemplateCheck, TemplateDocument } from '../types/page-templates'
 import { TemplateError } from './error'
 import { budgetsOf, templateQuery, type Row } from './read'
 import { costKbOf } from './rules'
+import { withoutUndefined } from '../utils/without-undefined'
 
 /** The refusal of a malformed request, naming its `field`. */
 export function invalid(field: string, detail: string): TemplateError {
@@ -53,11 +54,12 @@ export async function evaluate(
   })
   if (violation) refuse(new BlockOptionError(violation))
 
-  const types = template.pageTypes.length > 0 ? template.pageTypes : ['standard']
+  const [firstType = 'standard', ...otherTypes] = template.pageTypes
+  const types = [firstType, ...otherTypes]
   let budgetCheck: TemplateCheck = {
     id: 'budget',
     ok: true,
-    detail: `${kb} kB of ${budgetKbOf(budgetsOf(strapi), site.slug, types[0])} kB ${types[0]} budget (before content)`,
+    detail: `${kb} kB of ${budgetKbOf(budgetsOf(strapi), site.slug, firstType)} kB ${firstType} budget (before content)`,
   }
   for (const type of types) {
     const budgetKb = budgetKbOf(budgetsOf(strapi), site.slug, type)
@@ -163,7 +165,7 @@ export async function evaluate(
       )
     )
   }
-  return { checks, failure, kb }
+  return withoutUndefined({ checks, failure, kb })
 }
 
 /**

@@ -11,7 +11,9 @@ import type { IconViolation } from './rules'
  * the `site-scope` route middleware turns it into the problem detail `docs/api.md` describes.
  */
 export class IconInvalidError extends errors.ValidationError {
-  constructor(readonly violation: IconViolation) {
+  readonly violation: IconViolation
+
+  constructor(violation: IconViolation) {
     const { field, path, value } = violation
     const shown = typeof value === 'string' ? `"${value.slice(0, 64)}"` : JSON.stringify(value)
     super(`The field ${path} holds ${shown}, which is not a name of the icon catalogue`, {
@@ -19,5 +21,6 @@ export class IconInvalidError extends errors.ValidationError {
       field,
       path,
     })
+    this.violation = violation
   }
 }

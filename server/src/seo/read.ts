@@ -7,6 +7,7 @@ import {
   heroFileOf,
 } from '../../../contract/seo'
 import { SEO_ATTRIBUTE } from '../constants/seo'
+import { withoutUndefined } from '../utils/without-undefined'
 
 type Attributes = Record<string, { type?: string; components?: string[] }>
 
@@ -101,12 +102,12 @@ export async function readSeoDraft(
         Array.isArray(draft[zone]) ? (draft[zone] as unknown[]) : [],
       ])
     ),
-    seo: {
+    seo: withoutUndefined({
       id: typeof seo?.id === 'number' ? seo.id : undefined,
       metaTitle: text(seo?.metaTitle),
       metaDescription: text(seo?.metaDescription),
       image: fileFacts(seo?.metaImage),
-    },
+    }),
   }
 }
 

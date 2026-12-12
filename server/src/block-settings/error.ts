@@ -21,7 +21,9 @@ export interface BlockNotAllowedViolation {
  * the `site-scope` route middleware turns it into the problem detail `docs/api.md` describes.
  */
 export class BlockNotAllowedError extends errors.ValidationError {
-  constructor(readonly violation: BlockNotAllowedViolation) {
+  readonly violation: BlockNotAllowedViolation
+
+  constructor(violation: BlockNotAllowedViolation) {
     const { block, reason, pageType, module } = violation
     super(
       reason === 'moduleOff'
@@ -31,16 +33,17 @@ export class BlockNotAllowedError extends errors.ValidationError {
           : `The ${block} block is not allowed on ${pageType} pages of this site`,
       { code: BLOCK_NOT_ALLOWED, ...violation }
     )
+    this.violation = violation
   }
 }
 
 /** A setting refused because it names a block, a page type or a label the catalogue does not have. */
 export class BlockSettingError extends errors.ValidationError {
-  constructor(
-    /** The field of the setting that is wrong. */
-    readonly field: string,
-    detail: string
-  ) {
+  /** The field of the setting that is wrong. */
+  readonly field: string
+
+  constructor(field: string, detail: string) {
     super(detail, { code: BLOCK_SETTING_INVALID, field })
+    this.field = field
   }
 }

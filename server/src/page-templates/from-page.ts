@@ -17,6 +17,7 @@ import { attributesOfHost, budgetsOf, type Row } from './read'
 import { blockOfComponent, optionsSummary, shapeContent } from './rules'
 import { store } from './store'
 import { evaluate, invalid, validated } from './write-checks'
+import { withoutUndefined } from '../utils/without-undefined'
 
 /** What the Save as template dialog shows for a page: {@link PageTemplatesService.inspect}. */
 export async function inspectPage(
@@ -41,10 +42,10 @@ export async function inspectPage(
     blocks: blocks.map((block, index) => ({
       block: block.block,
       options: optionsSummary(block),
-      items: Object.values(entries[index]).reduce<number>(
-        (count, value) => count + (Array.isArray(value) ? value.length : 0),
-        0
-      ),
+      items: entries
+        .slice(index, index + 1)
+        .flatMap((entry) => Object.values(entry))
+        .reduce<number>((count, value) => count + (Array.isArray(value) ? value.length : 0), 0),
       isIsland: BLOCKS.find((entry) => entry.id === block.block)?.cost.island != null,
     })),
     kb,
@@ -73,11 +74,16 @@ export async function saveFromPage(
   }
   const { failure } = await evaluate(strapi, request.site, template)
   if (failure) throw failure
-  return store(strapi, request.site, template, {
-    cause: 'save',
-    source: titleOf(draft, request),
-    by: request.by,
-  })
+  return store(
+    strapi,
+    request.site,
+    template,
+    withoutUndefined({
+      cause: 'save',
+      source: titleOf(draft, request),
+      by: request.by,
+    })
+  )
 }
 
 /** The page the template is made from: its draft and the blocks of the catalogue it holds. */

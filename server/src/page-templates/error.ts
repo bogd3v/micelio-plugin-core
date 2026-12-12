@@ -10,14 +10,21 @@ export type TemplateErrorCode = (typeof TEMPLATE_CODES)[keyof typeof TEMPLATE_CO
  * status and `code` (`docs/api.md`), and `extensions` as members of it.
  */
 export class TemplateError extends Error {
+  readonly status: number
+  readonly code: TemplateErrorCode
+  /** Members the problem detail carries besides the standard ones: `site` and `block` of a refused scope, `field` of a malformed body. */
+  readonly extensions: Record<string, unknown>
+
   constructor(
-    readonly status: number,
-    readonly code: TemplateErrorCode,
+    status: number,
+    code: TemplateErrorCode,
     message: string,
-    /** Members the problem detail carries besides the standard ones: `site` and `block` of a refused scope, `field` of a malformed body. */
-    readonly extensions: Record<string, unknown> = {}
+    extensions: Record<string, unknown> = {}
   ) {
     super(message)
+    this.status = status
+    this.code = code
+    this.extensions = extensions
     this.name = 'TemplateError'
   }
 }
@@ -30,12 +37,15 @@ export class TemplateError extends Error {
  * the `site-scope` route middleware turns it into the problem detail `docs/api.md` describes.
  */
 export class FixedBlockError extends errors.ValidationError {
-  constructor(readonly violation: FixedViolation) {
+  readonly violation: FixedViolation
+
+  constructor(violation: FixedViolation) {
     super(
       violation.reason === 'removed'
         ? `The ${violation.block} block is fixed by the page's template and cannot be removed`
         : `The ${violation.block} block is fixed by the page's template and cannot be moved`,
       { code: TEMPLATE_CODES.blockFixed, block: violation.block, reason: violation.reason }
     )
+    this.violation = violation
   }
 }

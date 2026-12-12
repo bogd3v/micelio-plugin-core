@@ -7,6 +7,7 @@ import { attributesOfHost, read } from './read'
 import { parseTemplateDocument } from './rules'
 import { store } from './store'
 import { evaluate, invalid, validated } from './write-checks'
+import { withoutUndefined } from '../utils/without-undefined'
 
 /**
  * The JSON document of a template, which {@link importTemplate} reads back.
@@ -52,5 +53,5 @@ export async function importTemplate(
   validated(strapi, { ...template, site, uid: '', documentId: '' })
   const { failure } = await evaluate(strapi, site, template)
   if (failure) throw failure
-  return store(strapi, site, template, { cause: 'import', by })
+  return store(strapi, site, template, withoutUndefined({ cause: 'import', by }))
 }

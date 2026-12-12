@@ -15,16 +15,17 @@ export type ExportErrorCode =
 
 /** A refused export or import, with its code (`docs/export-format.md`). */
 export class ExportError extends Error {
-  constructor(
-    readonly code: ExportErrorCode,
-    message: string,
-    /**
-     * `otherSite` when an `exportDocumentInvalid` is a document that another site of the target
-     * holds under the same `documentId`: only the policy `keep-both` can import it.
-     */
-    readonly reason?: 'otherSite'
-  ) {
+  readonly code: ExportErrorCode
+  /**
+   * `otherSite` when an `exportDocumentInvalid` is a document that another site of the target
+   * holds under the same `documentId`: only the policy `keep-both` can import it.
+   */
+  readonly reason: 'otherSite' | undefined
+
+  constructor(code: ExportErrorCode, message: string, reason?: 'otherSite') {
     super(message)
+    this.code = code
+    this.reason = reason
     this.name = 'ExportError'
   }
 }

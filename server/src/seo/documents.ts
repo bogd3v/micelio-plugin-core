@@ -6,6 +6,7 @@ import { SITE_UID } from '../constants/site'
 import { hasPageSettings } from '../page-settings'
 import { derivedFor, fileOf, readSeoDraft, zonesOf, type SeoDraft } from './read'
 import { hasSeo } from '.'
+import { withoutUndefined } from '../utils/without-undefined'
 
 type Params = Record<string, unknown> & { data?: Record<string, unknown>; documentId?: string }
 
@@ -101,7 +102,7 @@ export function seoDocuments(strapi: Core.Strapi): Modules.Documents.Middleware.
             : (current?.zones[zone] ?? []),
         ])
       ),
-      seo: {
+      seo: withoutUndefined({
         id: current?.seo.id,
         metaTitle: 'metaTitle' in own ? text(own.metaTitle) : (current?.seo.metaTitle ?? ''),
         metaDescription:
@@ -110,7 +111,7 @@ export function seoDocuments(strapi: Core.Strapi): Modules.Documents.Middleware.
             : (current?.seo.metaDescription ?? ''),
         image:
           'metaImage' in own ? await fileOf(strapi, own.metaImage) : (current?.seo.image ?? null),
-      },
+      }),
     }
     if (!current && 'site' in data) {
       const siteId = documentIdOf(data.site)

@@ -10,6 +10,7 @@ import { namedSites } from '../site-scope/documents'
 import { assertBlocksAllowed } from './check'
 import { BlockSettingError } from './error'
 import { findSettingViolation, knownPageTypes } from './rules'
+import { withoutUndefined } from '../utils/without-undefined'
 
 /** The actions that write `data`; `clone` takes it too (the Content Manager's duplicate). */
 const CHECKED_ACTIONS: ReadonlySet<string> = new Set(['create', 'update', 'clone'])
@@ -130,15 +131,18 @@ export function blockSettingsDocuments(
       const site = data ? await siteOf(context.uid, { ...params, data }) : null
       if (site && data) {
         const stored = context.action === 'update' ? await storedSiteOf(context.uid, params) : null
-        await assertBlocksAllowed(strapi, {
-          uid: context.uid,
-          action: context.action as 'create' | 'update' | 'clone',
-          movesSite: stored != null && stored.documentId !== site.documentId,
-          site,
-          documentId: params.documentId,
-          locale: params.locale,
-          data,
-        })
+        await assertBlocksAllowed(
+          strapi,
+          withoutUndefined({
+            uid: context.uid,
+            action: context.action as 'create' | 'update' | 'clone',
+            movesSite: stored != null && stored.documentId !== site.documentId,
+            site,
+            documentId: params.documentId,
+            locale: params.locale,
+            data,
+          })
+        )
       }
     }
     return next()

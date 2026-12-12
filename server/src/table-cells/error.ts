@@ -10,11 +10,14 @@ import type { CellsViolation } from './rules'
  * the `site-scope` route middleware turns it into the problem detail `docs/api.md` describes.
  */
 export class TableCellsError extends errors.ValidationError {
-  constructor(readonly violation: CellsViolation) {
+  readonly violation: CellsViolation
+
+  constructor(violation: CellsViolation) {
     const { zone, position, row, cells, columns } = violation
     super(
       `The table block at ${zone}.${position} has ${cells} cells in row ${row}, which is not its ${columns} columns`,
       { code: TABLE_CELLS_INVALID, ...violation }
     )
+    this.violation = violation
   }
 }

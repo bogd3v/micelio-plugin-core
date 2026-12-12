@@ -70,10 +70,12 @@ function reference(): string {
   const parts = new Map<string, Record<string, StrapiAttribute>>()
   const sections = BLOCKS.map((block) => {
     const { component, components } = strapiComponents(block)
+    let own: Record<string, StrapiAttribute> = {}
     for (const [uid, attributes] of Object.entries(components)) {
-      if (uid !== component) parts.set(uid, attributes)
+      if (uid === component) own = attributes
+      else parts.set(uid, attributes)
     }
-    return blockSection(block, components[component])
+    return blockSection(block, own)
   })
   const partSections = [...parts.keys()].sort().map((uid) => {
     const users = BLOCKS.filter((block) => uid in strapiComponents(block).components)
@@ -151,10 +153,13 @@ function withMediaNotes(
   attributes: Record<string, StrapiAttribute>
 ): Record<string, StrapiAttribute> {
   const { properties = {} } = blockJsonSchema(block)
+  const descriptions = new Map(
+    Object.entries(properties).map(([name, property]) => [name, withoutNull(property).description])
+  )
   return Object.fromEntries(
     Object.entries(attributes).map(([name, attribute]) => {
       if (attribute.type !== 'media') return [name, attribute]
-      return [name, { ...attribute, description: withoutNull(properties[name]).description }]
+      return [name, { ...attribute, description: descriptions.get(name) }]
     })
   )
 }

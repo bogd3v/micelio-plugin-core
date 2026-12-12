@@ -16,6 +16,7 @@ import type { ReferencingPage } from '../reusable-blocks/error'
 import type { BudgetMeasurement, BudgetReport, BudgetTarget } from '../types/budget'
 import type { PreviewService } from './preview'
 import type { ReusableBlocksService } from './reusable-blocks'
+import { withoutUndefined } from '../utils/without-undefined'
 
 /** A page named by a refusal of a reusable block's publish: the `page` member of its problem detail. */
 type RefusedPage = Pick<ReferencingPage, 'uid' | 'documentId' | 'locale' | 'title'>
@@ -218,7 +219,9 @@ export default ({ strapi }: { strapi: Core.Strapi }): BudgetService => {
   /** The published pages of a measured type whose published version in `locale` references the block. */
   async function pagesToMeasure(block: string, locale: string | null): Promise<RefusedPage[]> {
     const reusable = strapi.plugin('micelio').service('reusableBlocks') as ReusableBlocksService
-    const used = await reusable.usedOn({ documentId: block, locale: locale ?? undefined })
+    const used = await reusable.usedOn(
+      withoutUndefined({ documentId: block, locale: locale ?? undefined })
+    )
     const fields = referenceFields(strapi)
     const pages: RefusedPage[] = []
     for (const page of used) {
@@ -229,7 +232,11 @@ export default ({ strapi }: { strapi: Core.Strapi }): BudgetService => {
         strapi,
         page.uid,
         fields.filter((field) => field.uid === page.uid),
-        { documentId: page.documentId, locale: page.locale ?? undefined, published: true }
+        withoutUndefined({
+          documentId: page.documentId,
+          locale: page.locale ?? undefined,
+          published: true,
+        })
       )
       if (!live.includes(block)) continue
       pages.push({

@@ -11,7 +11,9 @@ import type { BlockPlace, GroupViolation } from './rules'
  * the `site-scope` route middleware turns it into the problem detail `docs/api.md` describes.
  */
 export class BlockGroupError extends errors.ValidationError {
-  constructor(readonly violation: GroupViolation) {
+  readonly violation: GroupViolation
+
+  constructor(violation: GroupViolation) {
     const { reason, groupId, member, between, groupTone, tone } = violation
     const here = `the ${violation.block} block at ${at(violation)}`
     super(
@@ -24,6 +26,7 @@ export class BlockGroupError extends errors.ValidationError {
             `whose tone is ${String(groupTone)} at ${at(member)}.`,
       { code: BLOCK_GROUP_INVALID, ...violation }
     )
+    this.violation = violation
   }
 }
 

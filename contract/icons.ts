@@ -77,7 +77,7 @@ export function resolveIconName(
   const resolved = Object.prototype.hasOwnProperty.call(catalogue.aliases, name)
     ? catalogue.aliases[name]
     : name
-  return catalogue.names.includes(resolved) ? resolved : undefined
+  return catalogue.names.find((each) => each === resolved)
 }
 
 /** The JSON Schema of a catalogue, `contract/icons.schema.json`: a name is one of the pinned ones. */

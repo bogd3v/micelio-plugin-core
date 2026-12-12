@@ -70,8 +70,12 @@ export function satisfiesEngines(version: string, range: string): boolean | unde
     // A partial version is a range: `24.x` (or `24`) is every 24, `22.12` every 22.12.
     const isWildMinor = minor === undefined || minor === 'x' || minor === '*'
     const isWildPatch = isWildMinor || patch === undefined || patch === 'x' || patch === '*'
-    const lower = [Number(major), isWildMinor ? 0 : Number(minor), isWildPatch ? 0 : Number(patch)]
-    const upper = isWildMinor
+    const lower: Version = [
+      Number(major),
+      isWildMinor ? 0 : Number(minor),
+      isWildPatch ? 0 : Number(patch),
+    ]
+    const upper: Version = isWildMinor
       ? [lower[0] + 1, 0, 0]
       : isWildPatch
         ? [lower[0], lower[1] + 1, 0]
@@ -224,13 +228,16 @@ function allowsFrame(sources: string[], origin: string): boolean {
   return sources.some((source) => source === '*' || source === scheme || source === origin)
 }
 
-function parseVersion(version: string): number[] | undefined {
+/** A version as its major, minor and patch. */
+type Version = [number, number, number]
+
+function parseVersion(version: string): Version | undefined {
   const match = /^v?(\d+)\.(\d+)(?:\.(\d+))?/.exec(version.trim())
   if (!match) return undefined
   return [Number(match[1]), Number(match[2]), Number(match[3] ?? 0)]
 }
 
-function compareVersions(a: number[], b: number[]): number {
+function compareVersions(a: Version, b: Version): number {
   for (let index = 0; index < 3; index++) {
     const difference = (a[index] ?? 0) - (b[index] ?? 0)
     if (difference !== 0) return difference

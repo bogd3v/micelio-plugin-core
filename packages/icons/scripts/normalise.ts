@@ -26,11 +26,11 @@ interface Child {
  * that changes the format fails here, not in a page.
  */
 export function normalise(source: string, style: GlyphStyle): string {
-  const root = /^\s*<svg\b([^>]*)>([\s\S]*)<\/svg>\s*$/.exec(source)
+  const root = /^\s*<svg\b[^>]*>(?=[\s\S]*<\/svg>\s*$)/.exec(source)
   if (!root) throw new Error('not an SVG document')
-  const rootAttributes = new Map(attributesOf(root[1]))
+  const rootAttributes = new Map(attributesOf(root[0]))
   if (rootAttributes.get('viewBox') !== '0 0 24 24') throw new Error('viewBox is not 0 0 24 24')
-  const children = childrenOf(root[2])
+  const children = childrenOf(source.slice(root[0].length).replace(/<\/svg>\s*$/, ''))
     .filter((child) => !isBoundingBox(child))
     .map(clean)
   const head =
@@ -49,32 +49,39 @@ export function normalise(source: string, style: GlyphStyle): string {
  */
 export function violations(svg: string): string[] {
   const found: string[] = []
-  const root = /^<svg\b([^>]*)>/.exec(svg)
+  const root = /^<svg\b[^>]*>/.exec(svg)
   if (!root) return ['not an SVG document']
-  if (!/\bviewBox="0 0 24 24"/.test(root[1])) found.push('viewBox is not 0 0 24 24')
+  if (!/\bviewBox="0 0 24 24"/.test(root[0])) found.push('viewBox is not 0 0 24 24')
   for (const name of DROPPED) {
     if (new RegExp(`\\s${name}=`).test(svg)) found.push(`has ${name}`)
   }
-  for (const match of svg.matchAll(/\s(?:fill|stroke)="([^"]*)"/g)) {
-    if (!PAINTS.includes(match[1])) found.push(`has the colour literal ${match[1]}`)
+  for (const [attribute] of svg.matchAll(/\s(?:fill|stroke)="[^"]*"/g)) {
+    for (const [, paint] of attributesOf(attribute)) {
+      if (!PAINTS.includes(paint)) found.push(`has the colour literal ${paint}`)
+    }
   }
-  if (!/\s(?:fill|stroke)="currentColor"/.test(root[1])) found.push('root is not by currentColor')
+  if (!/\s(?:fill|stroke)="currentColor"/.test(root[0])) found.push('root is not by currentColor')
   return found
 }
 
 function attributesOf(source: string): [string, string][] {
-  return [...source.matchAll(/([a-zA-Z:-]+)="([^"]*)"/g)].map((match) => [match[1], match[2]])
+  return [...source.matchAll(/[a-zA-Z:-]+="[^"]*"/g)].map(([attribute]) => {
+    const equals = attribute.indexOf('=')
+    return [attribute.slice(0, equals), attribute.slice(equals + 2, -1)]
+  })
 }
 
 function childrenOf(source: string): Child[] {
   const children: Child[] = []
   let rest = source.trim()
   while (rest) {
-    const match = /^<([a-zA-Z]+)\b([^>]*?)\s*\/>\s*/.exec(rest)
+    const match = /^<[a-zA-Z]+\b[^>]*?\s*\/>\s*/.exec(rest)
     if (!match) throw new Error(`unexpected markup: ${rest.slice(0, 40)}`)
-    if (!ELEMENTS.includes(match[1])) throw new Error(`unsupported element <${match[1]}>`)
-    children.push({ tag: match[1], attributes: attributesOf(match[2]) })
-    rest = rest.slice(match[0].length)
+    const [element] = match
+    const tag = element.slice(1).replace(/[^a-zA-Z][\s\S]*$/, '')
+    if (!ELEMENTS.includes(tag)) throw new Error(`unsupported element <${tag}>`)
+    children.push({ tag, attributes: attributesOf(element.slice(1 + tag.length)) })
+    rest = rest.slice(element.length)
   }
   return children
 }

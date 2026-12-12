@@ -4,6 +4,7 @@ import { readIcons } from '../icons/read'
 import type { BlockSettingsService } from '../services/block-settings'
 import type { IconsService } from '../services/icons'
 import { sendProblem } from '../utils/problem'
+import { withoutUndefined } from '../utils/without-undefined'
 
 const text = (value: unknown): string | undefined =>
   typeof value === 'string' && value !== '' ? value : undefined
@@ -42,15 +43,18 @@ export default ({ strapi }: { strapi: Core.Strapi }): { find(ctx: Context): Prom
     }
     ctx.set('Cache-Control', 'private, no-store')
     ctx.body = {
-      data: await readIcons(site, {
-        q: text(q),
-        name: text(name),
-        aliases: (strapi.plugin('micelio').service('icons') as IconsService).catalogue.aliases,
-        category: text(category),
-        locale: locale === 'es' ? 'es' : 'en',
-        limit: whole(limit),
-        offset: whole(offset),
-      }),
+      data: await readIcons(
+        site,
+        withoutUndefined({
+          q: text(q),
+          name: text(name),
+          aliases: (strapi.plugin('micelio').service('icons') as IconsService).catalogue.aliases,
+          category: text(category),
+          locale: locale === 'es' ? 'es' : 'en',
+          limit: whole(limit),
+          offset: whole(offset),
+        })
+      ),
     }
   },
 })

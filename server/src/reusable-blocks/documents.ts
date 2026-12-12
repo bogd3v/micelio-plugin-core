@@ -5,6 +5,7 @@ import { currentSite, namedSites } from '../site-scope/documents'
 import { ReusableBlockError } from './error'
 import { pagesUsing, referenceFields, reusableBlocksOfSite, storedReferences, targetsOf } from '.'
 import { findReusableBlockViolation, referenceValuesIn, type ReferenceField } from './rules'
+import { withoutUndefined } from '../utils/without-undefined'
 
 type Params = Record<string, unknown> & {
   data?: Record<string, unknown>
@@ -43,7 +44,10 @@ export function reusableBlockDocuments(
       if (WRITE_ACTIONS.has(context.action)) assertBlockValid(strapi, params.data)
       if (context.action === 'delete' && params.documentId) {
         const locale = await deletedLocale(strapi, params.locale)
-        const pages = await pagesUsing(strapi, { documentId: params.documentId, locale })
+        const pages = await pagesUsing(
+          strapi,
+          withoutUndefined({ documentId: params.documentId, locale })
+        )
         if (pages.length > 0) throw ReusableBlockError.inUse(pages)
       }
       return next()
@@ -104,7 +108,12 @@ async function assertSameSite(
   const namesZone = zones.some((zone) => Array.isArray(params.data?.[zone]))
   if (!namesZone && params.documentId && params.data?.[SITE_ATTRIBUTE] !== undefined) {
     const locale = params.locale && params.locale !== '*' ? params.locale : undefined
-    named = await storedReferences(strapi, uid, fields, { documentId: params.documentId, locale })
+    named = await storedReferences(
+      strapi,
+      uid,
+      fields,
+      withoutUndefined({ documentId: params.documentId, locale })
+    )
   }
   if (named.length === 0) return
   const site = await siteOfSave(strapi, uid, params)
