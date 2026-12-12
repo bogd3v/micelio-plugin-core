@@ -160,7 +160,11 @@ The builder page (issue #49, [the guide](../guide/builder.md)) is `pages/Builder
   nothing else in the builder uses),
   `PageSettingsDrawer` (the General tab of the page
   settings, [the guide](../guide/pages.md)) and `controls` (the segmented choice and the icon
-  button the panels share). `MediaInputs` is the panel's media fields (#133): it opens
+  button the panels share). The regions of the page are files too: `BuilderNotices` (a lost
+  schedule, a conflict, a refused save), `BuilderSidebar` (the palette and the block list),
+  `BuilderPreview` (the frame, or why there is none) and `PageDialogs` (the page settings drawer and
+  Save as template). `BlockPanel` shows its fields with `TextInputs`, `IconInputs` and
+  `MediaInputs`, and what an island costs the visitor with `IslandCost`. `MediaInputs` is the panel's media fields (#133): it opens
   the Media Library dialog the upload plugin registers as `components['media-library']` (read with
   `useStrapiApp`, the admin's public API) and writes an image's alternative text to the file with
   `PUT /upload/files/:id`; it never uploads. `fieldStyle` holds what the panel's fields share
@@ -171,6 +175,8 @@ The builder page (issue #49, [the guide](../guide/builder.md)) is `pages/Builder
   field holds the save. The answer of a save goes over the blocks the page holds when it arrives
   (`applyAnswer` of `utils/builder/model.ts`): a block or item the CMS no longer holds loses its
   Strapi id, then a block the save created takes its own, and a save that waited reads the result.
+  The document an answer describes is read by `utils/builder/document.ts`, and the hook re-exports
+  what other files import from it.
   `useBuilderCatalogue.ts` reads the site's merged
   catalogue (`GET /micelio/blocks?site=`) and the components of the Content Manager.
   `useBuilderFrame.ts` is the conversation with the frame (phase 2 of the protocol),
@@ -178,22 +184,28 @@ The builder page (issue #49, [the guide](../guide/builder.md)) is `pages/Builder
   listener over the table of `shortcuts.ts`, which also feeds
   `components/builder/ShortcutSheet.tsx`), `useBlockLookup.ts` what the catalogue says of each block
   of the page, and `useRefusalNotice.ts` the notification of a refused save
-  (the way to the block it names is a button in `BuilderPage`). `saveSettings` of
+  (the way to the block it names is a button in `BuilderNotices`). `saveSettings` of
   `useBuilderDocument` saves the page's slug, type and visibility over the same version, and
   `usePageSettings.ts` reads what the drawer shows around them: the site's page types
   (`GET /micelio/budget/page-types`), the live slug and the redirects (the Content Manager's
-  routes for `plugin::micelio.redirect`).
+  routes for `plugin::micelio.redirect`). The state of the page itself is in hooks that
+  `BuilderPage` calls in a fixed order, which is the order their effects run in:
+  `useBuilderContent.ts` (the draft and the catalogue of its site), `useBuilderPreview.ts` (where
+  the frame loads from, what it reported and what it weighs), `useBuilderPalette.ts` (the rows, the
+  search and the recent blocks), `useRenderedBlocks.ts` (the blocks the frame shows, with the render
+  mode of each island), `useWantedBlock.ts` (selects the block the address names) and `useNow.ts`
+  (the clock of the saved time).
 - `shortcuts.ts` (in `admin/src/`) is pure: the table of actions with their keys and scopes, and
   `matchShortcut`, which holds the rules (nothing fires in a field but save, undo and `Esc`; no
   key without a modifier in the preview). The regions the rules read are marked in the markup
   with `data-shortcut-region` (`preview`, `panel`), `data-block-key` and `data-option-control`.
-- `utils/builder/` is pure: the document model, the fields of the panel, the palette, the
+- `utils/builder/` is pure: the document (`document.ts`), the model of its blocks, the fields of the panel, the palette, the
   overlay's geometry, the messages, the undo history (with redo), the reading of a refusal,
   `islands.ts`
   (what the badge and the panel say of a block's island, from `contract/islands.ts`) and `run.ts`
   (when a run of a Playground block is sent, and which open run an answer is for).
 - The render mode of an island (issue #56) is state of the page, by block key, never saved:
-  `BuilderPage` sends `micelio:renderMode` when the island label's toggle changes it and again
+  `useRenderedBlocks` sends `micelio:renderMode` when the island label's toggle changes it and again
   for each toggled block after the frame's next `ready`, as the amendment of ADR-0019
   (2026-11-04) says.
 - The run of a Playground block (issue #134) is `usePlaygroundRun`: **Run here** (`RunHere.tsx`

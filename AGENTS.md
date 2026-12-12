@@ -242,8 +242,11 @@ never`; a CMS-wide one is a row of its owner site with `scope: cms`), the `pageT
   The builder (`pages/BuilderPage.tsx` at `builder/:uid/:documentId`, #49): its panels in
   `components/builder/`, its hooks (`useBuilderDocument`, `useBuilderCatalogue`,
   `useBuilderFrame`, `useBuilderEdits`, `useBlockLookup`, `usePageSettings`, `useTransition`,
-  `usePlaygroundRun`) and
-  pure helpers in `utils/builder/`; the editorial buttons (`ReviewActions`, #57, their dialogs in `ReviewDialogs`,
+  `usePlaygroundRun`, and the state of the page itself: `useBuilderContent`, `useBuilderPreview`,
+  `useBuilderPalette`, `useRenderedBlocks`, `useWantedBlock`, `useNow`) and
+  pure helpers in `utils/builder/` (`document.ts` reads an answer of the Content Manager); the page's
+  regions are `BuilderNotices`, `BuilderSidebar`, `BuilderPreview` and `PageDialogs`, and the inputs of
+  `BlockPanel` are `TextInputs`, `MediaInputs` and `IconInputs`, with `IslandCost`; the editorial buttons (`ReviewActions`, #57, their dialogs in `ReviewDialogs`,
   `docs/guide/review.md`) follow Save; the gear next to the title opens `PageSettingsDrawer` (#52,
   `docs/guide/pages.md`); it talks to the
   frame with the phase 2 messages of `contract/preview.ts`. The keyboard (#50) is the table of
