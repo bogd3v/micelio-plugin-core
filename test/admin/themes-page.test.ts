@@ -10,6 +10,8 @@ import { THEME_ACTIVATION_UID } from '../../server/src/constants/themes'
 import type { ThemePin } from '../../server/src/types/themes'
 import { cleanupStrapi, setupStrapi } from '../strapi/harness'
 import { startPreviewSite, type PreviewSite } from '../strapi/preview-site'
+import type { AdminApiTokens, AdminUsers } from './admin-services'
+import type { PageElement } from './page-dom'
 
 // A page type made with `withPageSettings`: the theme preview offers the site's pages of such types.
 const GUIDE_UID = 'api::guide.guide'
@@ -33,7 +35,7 @@ describe('the Themes page in the admin', () => {
   async function newSuperAdmin(): Promise<string> {
     admins += 1
     const email = `themes-${admins}@example.com`
-    await strapi.service('admin::user').create({
+    await (strapi.service('admin::user') as AdminUsers).create({
       email,
       firstname: 'Admin',
       lastname: 'Test',
@@ -92,7 +94,9 @@ describe('the Themes page in the admin', () => {
   const namesOf = (target: Locator) =>
     target
       .locator('a, button')
-      .evaluateAll((all) => all.map((node) => node.getAttribute('aria-label') ?? node.textContent))
+      .evaluateAll((all: PageElement[]) =>
+        all.map((node) => node.getAttribute('aria-label') ?? node.textContent)
+      )
 
   async function violationsOf(page: Page, scope = 'main'): Promise<unknown[]> {
     const results = await new AxeBuilder({ page }).include(scope).withTags(WCAG_TAGS).analyze()
@@ -144,12 +148,12 @@ describe('the Themes page in the admin', () => {
     siteName = seeded.name
     await sites.update({ documentId: seeded.documentId, data: { url: site.origin } as never })
     await setPin({ themeId: 'bogota' })
-    const apiToken = (await strapi.service('admin::api-token').create({
+    const apiToken = await (strapi.service('admin::api-token') as AdminApiTokens).create({
       name: 'themes-page-test',
       type: 'custom',
       lifespan: null,
       permissions: ['plugin::micelio.preview.exchange', 'plugin::micelio.preview.draft'],
-    })) as { accessKey: string }
+    })
     site.connect({ base, apiToken: apiToken.accessKey, adminOrigin: base })
     // The seeded site's page the preview shows.
     await strapi.documents(GUIDE_UID as UID.ContentType).create({
@@ -523,7 +527,7 @@ describe('the Themes page in the admin', () => {
     await expect(
       subtitle
         .locator('strong')
-        .evaluate((node) =>
+        .evaluate((node: PageElement) =>
           Number(node.ownerDocument.defaultView!.getComputedStyle(node).fontWeight)
         )
     ).resolves.toBeGreaterThanOrEqual(600)
@@ -539,11 +543,9 @@ describe('the Themes page in the admin', () => {
       'Available in the registry (3)',
       'Updates (1)',
     ])
-    await expect(tabs.evaluateAll((all) => all.map((tab) => tab.ariaSelected))).resolves.toEqual([
-      'true',
-      'false',
-      'false',
-    ])
+    await expect(
+      tabs.evaluateAll((all: PageElement[]) => all.map((tab) => tab.ariaSelected))
+    ).resolves.toEqual(['true', 'false', 'false'])
     // Tabs, not the sections of #59.
     await expect(page.getByRole('heading', { level: 2, name: /^Installed/ }).count()).resolves.toBe(
       0
@@ -572,7 +574,7 @@ describe('the Themes page in the admin', () => {
     const registry = await page
       .getByRole('tabpanel')
       .locator('article')
-      .evaluateAll((all) =>
+      .evaluateAll((all: PageElement[]) =>
         all.map((node) => {
           const { x, y, width } = node.getBoundingClientRect()
           return { x: Math.round(x), y: Math.round(y), width: Math.round(width) }
@@ -590,7 +592,7 @@ describe('the Themes page in the admin', () => {
     const bogota = card(page, 'bogota')
     await bogota.waitFor()
     const styleOf = (target: Locator) =>
-      target.evaluate((node) => {
+      target.evaluate((node: PageElement) => {
         const style = node.ownerDocument.defaultView!.getComputedStyle(node)
         return {
           borderWidth: style.borderTopWidth,
@@ -653,7 +655,7 @@ describe('the Themes page in the admin', () => {
       'Activates without a rebuild',
     ])
     const colours = (chip: string) =>
-      starter.locator(`[data-chip="${chip}"]`).evaluate((node) => {
+      starter.locator(`[data-chip="${chip}"]`).evaluate((node: PageElement) => {
         const style = node.ownerDocument.defaultView!.getComputedStyle(node)
         return [style.backgroundColor, style.color, style.fontSize]
       })
@@ -749,7 +751,10 @@ describe('the Themes page in the admin', () => {
     await expect(
       card(page, 'starter')
         .getByRole('link', { name: /^Preview/ })
-        .evaluate((node) => node.ownerDocument.defaultView!.getComputedStyle(node).backgroundColor)
+        .evaluate(
+          (node: PageElement) =>
+            node.ownerDocument.defaultView!.getComputedStyle(node).backgroundColor
+        )
     ).resolves.toBe('rgb(73, 69, 255)')
     await expect(page.getByRole('button', { name: /Activate/ }).count()).resolves.toBe(0)
     await expect(
@@ -780,7 +785,7 @@ describe('the Themes page in the admin', () => {
       const badge = mosaico.getByText('Registry · community', { exact: true })
       // alternative100 and alternative700.
       await expect(
-        badge.evaluate((node) => [
+        badge.evaluate((node: PageElement) => [
           node.ownerDocument.defaultView!.getComputedStyle(node).backgroundColor,
           node.ownerDocument.defaultView!.getComputedStyle(node).color,
         ])
@@ -792,7 +797,7 @@ describe('the Themes page in the admin', () => {
       await expect(
         mosaico
           .locator('[data-chip="rebuild"]')
-          .evaluate((node) => [
+          .evaluate((node: PageElement) => [
             node.ownerDocument.defaultView!.getComputedStyle(node).backgroundColor,
             node.ownerDocument.defaultView!.getComputedStyle(node).color,
           ])
@@ -843,7 +848,7 @@ describe('the Themes page in the admin', () => {
     const badge = update.getByText('Update', { exact: true })
     // secondary100 and secondary700.
     await expect(
-      badge.evaluate((node) => [
+      badge.evaluate((node: PageElement) => [
         node.ownerDocument.defaultView!.getComputedStyle(node).backgroundColor,
         node.ownerDocument.defaultView!.getComputedStyle(node).color,
       ])
