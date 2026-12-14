@@ -21,6 +21,9 @@ export interface RatingViolation {
   max: number
 }
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
 /**
  * The first testimonial whose `rating` is not a whole number from 1 to 5.
  *
@@ -36,12 +39,12 @@ export function findRatingViolation(
   const { min, max } = TESTIMONIAL_RATING_RANGE
   for (const [zone, components] of Object.entries(zones)) {
     for (const [position, component] of components.entries()) {
-      if (typeof component !== 'object' || component === null) continue
-      const content = component as Record<string, unknown>
+      if (!isRecord(component)) continue
+      const content = component
       if (content.__component !== BLOCK_COMPONENT || !Array.isArray(content.items)) continue
-      for (const [item, testimonial] of (content.items as unknown[]).entries()) {
-        if (typeof testimonial !== 'object' || testimonial === null) continue
-        const rating = (testimonial as Record<string, unknown>).rating
+      for (const [item, testimonial] of content.items.entries()) {
+        if (!isRecord(testimonial)) continue
+        const rating = testimonial.rating
         if (rating === null || rating === undefined) continue
         if (
           typeof rating !== 'number' ||

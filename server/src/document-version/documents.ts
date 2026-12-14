@@ -3,8 +3,7 @@ import type { Core, Modules } from '@strapi/strapi'
 import { errors } from '@strapi/utils'
 import { EXPECTED_VERSION_HEADER } from '../constants/document-version'
 import { VersionConflictError } from './error'
-
-type Params = Record<string, unknown> & { documentId?: string; locale?: string }
+import { withoutUndefined } from '../utils/without-undefined'
 
 // The documents whose lock the current call chain holds: an `update` that nests another `update` of
 // the same document (a middleware writing back) must not wait for itself.
@@ -50,8 +49,8 @@ export function documentVersionDocuments(
   strapi: Core.Strapi
 ): Modules.Documents.Middleware.Middleware {
   return async (context, next) => {
-    const { documentId, locale } = context.params as Params
-    if (context.action !== 'update' || !documentId) return next()
+    if (context.action !== 'update' || !context.params.documentId) return next()
+    const { documentId, locale } = context.params
     return inTurn(`${context.uid}|${documentId}`, async () => {
       const header = strapi.requestContext.get()?.request.headers[EXPECTED_VERSION_HEADER]
       if (typeof header === 'string') {
@@ -59,12 +58,12 @@ export function documentVersionDocuments(
         if (Number.isNaN(expected)) {
           throw new errors.ValidationError(`${EXPECTED_VERSION_HEADER} is not a date`)
         }
-        const stored = (await strapi.documents(context.uid).findOne({
-          documentId,
-          locale,
+        const found = await strapi.documents(context.uid).findOne({
+          ...withoutUndefined({ documentId, locale }),
           status: 'draft',
           fields: ['updatedAt'],
-        } as never)) as { updatedAt?: string } | null
+        })
+        const stored: { documentId: string; updatedAt?: string | Date | null } | null = found
         if (stored?.updatedAt && new Date(stored.updatedAt).getTime() !== expected) {
           throw new VersionConflictError()
         }

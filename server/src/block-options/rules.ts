@@ -22,6 +22,9 @@ const NAMES: readonly string[] = ['variant', ...OPTION_NAMES]
 // (`startingFields`), so a site's default of either never reaches one.
 const BACKGROUND_SCENE = { block: 'scene', variant: 'background', options: ['tone', 'align'] }
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
 /**
  * Finds the first option in the components of a dynamic zone that its block does not allow.
  *
@@ -42,8 +45,8 @@ export function findBlockOptionViolation(
   blocks: readonly Block[] = BLOCKS
 ): BlockOptionViolation | null {
   for (const component of components) {
-    if (typeof component !== 'object' || component === null) continue
-    const content = component as Record<string, unknown>
+    if (!isRecord(component)) continue
+    const content = component
     const block = blocks.find((candidate) => candidate.schema.component === content.__component)
     if (!block) continue
     const offered = new Map(optionsOf(block))
@@ -56,7 +59,8 @@ export function findBlockOptionViolation(
         block.id === BACKGROUND_SCENE.block &&
         BACKGROUND_SCENE.options.includes(name) &&
         (content.variant ?? block.options.variant?.default) === BACKGROUND_SCENE.variant &&
-        String(value) !== offered.get(name)?.default
+        // Read again, not narrowed: any value is compared as its text.
+        String(content[name]) !== offered.get(name)?.default
       ) {
         return { block: block.id, option: name, value, allowed: [offered.get(name)?.default ?? ''] }
       }

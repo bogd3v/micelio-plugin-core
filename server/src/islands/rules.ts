@@ -22,6 +22,9 @@ export interface BackgroundSceneExcess {
   limit: number
 }
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
 function blockOf(component: unknown, blocks: readonly Block[]): Block | undefined {
   return blocks.find((candidate) => candidate.schema.component === component)
 }
@@ -43,8 +46,8 @@ export function findMissingAlternatives(
   blocks: readonly Block[] = BLOCKS
 ): MissingAlternative[] {
   return components.flatMap((component, position) => {
-    if (typeof component !== 'object' || component === null) return []
-    const content = component as Record<string, unknown>
+    if (!isRecord(component)) return []
+    const content = component
     const block = blockOf(content.__component, blocks)
     const island = block?.cost.island
     if (!block || !island) return []
@@ -70,8 +73,8 @@ export function findBackgroundSceneExcess(
   if (!scene) return null
   const fallback = scene.options.variant?.default
   const count = components.filter((component) => {
-    if (typeof component !== 'object' || component === null) return false
-    const content = component as Record<string, unknown>
+    if (!isRecord(component)) return false
+    const content = component
     if (content.__component !== scene.schema.component) return false
     const set = content.variant
     return (set === undefined || set === null || set === '' ? fallback : set) === 'background'

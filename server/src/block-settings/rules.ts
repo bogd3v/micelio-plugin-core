@@ -52,10 +52,13 @@ export function findSettingViolation(
   }
   const allowed = input.allowedPageTypes
   if (allowed !== undefined && allowed !== null) {
-    if (!Array.isArray(allowed) || allowed.some((type) => typeof type !== 'string')) {
+    if (
+      !Array.isArray(allowed) ||
+      !allowed.every((type: unknown): type is string => typeof type === 'string')
+    ) {
       return field('allowedPageTypes', 'allowedPageTypes must be a list of page types or null')
     }
-    const unknown = (allowed as string[]).find((type) => !pageTypes.includes(type))
+    const unknown = allowed.find((type) => !pageTypes.includes(type))
     if (unknown !== undefined) {
       return field('allowedPageTypes', `This site has no page type "${unknown}"`)
     }

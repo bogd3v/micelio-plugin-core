@@ -1,10 +1,17 @@
-import type { Core, Modules, UID } from '@strapi/strapi'
+import type { Core, Modules } from '@strapi/strapi'
+import { z } from 'zod'
 import { REUSABLE_BLOCK_UID, REUSABLE_BLOCKS_ATTRIBUTE } from '../constants/reusable-blocks'
 import { SITE_ATTRIBUTE } from '../site-scope'
 import { currentSite, namedSites } from '../site-scope/documents'
 import { ReusableBlockError } from './error'
 import { pagesUsing, referenceFields, reusableBlocksOfSite, storedReferences, targetsOf } from '.'
-import { findReusableBlockViolation, referenceValuesIn, type ReferenceField } from './rules'
+import {
+  findReusableBlockViolation,
+  referenceValuesIn,
+  type ReferenceField,
+  type SchemaOf,
+} from './rules'
+import { readAs } from '../utils/shape'
 import { withoutUndefined } from '../utils/without-undefined'
 
 type Params = Record<string, unknown> & {
@@ -13,9 +20,16 @@ type Params = Record<string, unknown> & {
   locale?: string
 }
 
-/** The actions that write `data`; `clone` takes it too (the Content Manager's duplicate). */
-const WRITE_ACTIONS: ReadonlySet<string> = new Set(['create', 'update', 'clone'])
 const READ_ACTIONS: ReadonlySet<string> = new Set(['findMany', 'findFirst', 'findOne'])
+
+// What is read of the database.
+const blockRow = z.looseObject({ documentId: z.string() }).nullish()
+const rowsWithSite = z.array(
+  z.looseObject({ site: z.looseObject({ documentId: z.string() }).nullish() })
+)
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /**
  * The document service middleware of the rules of the reusable blocks (ADR-0022, section 1).
@@ -39,23 +53,28 @@ export function reusableBlockDocuments(
   strapi: Core.Strapi
 ): Modules.Documents.Middleware.Middleware {
   return async (context, next) => {
-    const params = context.params as Params
     if (context.uid === REUSABLE_BLOCK_UID) {
-      if (WRITE_ACTIONS.has(context.action)) assertBlockValid(strapi, params.data)
-      if (context.action === 'delete' && params.documentId) {
-        const locale = await deletedLocale(strapi, params.locale)
-        const pages = await pagesUsing(
-          strapi,
-          withoutUndefined({ documentId: params.documentId, locale })
-        )
+      if (
+        context.action === 'create' ||
+        context.action === 'update' ||
+        context.action === 'clone'
+      ) {
+        const { data }: Params = context.params
+        assertBlockValid(strapi, data)
+      }
+      if (context.action === 'delete' && context.params.documentId) {
+        const { documentId } = context.params
+        const locale = await deletedLocale(strapi, context.params.locale)
+        const pages = await pagesUsing(strapi, withoutUndefined({ documentId, locale }))
         if (pages.length > 0) throw ReusableBlockError.inUse(pages)
       }
       return next()
     }
     const fields = referenceFields(strapi).filter((field) => field.uid === context.uid)
     if (fields.length === 0) return next()
-    if (WRITE_ACTIONS.has(context.action) && params.data) {
-      await assertSameSite(strapi, context.uid, fields, params)
+    if (context.action === 'create' || context.action === 'update' || context.action === 'clone') {
+      const params: Params = context.params
+      if (params.data) await assertSameSite(strapi, context.uid, fields, params)
     }
     const result = await next()
     const site = READ_ACTIONS.has(context.action) ? currentSite(strapi) : undefined
@@ -68,10 +87,11 @@ function assertBlockValid(strapi: Core.Strapi, data: Record<string, unknown> | u
   const zone = data?.[REUSABLE_BLOCKS_ATTRIBUTE]
   if (!Array.isArray(zone)) return
   const components = new Set(referenceFields(strapi).map((field) => field.component))
+  const schemas: Partial<Record<string, SchemaOf>> = { ...strapi.components }
   const isReference = (component: string) =>
     components.has(component) ||
-    Object.values(strapi.components[component as UID.Component]?.attributes ?? {}).some(
-      (attribute) => (attribute as { target?: string }).target === REUSABLE_BLOCK_UID
+    Object.values(schemas[component]?.attributes ?? {}).some(
+      (attribute) => attribute.target === REUSABLE_BLOCK_UID
     )
   const violation = findReusableBlockViolation(zone, isReference)
   if (violation) throw ReusableBlockError.invalid(violation)
@@ -85,7 +105,9 @@ async function deletedLocale(
   if (locale === '*') return undefined
   if (locale) return locale
   const i18n = strapi.plugin('i18n')
-  return i18n ? ((await i18n.service('locales').getDefaultLocale()) as string) : undefined
+  return i18n
+    ? await i18n.service<{ getDefaultLocale(): Promise<string> }>('locales').getDefaultLocale()
+    : undefined
 }
 
 async function assertSameSite(
@@ -134,10 +156,11 @@ async function siteOfSave(
   const [site] = named === undefined ? [] : await namedSites(strapi, named)
   if (site) return site
   if (!params.documentId) return undefined
-  const rows = (await strapi.db.query(uid).findMany({
+  const found: unknown = await strapi.db.query(uid).findMany({
     where: { documentId: params.documentId },
     populate: { [SITE_ATTRIBUTE]: { select: ['documentId'] } },
-  })) as { site?: { documentId: string } | null }[]
+  })
+  const rows = readAs(rowsWithSite, found, 'the sites of the stored document')
   return rows.find((row) => row.site)?.site?.documentId
 }
 
@@ -148,16 +171,17 @@ async function siteOfSave(
 async function namedReusableBlocks(strapi: Core.Strapi, value: unknown): Promise<string[]> {
   if (typeof value === 'string') return [value]
   if (typeof value === 'number') {
-    const row = (await strapi.db
+    const found: unknown = await strapi.db
       .query(REUSABLE_BLOCK_UID)
-      .findOne({ select: ['documentId'], where: { id: value } })) as { documentId: string } | null
+      .findOne({ select: ['documentId'], where: { id: value } })
+    const row = readAs(blockRow, found, 'a referenced reusable block')
     return row ? [row.documentId] : []
   }
   if (Array.isArray(value)) {
     return (await Promise.all(value.map((item) => namedReusableBlocks(strapi, item)))).flat()
   }
-  if (typeof value !== 'object' || value === null) return []
-  const { documentId, id, connect, set } = value as Record<string, unknown>
+  if (!isRecord(value)) return []
+  const { documentId, id, connect, set } = value
   if (typeof documentId === 'string') return [documentId]
   if (typeof id === 'number') return namedReusableBlocks(strapi, id)
   return [
@@ -181,8 +205,9 @@ async function dropOtherSites(
     for (const field of fields) {
       const zone = entry[field.zone]
       if (!Array.isArray(zone)) continue
-      for (const item of zone as Record<string, unknown>[]) {
-        if (item?.__component !== field.component) continue
+      const items: unknown[] = zone
+      for (const item of items) {
+        if (!isRecord(item) || item.__component !== field.component) continue
         for (const target of targetsOf(item[field.attribute])) {
           if (typeof target.documentId === 'string') {
             found.push({ item, attribute: field.attribute, documentId: target.documentId })

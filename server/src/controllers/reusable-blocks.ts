@@ -1,5 +1,5 @@
 import type { Core } from '@strapi/strapi'
-import type { Context } from 'koa'
+import type { Context, DefaultContext, DefaultState, ParameterizedContext } from 'koa'
 import { REUSABLE_BLOCK_UID } from '../constants/reusable-blocks'
 import type { ReusableBlocksService } from '../services/reusable-blocks'
 import { sendProblem } from '../utils/problem'
@@ -10,6 +10,12 @@ interface UserAbility {
 }
 
 const READ = 'plugin::content-manager.explorer.read'
+
+// What the admin's authentication and the route put in the context.
+type UsedOnContext = ParameterizedContext<
+  DefaultState & { userAbility?: UserAbility },
+  DefaultContext & { params: { documentId?: string } }
+>
 
 /**
  * The handler of the pages that show a reusable block.
@@ -27,8 +33,8 @@ export interface ReusableBlocksController {
  * the Content Manager, and `total`, which counts every one of them.
  */
 export default ({ strapi }: { strapi: Core.Strapi }): ReusableBlocksController => ({
-  async usedOn(ctx) {
-    const ability = ctx.state.userAbility as UserAbility | undefined
+  async usedOn(ctx: UsedOnContext) {
+    const ability = ctx.state.userAbility
     if (ability?.can(READ, REUSABLE_BLOCK_UID) !== true) {
       sendProblem(ctx, {
         type: 'about:blank',

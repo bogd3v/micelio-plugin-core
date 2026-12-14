@@ -1,8 +1,7 @@
 import type { Core, Modules, Schema, UID } from '@strapi/strapi'
+import { z } from 'zod'
+import { readAs } from '../utils/shape'
 import { assignIds, BLOCK_ID, ITEM_ID, type Entry } from './rules'
-
-/** The actions that write `data`; `clone` takes it too (the Content Manager's duplicate). */
-const WRITE_ACTIONS: ReadonlySet<string> = new Set(['create', 'update', 'clone'])
 
 type Params = Record<string, unknown> & {
   data?: Record<string, unknown>
@@ -11,6 +10,10 @@ type Params = Record<string, unknown> & {
 }
 
 type Attributes = Record<string, Schema.Attribute.AnyAttribute>
+
+// What is read of the database: the stored row, and the entries of its zones and of their items.
+const storedRow = z.looseObject({}).nullish()
+const storedEntries = z.array(z.looseObject({}))
 
 /**
  * The document service middleware that gives every block of a dynamic zone a `blockId` and every
@@ -27,40 +30,48 @@ type Attributes = Record<string, Schema.Attribute.AnyAttribute>
  */
 export function blockIdsDocuments(strapi: Core.Strapi): Modules.Documents.Middleware.Middleware {
   return async (context, next) => {
-    if (!WRITE_ACTIONS.has(context.action)) return next()
-    const params = context.params as Params
+    if (context.action !== 'create' && context.action !== 'update' && context.action !== 'clone') {
+      return next()
+    }
+    const params: Params = context.params
     const data = params.data
     if (data) {
       const uid = context.uid
       const attributes = strapi.contentType(uid).attributes
-      const zones = Object.entries(attributes).filter(
-        ([name, attribute]) => attribute.type === 'dynamiczone' && Array.isArray(data[name])
-      )
+      const zones = Object.entries(attributes).flatMap(([name, attribute]) => {
+        const blocks: unknown = data[name]
+        return attribute.type === 'dynamiczone' && Array.isArray(blocks)
+          ? [{ name, components: attribute.components, blocks }]
+          : []
+      })
       if (zones.length > 0) {
         const stored =
           context.action === 'update' ? await storedZones(strapi, uid, params, zones) : {}
-        for (const [name] of zones) fillZone(strapi, data[name] as unknown[], stored[name] ?? [])
+        for (const { name, blocks } of zones) fillZone(strapi, blocks, stored[name] ?? [])
       }
     }
     return next()
   }
 }
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
 /** Gives the blocks of a zone, and their items, their ids. */
 function fillZone(strapi: Core.Strapi, blocks: unknown[], stored: Entry[]): void {
+  const components: Partial<Record<string, Schema.Component>> = { ...strapi.components }
+  // `__component` as the key it is read as: what is no UID finds nothing.
   const attributesOf = (component: unknown): Attributes =>
-    strapi.components[component as UID.Component]?.attributes ?? {}
+    components[String(component)]?.attributes ?? {}
   const identified = (entry: unknown): entry is Entry =>
-    typeof entry === 'object' &&
-    entry !== null &&
-    BLOCK_ID in attributesOf((entry as Entry).__component)
+    isRecord(entry) && BLOCK_ID in attributesOf(entry.__component)
   // Only the blocks whose component declares `blockId` are numbered; the others are no one's counterpart.
   const own = blocks.filter(identified)
   assignIds(own, stored.filter(identified), BLOCK_ID)
   const storedBy = new Map(stored.map((block) => [block[BLOCK_ID], block]))
   for (const block of blocks) {
-    if (typeof block !== 'object' || block === null) continue
-    const entry = block as Entry
+    if (!isRecord(block)) continue
+    const entry = block
     const before = storedBy.get(entry[BLOCK_ID])
     for (const [name, attribute] of Object.entries(attributesOf(entry.__component))) {
       const items = entry[name]
@@ -68,7 +79,13 @@ function fillZone(strapi: Core.Strapi, blocks: unknown[], stored: Entry[]): void
       if (!(ITEM_ID in attributesOf(attribute.component))) continue
       const storedItems =
         before && before.__component === entry.__component ? before[name] : undefined
-      assignIds(items, Array.isArray(storedItems) ? (storedItems as Entry[]) : [], ITEM_ID)
+      assignIds(
+        items,
+        Array.isArray(storedItems)
+          ? readAs(storedEntries, storedItems, 'the stored items of a block')
+          : [],
+        ITEM_ID
+      )
     }
   }
 }
@@ -84,16 +101,16 @@ async function storedZones(
   strapi: Core.Strapi,
   uid: UID.ContentType,
   params: Params,
-  zones: [string, Schema.Attribute.AnyAttribute][]
+  zones: { name: string; components: string[] | undefined }[]
 ): Promise<Record<string, Entry[]>> {
   if (!params.documentId) return {}
   const model = strapi.contentType(uid)
   const populate = Object.fromEntries(
-    zones.map(([name, attribute]) => [
+    zones.map(({ name, components }) => [
       name,
       {
         on: Object.fromEntries(
-          ((attribute as { components: string[] }).components ?? []).map((component) => [
+          (components ?? []).map((component) => [
             component,
             { populate: repeatables(strapi, component) },
           ])
@@ -110,20 +127,27 @@ async function storedZones(
       { service: (name: string) => { getDefaultLocale: () => Promise<string> } } | undefined
     locale = await i18n?.service('locales').getDefaultLocale()
   }
-  const row = (await strapi.db.query(uid).findOne({
+  const found: unknown = await strapi.db.query(uid).findOne({
     where: {
       documentId: params.documentId,
       ...(localized && locale ? { locale } : {}),
       ...(model.options?.draftAndPublish ? { publishedAt: null } : {}),
     },
     populate,
-  })) as Record<string, Entry[] | null> | null
-  return Object.fromEntries(zones.map(([name]) => [name, row?.[name] ?? []]))
+  })
+  const row = readAs(storedRow, found, `the stored document of ${uid}`)
+  return Object.fromEntries(
+    zones.map(({ name }) => [
+      name,
+      readAs(storedEntries.nullish(), row?.[name], `the stored ${name} of ${uid}`) ?? [],
+    ])
+  )
 }
 
 /** The repeatable component attributes of a component, as a `populate` of their own. */
 function repeatables(strapi: Core.Strapi, component: string): Record<string, true> {
-  const attributes = strapi.components[component as UID.Component]?.attributes ?? {}
+  const components: Partial<Record<string, Schema.Component>> = { ...strapi.components }
+  const attributes: Attributes = components[component]?.attributes ?? {}
   return Object.fromEntries(
     Object.entries(attributes)
       .filter(([, attribute]) => attribute.type === 'component' && attribute.repeatable)

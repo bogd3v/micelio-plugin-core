@@ -63,23 +63,23 @@ export function headingsOf(markdown: string): Heading[] {
   const lines = markdown.split(/\r\n|\r|\n/)
   let fence: { char: string; size: number } | null = null
   for (const [index, line] of lines.entries()) {
-    const opening = FENCE.exec(line)
+    const opening = FENCE.exec(line)?.[1]
     if (fence) {
-      const closing = /^ {0,3}(`{3,}|~{3,})[ \t]*$/.exec(line)
-      if (closing && closing[1]![0] === fence.char && closing[1]!.length >= fence.size) fence = null
+      const closing = /^ {0,3}(`{3,}|~{3,})[ \t]*$/.exec(line)?.[1]
+      if (closing?.startsWith(fence.char) && closing.length >= fence.size) fence = null
       continue
     }
     if (opening) {
-      fence = { char: opening[1]![0]!, size: opening[1]!.length }
+      fence = { char: opening.charAt(0), size: opening.length }
       continue
     }
-    const atx = ATX.exec(line)
-    if (atx) {
-      const text = (atx[2] ?? '').replace(/[ \t]+#+$/, '').replace(/^#+$/, '')
-      headings.push({ level: atx[1]!.length, text: text.trim(), line: index + 1 })
+    const [, marks, title = ''] = ATX.exec(line) ?? []
+    if (marks) {
+      const text = title.replace(/[ \t]+#+$/, '').replace(/^#+$/, '')
+      headings.push({ level: marks.length, text: text.trim(), line: index + 1 })
       continue
     }
-    const previous = index > 0 ? lines[index - 1]! : ''
+    const previous = lines[index - 1] ?? ''
     const level = SETEXT_H1.test(line) ? 1 : SETEXT_H2.test(line) ? 2 : 0
     if (level && PARAGRAPH.test(previous) && !ATX.test(previous)) {
       headings.push({ level, text: previous.trim(), line: index })
@@ -115,6 +115,9 @@ export function findHeadingFault(
   return null
 }
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
 /**
  * The first `prose` block of a save whose body breaks the heading rule.
  *
@@ -133,8 +136,8 @@ export function findProseHeadingViolation(
   if (!prose) return null
   for (const [zone, components] of Object.entries(zones)) {
     for (const [position, component] of components.entries()) {
-      if (typeof component !== 'object' || component === null) continue
-      const content = component as Record<string, unknown>
+      if (!isRecord(component)) continue
+      const content = component
       if (content.__component !== prose.schema.component) continue
       const body = content[BODY_FIELD]
       if (typeof body !== 'string') continue

@@ -62,8 +62,9 @@ export function findGroupViolation(
     for (const [position, component] of components.entries()) {
       const content = isRecord(component) ? component : {}
       const place = { zone, position, block: nameOf(content, blocks) }
-      const key = content[GROUP_KEY]
-      const groupId = isRecord(key) && typeof key.groupId === 'string' ? key.groupId : ''
+      const value = content[GROUP_KEY]
+      const key = isRecord(value) ? value : {}
+      const groupId = typeof key.groupId === 'string' ? key.groupId : ''
       if (open && open.groupId !== groupId) {
         closed.set(open.groupId, { member: open.last, between: place })
         open = null
@@ -71,7 +72,7 @@ export function findGroupViolation(
       if (groupId === '') continue
       const gap = closed.get(groupId)
       if (gap) return { reason: 'split', ...place, groupId, ...gap }
-      const tone = (key as Record<string, unknown>).tone ?? null
+      const tone = key.tone ?? null
       const earlier = first.get(groupId)
       if (earlier && earlier.tone !== tone) {
         return {

@@ -24,6 +24,9 @@ function countLines(code: unknown): number {
   return lines.length
 }
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
 /**
  * The first `highlight` line of a `code` block that is not a whole number from 1 to the number of
  * lines of its `code`.
@@ -41,8 +44,8 @@ export function findHighlightViolation(
 ): HighlightViolation | null {
   for (const [zone, components] of Object.entries(zones)) {
     for (const [position, component] of components.entries()) {
-      if (typeof component !== 'object' || component === null) continue
-      const content = component as Record<string, unknown>
+      if (!isRecord(component)) continue
+      const content = component
       if (content.__component !== BLOCK_COMPONENT) continue
       const highlight = content.highlight
       if (highlight === null || highlight === undefined) continue

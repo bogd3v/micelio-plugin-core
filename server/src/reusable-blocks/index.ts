@@ -1,14 +1,23 @@
 // What the reusable blocks read from a running Strapi: the zone of the type, the fields that
 // reference it and the pages that do (ADR-0022, section 1).
-import type { Core, UID } from '@strapi/strapi'
+import type { Core, Schema } from '@strapi/strapi'
+import { z } from 'zod'
 import { REUSABLE_BLOCK_UID, REUSABLE_BLOCKS_ATTRIBUTE } from '../constants/reusable-blocks'
 import { isSiteScoped, SITE_ATTRIBUTE } from '../site-scope'
+import { readAs } from '../utils/shape'
 import type { ReferencingPage } from './error'
-import { referenceFieldsOf, zoneComponentsOf, type ReferenceField, type SchemaOf } from './rules'
+import { referenceFieldsOf, zoneComponentsOf, type ReferenceField } from './rules'
 
-type Row = Record<string, unknown> & { documentId: string; locale?: string | null }
-
-const schemasOf = (registry: unknown) => registry as Record<string, SchemaOf>
+// What is read of the database. A page's `title`, `slug`, `locale` and `publishedAt` are not
+// declared: whatever they hold is read as before.
+const documentRows = z.array(z.looseObject({ documentId: z.string() }))
+const rowsWithSite = z.array(
+  z.looseObject({ site: z.looseObject({ documentId: z.string() }).nullish() })
+)
+const draftRow = z
+  .looseObject({ updatedAt: z.union([z.string(), z.date(), z.number()]).nullish() })
+  .nullish()
+const zoneRows = z.array(z.looseObject({}))
 
 /**
  * Gives the zone of `plugin::micelio.reusable-block` the page blocks of the catalogue that the host
@@ -20,14 +29,14 @@ const schemasOf = (registry: unknown) => registry as Record<string, SchemaOf>
  * It must run in `register`, before Strapi turns the types into database models.
  */
 export function fillReusableBlockZone(strapi: Core.Strapi): void {
-  const type = strapi.contentTypes[REUSABLE_BLOCK_UID as UID.ContentType] as unknown as {
-    attributes: Record<string, { components?: string[] }>
-    __schema__?: { attributes?: Record<string, { components?: string[] }> }
-  }
-  const components = zoneComponentsOf(schemasOf(strapi.components))
+  const type: {
+    attributes: Partial<Record<string, object>>
+    __schema__?: { attributes?: Partial<Record<string, object>> }
+  } = strapi.contentType(REUSABLE_BLOCK_UID)
+  const components = zoneComponentsOf({ ...strapi.components })
   for (const attributes of [type.attributes, type.__schema__?.attributes]) {
     const zone = attributes?.[REUSABLE_BLOCKS_ATTRIBUTE]
-    if (zone) zone.components = [...components]
+    if (zone) Object.assign(zone, { components: [...components] })
   }
 }
 
@@ -40,11 +49,7 @@ const fieldsOf = new WeakMap<Core.Strapi, ReferenceField[]>()
 export function referenceFields(strapi: Core.Strapi): ReferenceField[] {
   let fields = fieldsOf.get(strapi)
   if (!fields) {
-    fields = referenceFieldsOf(
-      schemasOf(strapi.contentTypes),
-      schemasOf(strapi.components),
-      isSiteScoped
-    )
+    fields = referenceFieldsOf({ ...strapi.contentTypes }, { ...strapi.components }, isSiteScoped)
     fieldsOf.set(strapi, fields)
   }
   return fields
@@ -57,10 +62,11 @@ async function documentsOfSite(
   site: string,
   where: Record<string, unknown> = {}
 ): Promise<string[]> {
-  const rows = (await strapi.db.query(uid).findMany({
+  const found: unknown = await strapi.db.query(uid).findMany({
     select: ['documentId'],
     where: { ...where, [SITE_ATTRIBUTE]: { documentId: site } },
-  })) as Row[]
+  })
+  const rows = readAs(documentRows, found, `the documents of ${uid} in a site`)
   return [...new Set(rows.map((row) => row.documentId))]
 }
 
@@ -69,10 +75,11 @@ async function siteOfReusableBlock(
   strapi: Core.Strapi,
   documentId: string
 ): Promise<string | undefined> {
-  const rows = (await strapi.db.query(REUSABLE_BLOCK_UID).findMany({
+  const found: unknown = await strapi.db.query(REUSABLE_BLOCK_UID).findMany({
     where: { documentId },
     populate: { [SITE_ATTRIBUTE]: { select: ['documentId'] } },
-  })) as { site?: { documentId: string } | null }[]
+  })
+  const rows = readAs(rowsWithSite, found, 'the sites of a reusable block')
   return rows.find((row) => row.site)?.site?.documentId
 }
 
@@ -85,7 +92,7 @@ export async function reusableBlockDraftVersion(
   strapi: Core.Strapi,
   target: { documentId: string; locale: string | null; siteDocumentId: string }
 ): Promise<string | undefined> {
-  const row = (await strapi.db.query(REUSABLE_BLOCK_UID).findOne({
+  const found: unknown = await strapi.db.query(REUSABLE_BLOCK_UID).findOne({
     select: ['updatedAt'],
     where: {
       documentId: target.documentId,
@@ -93,7 +100,8 @@ export async function reusableBlockDraftVersion(
       ...(target.locale === null ? {} : { locale: target.locale }),
       [SITE_ATTRIBUTE]: { documentId: target.siteDocumentId },
     },
-  })) as { updatedAt?: string | Date | null } | null
+  })
+  const row = readAs(draftRow, found, 'the draft of a reusable block')
   return row?.updatedAt ? new Date(row.updatedAt).toISOString() : undefined
 }
 
@@ -157,7 +165,7 @@ export async function storedReferences(
   fields: readonly ReferenceField[],
   target: { documentId: string; locale?: string; published?: boolean }
 ): Promise<string[]> {
-  const rows = (await strapi.db.query(uid).findMany({
+  const found: unknown = await strapi.db.query(uid).findMany({
     select: ['documentId'],
     where: {
       documentId: target.documentId,
@@ -165,7 +173,8 @@ export async function storedReferences(
       ...(target.published ? { publishedAt: { $notNull: true } } : {}),
     },
     populate: referencePopulate(fields),
-  })) as Row[]
+  })
+  const rows = readAs(zoneRows, found, `the stored references of ${uid}`)
   const ids = rows.flatMap((row) => referencesOf(row, fields)).map((item) => item.documentId)
   return [...new Set(ids.filter((id): id is string => typeof id === 'string'))]
 }
@@ -191,11 +200,14 @@ export async function pagesUsing(
     item.documentId === target.documentId &&
     (target.locale === undefined || item.locale === target.locale)
   const pages = new Map<string, ReferencingPage>()
-  for (const [uid, fields] of byType) {
+  const types: Record<string, Schema.ContentType> = { ...strapi.contentTypes }
+  for (const [uid, type] of Object.entries(types)) {
+    const fields = byType.get(uid)
+    if (!fields) continue
     const documentIds = await documentsOfSite(strapi, uid, site)
     if (documentIds.length === 0) continue
-    const names = Object.keys(strapi.contentType(uid as UID.ContentType).attributes)
-    const rows = (await strapi.db.query(uid).findMany({
+    const names = Object.keys(type.attributes)
+    const found: unknown = await strapi.db.query(uid).findMany({
       select: [
         'documentId',
         'locale',
@@ -204,7 +216,8 @@ export async function pagesUsing(
       ],
       where: { documentId: { $in: documentIds } },
       populate: referencePopulate(fields),
-    })) as Row[]
+    })
+    const rows = readAs(documentRows, found, `the pages of ${uid}`)
     // A page is published when it has a published version in the locale: Strapi drops the link of
     // that version to a reusable block that was not published when the page was.
     const live = new Set(
@@ -215,12 +228,14 @@ export async function pagesUsing(
       const locale = typeof row.locale === 'string' ? row.locale : null
       const key = `${uid}|${row.documentId}|${String(locale)}`
       if (pages.has(key) && row.publishedAt) continue
+      // Declared `unknown`: a host's title of another type is listed as its text.
+      const titled: unknown = row.title || row.slug || row.documentId
       pages.set(key, {
         uid,
         documentId: row.documentId,
         locale,
         // The draft's title when it references the block, else the published one's.
-        title: String(row.title || row.slug || row.documentId),
+        title: String(titled),
         published: live.has(`${row.documentId}|${String(row.locale)}`),
       })
     }

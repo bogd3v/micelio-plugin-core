@@ -1,4 +1,5 @@
-import type { Core, UID } from '@strapi/strapi'
+import type { Core, Schema, UID } from '@strapi/strapi'
+import { z } from 'zod'
 import { BLOCKS, costBytes, type Block } from '../../../contract/blocks'
 import { blockJsonSchema } from '../../../contract/strapi'
 import { modulesOf } from '../block-settings/check'
@@ -17,6 +18,7 @@ import { BLOCK_SETTING_UID } from '../constants/blocks'
 import { SITE_UID } from '../constants/site'
 import { readSites } from '../status/read'
 import { isSiteScoped, SITE_ATTRIBUTE } from '../site-scope'
+import { readAs } from '../utils/shape'
 import type { BudgetService } from './budget'
 import type { BlockSetting, BlockUsage } from '../types/blocks'
 
@@ -84,15 +86,21 @@ export interface BlockSettingsService {
 const BATCH = 100
 const BYTES_PER_KB = 1024
 
+// What is read of the database. The other columns of a setting are read by `settingOf`, which takes
+// the core's default for whatever is not what it expects.
+const settingRows = z.array(z.looseObject({ documentId: z.string() }))
+const siteRow = z.looseObject({ documentId: z.string(), slug: z.string() }).nullish()
+
 export default ({ strapi }: { strapi: Core.Strapi }): BlockSettingsService => {
   const query = () => strapi.db.query(BLOCK_SETTING_UID)
   const budgets = () => strapi.config.get<PluginConfig['budgets']>('plugin::micelio.budgets')
   const pageTypesOf = (site: BlockSite) => knownPageTypes(budgets(), site.slug)
 
   async function rowsOf(site: BlockSite): Promise<Map<string, Record<string, unknown>>> {
-    const rows = (await query().findMany({
+    const found: unknown = await query().findMany({
       where: { site: { documentId: site.documentId } },
-    })) as Record<string, unknown>[]
+    })
+    const rows = readAs(settingRows, found, 'the block settings')
     return new Map(rows.map((row) => [String(row.block), row]))
   }
 
@@ -108,16 +116,18 @@ export default ({ strapi }: { strapi: Core.Strapi }): BlockSettingsService => {
     onPage: (page: BlockUsage, blocks: string[]) => void,
     canRead?: PageReader
   ): Promise<void> {
-    const componentAttributes = (uid: string) =>
-      strapi.components[uid as UID.Component]?.attributes as Record<string, unknown> | undefined
+    const components: Partial<Record<string, Schema.Component>> = { ...strapi.components }
+    const componentAttributes = (uid: string): Record<string, unknown> | undefined =>
+      components[uid]?.attributes
+    const contentTypes: Record<string, Schema.ContentType> = { ...strapi.contentTypes }
     const budget = strapi.plugin('micelio').service<BudgetService>('budget')
-    for (const model of Object.values(strapi.contentTypes)) {
+    for (const model of Object.values(contentTypes)) {
       if (!isSiteScoped(model)) continue
-      const holdsComponents = Object.values(
-        model.attributes as Record<string, { type?: string }>
-      ).some((attribute) => attribute.type === 'dynamiczone' || attribute.type === 'component')
+      const holdsComponents = Object.values(model.attributes).some(
+        (attribute) => attribute.type === 'dynamiczone' || attribute.type === 'component'
+      )
       if (!holdsComponents) continue
-      const documents = strapi.documents(model.uid as UID.ContentType)
+      const documents = strapi.documents(model.uid)
       const populate = {
         ...populateOf(model.attributes, componentAttributes),
         ...(model.attributes.createdBy ? { createdBy: true } : {}),
@@ -127,7 +137,7 @@ export default ({ strapi }: { strapi: Core.Strapi }): BlockSettingsService => {
       const published = new Set<string>()
       if (hasDrafts) {
         for (let start = 0; ; start += BATCH) {
-          const rows = (await documents.findMany({
+          const rows = await documents.findMany({
             filters,
             locale: '*',
             status: 'published',
@@ -135,13 +145,13 @@ export default ({ strapi }: { strapi: Core.Strapi }): BlockSettingsService => {
             sort: 'id',
             limit: BATCH,
             start,
-          } as never)) as unknown as { documentId: string; locale?: string | null }[]
+          })
           for (const row of rows) published.add(`${row.documentId}:${row.locale ?? ''}`)
           if (rows.length < BATCH) break
         }
       }
       for (let start = 0; ; start += BATCH) {
-        const rows = (await documents.findMany({
+        const rows = await documents.findMany({
           filters,
           locale: '*',
           status: 'draft',
@@ -149,7 +159,7 @@ export default ({ strapi }: { strapi: Core.Strapi }): BlockSettingsService => {
           sort: 'id',
           limit: BATCH,
           start,
-        } as never)) as unknown as Record<string, unknown>[]
+        })
         for (const row of rows) {
           const blocks = blockIdsIn(model.attributes, row, componentAttributes)
           if (blocks.length === 0) continue
@@ -159,7 +169,7 @@ export default ({ strapi }: { strapi: Core.Strapi }): BlockSettingsService => {
           // The title is the first of these fields the caller may read; none: the document id.
           const title = (['title', 'name', 'slug'] as const)
             .filter((field) => !canRead || canRead(model.uid, row, field))
-            .map((field) => row[field])
+            .map((field): unknown => row[field])
             .find((value): value is string => typeof value === 'string' && value !== '')
           onPage(
             {
@@ -172,7 +182,7 @@ export default ({ strapi }: { strapi: Core.Strapi }): BlockSettingsService => {
                   ? 'published'
                   : 'draft',
               updatedAt:
-                row.updatedAt == null ? null : new Date(String(row.updatedAt)).toISOString(),
+                row.updatedAt === null ? null : new Date(String(row.updatedAt)).toISOString(),
               isMeasured: budget.applies(model.uid),
             },
             blocks
@@ -185,9 +195,10 @@ export default ({ strapi }: { strapi: Core.Strapi }): BlockSettingsService => {
 
   return {
     async siteOf(slug) {
-      const row = (await strapi.db
+      const found: unknown = await strapi.db
         .query(SITE_UID)
-        .findOne({ where: { slug }, select: ['documentId', 'slug'] })) as BlockSite | null
+        .findOne({ where: { slug }, select: ['documentId', 'slug'] })
+      const row = readAs(siteRow, found, 'the site')
       return row ? { documentId: row.documentId, slug: row.slug } : null
     },
 
@@ -281,12 +292,12 @@ export default ({ strapi }: { strapi: Core.Strapi }): BlockSettingsService => {
       }
       const documents = strapi.documents(BLOCK_SETTING_UID)
       const existing = (await rowsOf(site)).get(blockId)
-      const saved = (await (existing
-        ? documents.update({ documentId: String(existing.documentId), data } as never)
+      const saved = await (existing
+        ? documents.update({ documentId: String(existing.documentId), data })
         : documents.create({
             data: { ...data, block: blockId, [SITE_ATTRIBUTE]: site.documentId },
-          } as never))) as unknown as Record<string, unknown>
-      return settingOf(blockId, saved)
+          }))
+      return settingOf(blockId, saved ?? undefined)
     },
 
     async reset(site, blockId) {

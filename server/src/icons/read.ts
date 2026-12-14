@@ -1,5 +1,6 @@
 import { ICONS_DEFAULT_LIMIT, ICONS_MAX_LIMIT } from '../constants/icons'
 import type { IconsAnswer, IconsModule, IconSource, Locale } from '../types/icons'
+import { readAs, withMethods } from '../utils/shape'
 
 /** What a request for icons asks. */
 export interface IconsQuery {
@@ -22,8 +23,20 @@ export interface IconsQuery {
 // The specifier is a variable: the package is ESM and its types exist once it is built, which
 // `npm run typecheck` does not wait for. Node 22 requires an ES module as it imports one.
 const SPECIFIER = '@micelio/icons'
+const iconsModule = withMethods<IconsModule>(
+  'loadIndex',
+  'loadSpanishLabels',
+  'readGlyph',
+  'searchIcons',
+  'labelOf',
+  'categoryLabelOf'
+)
 let loaded: Promise<IconsModule> | undefined
-const icons = (): Promise<IconsModule> => (loaded ??= import(SPECIFIER) as Promise<IconsModule>)
+async function loadIcons(): Promise<IconsModule> {
+  const module: unknown = await import(SPECIFIER)
+  return readAs(iconsModule, module, '@micelio/icons')
+}
+const icons = (): Promise<IconsModule> => (loaded ??= loadIcons())
 
 /**
  * Whose drawing an icon is for a site: the one its active theme redraws, else the core's.
