@@ -346,7 +346,7 @@ export async function performTransition(
       request.actor.kind === 'user' ? { kind: 'user', id: request.actor.id } : { kind: 'system' },
   }
   // Every check of the policy has passed; what remains is what the frontend says the page weighs.
-  const budget = strapi.plugin('micelio').service('budget') as BudgetService
+  const budget = strapi.plugin('micelio').service<BudgetService>('budget')
   const measured =
     transition.to === 'published' && budget.applies(request.uid)
       ? await budget.assertWithinBudget(draft)

@@ -56,7 +56,7 @@ export async function inspectDocument(
   const documentId = isSite ? plan.site.documentId : document.documentId
   const skip = new Set(isSite ? [] : [SITE_ATTRIBUTE])
   const context = serialiseContext(strapi, plan, shaOf)
-  const rows = (await strapi.db.query(type.uid as UID.ContentType).findMany({
+  const rows = (await strapi.db.query(type.uid).findMany({
     where: { documentId },
     populate: populateOf(type.attributes, context, skip),
   })) as Row[]
@@ -133,7 +133,7 @@ function desiredData(
       const installed = held?.installed ?? []
       const pin = pinFrom(held)
       const kept = plan.keepTheme ? { ...pin, installed } : { installed }
-      if (theme) data.theme = { ...(theme as object), ...kept }
+      if (theme) data.theme = { ...theme, ...kept }
       else if (held && (installed.length > 0 || !isSamePin(pin, EMPTY_PIN))) {
         data.theme = { ...emptied(held), ...kept }
       }
@@ -156,7 +156,7 @@ async function checkOwner(
   documentId: string,
   site: string
 ): Promise<void> {
-  const rows = (await strapi.db.query(type.uid as UID.ContentType).findMany({
+  const rows = (await strapi.db.query(type.uid).findMany({
     where: { documentId },
     populate: { [SITE_ATTRIBUTE]: { select: ['documentId'] } },
   })) as { site?: { documentId?: string } | null }[]

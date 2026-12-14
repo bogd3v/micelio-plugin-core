@@ -1,5 +1,5 @@
 // The dry run of an import: what it would create, update and skip, and write nothing.
-import type { Core, UID } from '@strapi/strapi'
+import type { Core } from '@strapi/strapi'
 import { SITE_UID } from '../constants/site'
 import type { Readable } from 'node:stream'
 import { withStagedArchive } from './archive'
@@ -128,7 +128,7 @@ async function themeOf(
   const pin = data.theme as { themeId?: unknown; themeVersion?: unknown } | null | undefined
   if (typeof pin?.themeId !== 'string') return null
   const version = typeof pin.themeVersion === 'string' ? pin.themeVersion : null
-  const rows = (await strapi.db.query(SITE_UID as UID.ContentType).findMany({
+  const rows = (await strapi.db.query(SITE_UID).findMany({
     where: { documentId: plan.site.documentId },
     populate: { theme: true },
   })) as { theme?: { themeId?: string | null; themeVersion?: string | null } | null }[]

@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { createReadStream, createWriteStream } from 'node:fs'
 import { copyFile, mkdir, rename, rm, stat } from 'node:fs/promises'
 import path from 'node:path'
-import type { Core, UID } from '@strapi/strapi'
+import type { Core } from '@strapi/strapi'
 import { extensionsOf } from '../extensions'
 import {
   ARCHIVE_EXTENSION,
@@ -139,8 +139,8 @@ interface Row {
 }
 
 export default ({ strapi }: { strapi: Core.Strapi }): TransfersService => {
-  const store = () => strapi.db.query(TRANSFER_UID as UID.ContentType)
-  const siteExport = () => strapi.plugin('micelio').service('siteExport') as SiteExportService
+  const store = () => strapi.db.query(TRANSFER_UID)
+  const siteExport = () => strapi.plugin('micelio').service<SiteExportService>('siteExport')
   const waiting: (() => Promise<void>)[] = []
   let isDraining = false
   let isApplying = false
@@ -231,7 +231,7 @@ export default ({ strapi }: { strapi: Core.Strapi }): TransfersService => {
   ): Promise<Row> {
     // The store is read through `strapi.db.query`, so only the create names the site.
     const row = (await strapi.db
-      .query(SITE_UID as UID.ContentType)
+      .query(SITE_UID)
       .findOne({ where: { slug: site }, select: ['id'] })) as { id: number } | null
     if (!row) throw new ExportError('exportSiteNotFound', `There is no site "${site}"`)
     return (await store().create({
@@ -368,7 +368,7 @@ export default ({ strapi }: { strapi: Core.Strapi }): TransfersService => {
             scope: options.scope,
             personal: options.personal,
             include: options.include,
-          } as Partial<ExportDetails>,
+          },
         },
         options.site,
         operator
@@ -506,10 +506,10 @@ export default ({ strapi }: { strapi: Core.Strapi }): TransfersService => {
     },
 
     async failInterrupted() {
-      const result = (await store().updateMany({
+      const result = await store().updateMany({
         where: { kind: 'export', status: { $in: ['queued', 'running'] } },
         data: { status: 'failed', error: 'exportInterrupted: the CMS restarted during the export' },
-      })) as { count: number }
+      })
       return result.count
     },
   }

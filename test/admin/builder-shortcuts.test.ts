@@ -243,9 +243,9 @@ describe('the keyboard of the builder', () => {
     const stops: string[] = []
     for (let press = 0; press < 40 && stops.length < 2; press++) {
       await page.keyboard.press('Tab')
-      const where = (await page.evaluate(
+      const where = await page.evaluate<string>(
         `document.activeElement?.closest('[data-block-key]') ? 'list' : document.activeElement?.tagName === 'IFRAME' ? 'preview' : ''`
-      )) as string
+      )
       if (where && stops.at(-1) !== where) stops.push(where)
     }
     expect(stops).toEqual(['list', 'preview'])

@@ -180,10 +180,10 @@ export default ({ strapi }: { strapi: Core.Strapi }): PreviewService => {
       const row = await find(['token'], token)
       if (!row || !mayUseCredential(toRecord(row), 'token', { siteDocumentId })) return null
       // The claim is one conditional update: of two exchanges at once, one finds no unused row.
-      const claimed = (await store().updateMany({
+      const claimed = await store().updateMany({
         where: { id: row.id, usedAt: null, revokedAt: null },
         data: { usedAt: new Date() },
-      })) as { count: number }
+      })
       if (claimed.count !== 1) return null
       // The grant is bound like the token, its override included.
       const binding = bindingOf(toRecord(row))
@@ -226,10 +226,10 @@ export default ({ strapi }: { strapi: Core.Strapi }): PreviewService => {
       if (!mayUseCredential(record, row.kind, asked)) return null
       if (row.kind === 'system') {
         // The claim is one conditional update: of two checks at once, one finds no unused row.
-        const claimed = (await store().updateMany({
+        const claimed = await store().updateMany({
           where: { id: row.id, usedAt: null, revokedAt: null },
           data: { usedAt: new Date() },
-        })) as { count: number }
+        })
         if (claimed.count !== 1) return null
         // A system grant is minted by plugin code, never from a body: it binds no override.
         return {

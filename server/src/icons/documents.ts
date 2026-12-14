@@ -25,13 +25,12 @@ export function iconDocuments(strapi: Core.Strapi): Modules.Documents.Middleware
     if (!CHECKED_ACTIONS.has(context.action)) return next()
     const data = (context.params as Params).data
     if (data) {
-      const attributes = strapi.contentType(context.uid as UID.ContentType)
-        .attributes as unknown as Attributes
+      const attributes = strapi.contentType(context.uid).attributes as unknown as Attributes
       const violation = findIconViolation(
         attributes,
         data,
-        (uid) => strapi.components[uid as UID.Component]?.attributes as unknown as Attributes,
-        (strapi.plugin('micelio').service('icons') as IconsService).catalogue
+        (uid) => strapi.components[uid as UID.Component]?.attributes,
+        strapi.plugin('micelio').service<IconsService>('icons').catalogue
       )
       if (violation) throw new IconInvalidError(violation)
     }

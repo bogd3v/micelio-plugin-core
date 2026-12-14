@@ -136,7 +136,7 @@ describe('the Themes page in the admin', () => {
           }
         : null
     }
-    const sites = strapi.documents(SITE_UID as UID.ContentType)
+    const sites = strapi.documents(SITE_UID)
     const seeded = (await sites.findFirst({ filters: { isDefault: true } })) as unknown as {
       documentId: string
       name: string
@@ -413,7 +413,7 @@ describe('the Themes page in the admin', () => {
     ).resolves.toBe(1)
     // A revert is not reverted: the bar is gone.
     await expect(page.getByRole('button', { name: /^Revert to/ }).count()).resolves.toBe(0)
-    const rows = (await strapi.db.query(THEME_ACTIVATION_UID as UID.ContentType).findMany({
+    const rows = (await strapi.db.query(THEME_ACTIVATION_UID).findMany({
       orderBy: { id: 'asc' },
     })) as { action: string }[]
     expect(rows.map(({ action }) => action)).toEqual(['activate', 'revert'])

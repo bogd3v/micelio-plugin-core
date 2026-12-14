@@ -1,4 +1,4 @@
-import type { Core, UID } from '@strapi/strapi'
+import type { Core } from '@strapi/strapi'
 import { RESERVED_PAGE_PATHS, SITE_SECTION_ATTRIBUTE_PREFIX } from '../constants/extensions'
 import { SITE_UID } from '../constants/site'
 import type { PluginChecksResult } from '../types/status'
@@ -135,5 +135,5 @@ export function createExtensionRegistry(strapi: Core.Strapi): ExtensionRegistry 
 
 /** Whether Strapi has built the database models, after which a content type cannot change. */
 function hasDatabaseModels(strapi: Core.Strapi): boolean {
-  return strapi.db.metadata.has(SITE_UID as UID.ContentType)
+  return strapi.db.metadata.has(SITE_UID)
 }

@@ -55,18 +55,18 @@ export function siteScopeDocuments(strapi: Core.Strapi): Modules.Documents.Middl
       params.filters = { $and: [params.filters ?? {}, siteFilter(site)] }
     }
     if (site && WRITE_ACTIONS.has(context.action) && params.documentId) {
-      const owned = await strapi.db.query(context.uid as UID.ContentType).count({
+      const owned = await strapi.db.query(context.uid).count({
         where: { documentId: params.documentId, ...siteFilter(site) },
       })
       if (owned === 0) throw new errors.NotFoundError('Not Found')
     }
     // After the ownership check: a request scoped to another site learns nothing of the document.
     if (context.action === 'update' && params.documentId) {
-      await keepSiteOfLocales(strapi, context.uid as UID.ContentType, params)
+      await keepSiteOfLocales(strapi, context.uid, params)
     }
     const result = await next()
     if (rebuildsRelations(context.action, params) && params.documentId) {
-      await repairSiteOfLocales(strapi, context.uid as UID.ContentType, params)
+      await repairSiteOfLocales(strapi, context.uid, params)
     }
     return result
   }

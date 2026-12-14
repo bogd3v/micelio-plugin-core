@@ -198,7 +198,7 @@ export function usePreviewSession(): PreviewSession {
     const { port } = strapi.server.httpServer.address() as AddressInfo
     base = `http://127.0.0.1:${port}`
     site = await startPreviewSite()
-    const sites = strapi.documents(SITE_UID as UID.ContentType)
+    const sites = strapi.documents(SITE_UID)
     const defaultSite = (await sites.findFirst()) as { documentId: string }
     await sites.update({ documentId: defaultSite.documentId, data: { url: site.origin } as never })
     const apiToken = (await strapi.service('admin::api-token').create({
@@ -212,7 +212,7 @@ export function usePreviewSession(): PreviewSession {
     // The "landing": a page with a text section and a scene, a heavy island whose poster is its
     // static alternative (the dev stack of compose.dev.yml seeds the same).
     await strapi.plugin('i18n').service('locales').create({ code: 'es', name: 'Spanish (es)' })
-    const pages = strapi.documents(PAGE_UID as UID.ContentType)
+    const pages = strapi.documents(PAGE_UID)
     const created = await pages.create({
       locale: 'en',
       data: {

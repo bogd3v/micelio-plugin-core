@@ -95,7 +95,7 @@ describe('the Block catalogue page in the admin', () => {
     })
     base = `http://127.0.0.1:${(strapi.server.httpServer.address() as AddressInfo).port}`
     site = await startPreviewSite()
-    const sites = strapi.documents(SITE_UID as UID.ContentType)
+    const sites = strapi.documents(SITE_UID)
     const defaultSite = (await sites.findFirst()) as { documentId: string }
     await sites.update({ documentId: defaultSite.documentId, data: { url: site.origin } as never })
     const apiToken = (await strapi.service('admin::api-token').create({
@@ -157,7 +157,7 @@ describe('the Block catalogue page in the admin', () => {
 
   afterEach(async () => {
     for (const context of contexts.splice(0)) await context.close()
-    await strapi.db.query(SETTING as UID.ContentType).deleteMany({})
+    await strapi.db.query(SETTING).deleteMany({})
     site.weight.requests.length = 0
   })
 
@@ -389,7 +389,7 @@ describe('the Block catalogue page in the admin', () => {
   })
 
   it('the Block catalogue page shows newsletter with its toggle disabled and the module named when the module is off', async () => {
-    const sites = strapi.documents(SITE_UID as UID.ContentType)
+    const sites = strapi.documents(SITE_UID)
     const defaultSite = (await sites.findFirst({ filters: { slug: 'default' } })) as {
       documentId: string
     }

@@ -31,8 +31,8 @@ export function blockIdsDocuments(strapi: Core.Strapi): Modules.Documents.Middle
     const params = context.params as Params
     const data = params.data
     if (data) {
-      const uid = context.uid as UID.ContentType
-      const attributes = strapi.contentType(uid).attributes as Attributes
+      const uid = context.uid
+      const attributes = strapi.contentType(uid).attributes
       const zones = Object.entries(attributes).filter(
         ([name, attribute]) => attribute.type === 'dynamiczone' && Array.isArray(data[name])
       )
@@ -49,7 +49,7 @@ export function blockIdsDocuments(strapi: Core.Strapi): Modules.Documents.Middle
 /** Gives the blocks of a zone, and their items, their ids. */
 function fillZone(strapi: Core.Strapi, blocks: unknown[], stored: Entry[]): void {
   const attributesOf = (component: unknown): Attributes =>
-    (strapi.components[component as UID.Component]?.attributes ?? {}) as Attributes
+    strapi.components[component as UID.Component]?.attributes ?? {}
   const identified = (entry: unknown): entry is Entry =>
     typeof entry === 'object' &&
     entry !== null &&
@@ -123,7 +123,7 @@ async function storedZones(
 
 /** The repeatable component attributes of a component, as a `populate` of their own. */
 function repeatables(strapi: Core.Strapi, component: string): Record<string, true> {
-  const attributes = (strapi.components[component as UID.Component]?.attributes ?? {}) as Attributes
+  const attributes = strapi.components[component as UID.Component]?.attributes ?? {}
   return Object.fromEntries(
     Object.entries(attributes)
       .filter(([, attribute]) => attribute.type === 'component' && attribute.repeatable)

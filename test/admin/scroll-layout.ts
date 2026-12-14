@@ -24,9 +24,9 @@ export const overflows = (target: Locator) =>
 
 /** Fails when the document or the admin's main area has anything to scroll, or has scrolled. */
 export async function expectNoPageScroll(page: Page): Promise<void> {
-  const document = (await page.evaluate(
+  const document = await page.evaluate<{ height: number; window: number; y: number }>(
     `({ height: window.document.documentElement.scrollHeight, window: window.innerHeight, y: window.scrollY })`
-  )) as { height: number; window: number; y: number }
+  )
   expect(document.height).toBeLessThanOrEqual(document.window)
   expect(document.y).toBe(0)
   const main = await mainArea(page).evaluate((node) => ({

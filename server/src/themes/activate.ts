@@ -153,7 +153,7 @@ export async function writePin(
 ): Promise<ThemeActivationAnswer> {
   const before = pinFrom(site.theme)
   await writeTheme(strapi, site, pin)
-  await strapi.db.query(THEME_ACTIVATION_UID as UID.ContentType).create({
+  await strapi.db.query(THEME_ACTIVATION_UID).create({
     data: { action, pinBefore: before, pinAfter: pin, adminUserId, site: site.id },
   })
   strapi.log.info(

@@ -8,7 +8,7 @@ const COMPONENTS = ['accent-override', 'author', 'fediverse', 'modules', 'social
 
 describe('the site content type', () => {
   let strapi: Core.Strapi
-  const sites = () => strapi.documents(SITE_UID as UID.ContentType)
+  const sites = () => strapi.documents(SITE_UID)
 
   beforeAll(async () => {
     strapi = await setupStrapi()
@@ -30,7 +30,7 @@ describe('the site content type', () => {
   })
 
   it('is visible in the Content Manager', () => {
-    const schema = strapi.contentType(SITE_UID as UID.ContentType)
+    const schema = strapi.contentType(SITE_UID)
     expect(schema.pluginOptions?.['content-manager']).toMatchObject({ visible: true })
   })
 

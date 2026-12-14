@@ -152,7 +152,7 @@ describe('the islands in the builder', () => {
     const { port } = strapi.server.httpServer.address() as AddressInfo
     base = `http://127.0.0.1:${port}`
     site = await startPreviewSite()
-    const sites = strapi.documents(SITE_UID as UID.ContentType)
+    const sites = strapi.documents(SITE_UID)
     siteDocumentId = ((await sites.findFirst()) as { documentId: string }).documentId
     await sites.update({ documentId: siteDocumentId, data: { url: site.origin } as never })
     const apiToken = (await strapi.service('admin::api-token').create({
@@ -480,7 +480,7 @@ describe('the islands in the builder', () => {
           subject: SITE_UID,
           conditions: [],
           properties: {
-            fields: Object.keys(strapi.contentType(SITE_UID as UID.ContentType).attributes),
+            fields: Object.keys(strapi.contentType(SITE_UID).attributes),
             locales: ['en'],
           },
         },

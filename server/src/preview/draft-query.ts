@@ -134,7 +134,7 @@ export async function readDraft(
   const params = await strapi.contentAPI.sanitize.query(
     { populate: draftPopulate(strapi, options.populate, schema) },
     schema,
-    { auth: options.auth } as never
+    { auth: options.auth }
   )
   const entry = (await strapi.documents(options.uid).findOne({
     ...params,
@@ -158,7 +158,7 @@ function attributeOf(
   name: string
 ): AttributeLike | undefined {
   return Object.prototype.hasOwnProperty.call(schema.attributes, name)
-    ? (schema.attributes[name] as AttributeLike)
+    ? schema.attributes[name]
     : undefined
 }
 
@@ -484,13 +484,13 @@ async function publishedOf(
   for (const [name, child] of node.populate?.children ?? []) {
     media[name] = child.fields ? { fields: child.fields } : true
   }
-  return (await strapi.documents(target).findOne({
+  return await strapi.documents(target).findOne({
     documentId: related.documentId,
     locale: typeof related.locale === 'string' ? related.locale : undefined,
     status: 'published',
     fields: node.fields,
     populate: Object.keys(media).length > 0 ? media : undefined,
-  } as never)) as Entry | null
+  } as never)
 }
 
 /**
@@ -519,7 +519,7 @@ async function asDocument(
       populate: node.populate ? draftPopulate(strapi, node.populate, schema) : undefined,
     },
     schema,
-    { auth: read.auth } as never
+    { auth: read.auth }
   )
   const entry = (await strapi.documents(target).findOne({
     ...params,
@@ -603,7 +603,7 @@ async function walk(
         delete entry[name]
         continue
       }
-      const target = attribute.target as UID.ContentType
+      const target = attribute.target
       const many = Array.isArray(value)
       const kept = await visit(target, many ? (value as Entry[]) : [value as Entry])
       for (const child of kept) await walk(strapi, child, strapi.contentType(target), visit)

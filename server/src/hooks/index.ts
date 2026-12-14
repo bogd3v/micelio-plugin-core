@@ -69,7 +69,7 @@ export function createHookRegistry(log: Pick<Core.Strapi['log'], 'error'>): Hook
 
 /** The hooks registry of a Strapi instance with this plugin. */
 export function hooksOf(strapi: Core.Strapi): HookRegistry {
-  return strapi.plugin('micelio').service('hooks') as HookRegistry
+  return strapi.plugin('micelio').service<HookRegistry>('hooks')
 }
 
 function deepFreeze<T>(value: T): T {

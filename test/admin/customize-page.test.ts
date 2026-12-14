@@ -161,7 +161,7 @@ describe('the Customize page in the admin', () => {
     base = `http://127.0.0.1:${(strapi.server.httpServer.address() as AddressInfo).port}`
     site = await startPreviewSite()
     await strapi.plugin('i18n').service('locales').create({ code: 'es', name: 'Spanish (es)' })
-    const sites = strapi.documents(SITE_UID as UID.ContentType)
+    const sites = strapi.documents(SITE_UID)
     const defaultSite = (await sites.findFirst({ filters: { isDefault: true } })) as {
       documentId: string
     }

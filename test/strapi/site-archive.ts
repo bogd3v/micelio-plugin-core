@@ -175,7 +175,7 @@ async function withFrontend(strapi: Core.Strapi, site: string, work: () => Promi
     apiToken: token.accessKey,
     siteSlug: slug,
   })
-  const sites = strapi.documents(SITE_UID as UID.ContentType)
+  const sites = strapi.documents(SITE_UID)
   const before = (await sites.findOne({ documentId: site }))!.url ?? null
   await sites.update({ documentId: site, data: { url: frontend.origin } as never })
   try {

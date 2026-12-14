@@ -122,7 +122,7 @@ describe('the block catalogue of a site', () => {
         lifespan: null,
       })) as { accessKey: string }
     ).accessKey
-    const siteService = strapi.documents(SITE_UID as UID.ContentType)
+    const siteService = strapi.documents(SITE_UID)
     const other = await siteService.create({
       data: { name: 'Other', slug: 'other', modules: {} } as never,
     })
@@ -835,7 +835,7 @@ describe('the block catalogue of a site', () => {
         }
       ).sections.components
       zone.push('section.newsletter')
-      const sitesService = strapi.documents(SITE_UID as UID.ContentType)
+      const sitesService = strapi.documents(SITE_UID)
       try {
         const carried = await sitesService.create({
           data: { name: 'Carried', slug: 'carried', modules: {} } as never,
@@ -899,7 +899,7 @@ describe('the block catalogue of a site', () => {
         }
       ).sections.components
       zone.push('section.newsletter')
-      const sitesService = strapi.documents(SITE_UID as UID.ContentType)
+      const sitesService = strapi.documents(SITE_UID)
       try {
         const carried = await sitesService.create({
           data: { name: 'Carried', slug: 'carried', modules: {} } as never,

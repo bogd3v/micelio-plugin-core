@@ -27,7 +27,7 @@ export interface BlockSite {
 }
 
 /** What a write to a block's settings may name; a field it leaves out stays as it is. */
-export interface BlockSettingInput {
+interface BlockSettingInput {
   enabled?: boolean
   allowedPageTypes?: string[] | null
   defaultOptions?: Record<string, unknown> | null
@@ -85,7 +85,7 @@ const BATCH = 100
 const BYTES_PER_KB = 1024
 
 export default ({ strapi }: { strapi: Core.Strapi }): BlockSettingsService => {
-  const query = () => strapi.db.query(BLOCK_SETTING_UID as UID.ContentType)
+  const query = () => strapi.db.query(BLOCK_SETTING_UID)
   const budgets = () => strapi.config.get<PluginConfig['budgets']>('plugin::micelio.budgets')
   const pageTypesOf = (site: BlockSite) => knownPageTypes(budgets(), site.slug)
 
@@ -110,7 +110,7 @@ export default ({ strapi }: { strapi: Core.Strapi }): BlockSettingsService => {
   ): Promise<void> {
     const componentAttributes = (uid: string) =>
       strapi.components[uid as UID.Component]?.attributes as Record<string, unknown> | undefined
-    const budget = strapi.plugin('micelio').service('budget') as BudgetService
+    const budget = strapi.plugin('micelio').service<BudgetService>('budget')
     for (const model of Object.values(strapi.contentTypes)) {
       if (!isSiteScoped(model)) continue
       const holdsComponents = Object.values(
@@ -186,7 +186,7 @@ export default ({ strapi }: { strapi: Core.Strapi }): BlockSettingsService => {
   return {
     async siteOf(slug) {
       const row = (await strapi.db
-        .query(SITE_UID as UID.ContentType)
+        .query(SITE_UID)
         .findOne({ where: { slug }, select: ['documentId', 'slug'] })) as BlockSite | null
       return row ? { documentId: row.documentId, slug: row.slug } : null
     },
@@ -279,7 +279,7 @@ export default ({ strapi }: { strapi: Core.Strapi }): BlockSettingsService => {
                 )
               )
       }
-      const documents = strapi.documents(BLOCK_SETTING_UID as UID.ContentType)
+      const documents = strapi.documents(BLOCK_SETTING_UID)
       const existing = (await rowsOf(site)).get(blockId)
       const saved = (await (existing
         ? documents.update({ documentId: String(existing.documentId), data } as never)

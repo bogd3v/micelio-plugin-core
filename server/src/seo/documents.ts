@@ -59,7 +59,7 @@ function requiresDescription(strapi: Core.Strapi): boolean {
 export function seoDocuments(strapi: Core.Strapi): Modules.Documents.Middleware.Middleware {
   return async (context, next) => {
     if (context.action !== 'create' && context.action !== 'update') return next()
-    const uid = context.uid as UID.ContentType
+    const uid = context.uid
     const schema = strapi.contentTypes[uid]
     if (!schema || !hasPageSettings(schema) || !hasSeo(schema)) return next()
     const params = context.params as Params

@@ -116,7 +116,7 @@ describe('the themes routes', () => {
   }
 
   const logRows = async () =>
-    (await strapi.db.query(THEME_ACTIVATION_UID as UID.ContentType).findMany({
+    (await strapi.db.query(THEME_ACTIVATION_UID).findMany({
       orderBy: { id: 'asc' },
       populate: { site: true },
     })) as {
@@ -138,7 +138,7 @@ describe('the themes routes', () => {
     behaviour.readInstalled = async () => installedOf('default')
     frontend = await startThemeSite(behaviour)
     unreachable = await closedOrigin()
-    const sites = strapi.documents(SITE_UID as UID.ContentType)
+    const sites = strapi.documents(SITE_UID)
     const defaultSite = (await sites.findFirst({ filters: { isDefault: true } })) as {
       documentId: string
     }
@@ -163,7 +163,7 @@ describe('the themes routes', () => {
   beforeEach(async () => {
     await login('strapi-super-admin')
     frontend.themes.behaviour.isDown = false
-    await strapi.db.query(THEME_ACTIVATION_UID as UID.ContentType).deleteMany({})
+    await strapi.db.query(THEME_ACTIVATION_UID).deleteMany({})
     await setPin('default', null)
   })
 
@@ -299,7 +299,7 @@ describe('the themes routes', () => {
   })
 
   it('answers in pages the newest draft of each page type of the site', async () => {
-    const guides = strapi.documents('api::guide.guide' as UID.ContentType)
+    const guides = strapi.documents('api::guide.guide')
     const { documentId: siteId } = await siteRow('default')
     const { documentId: shopId } = await siteRow('shop')
     const make = async (title: string, pageType: string, site: string) =>
@@ -409,7 +409,7 @@ describe('the themes routes', () => {
     expect((await logRows()).map(({ action }) => action)).toEqual(['activate', 'activate'])
 
     // The log is an internal type: hidden from the Content Manager and the Content-Type Builder, never exported.
-    const schema = strapi.contentType(THEME_ACTIVATION_UID as UID.ContentType)
+    const schema = strapi.contentType(THEME_ACTIVATION_UID)
     expect(schema.pluginOptions?.['content-manager']).toEqual({ visible: false })
     expect(schema.pluginOptions?.['content-type-builder']).toEqual({ visible: false })
     expect(schema.pluginOptions?.micelio).toMatchObject({ export: 'never', siteScoped: true })
@@ -1050,7 +1050,7 @@ describe('the themes routes', () => {
       ['a role with the permission', data.token],
     ] as const) {
       await setPin('default', { themeId: 'bogota', installed: [] })
-      await strapi.db.query(THEME_ACTIVATION_UID as UID.ContentType).deleteMany({})
+      await strapi.db.query(THEME_ACTIVATION_UID).deleteMany({})
       for (const [action, body] of requests) {
         expect((await send(token, action, body)).status, `${caller}, ${action}`).toBe(200)
       }

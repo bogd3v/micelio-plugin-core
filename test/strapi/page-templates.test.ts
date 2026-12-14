@@ -166,7 +166,7 @@ describe('page templates', () => {
   beforeAll(async () => {
     strapi = await setupStrapi()
     base = `http://127.0.0.1:${(strapi.server.httpServer.address() as AddressInfo).port}`
-    const siteService = strapi.documents(SITE_UID as UID.ContentType)
+    const siteService = strapi.documents(SITE_UID)
     site = (await siteService.findFirst({ filters: { slug: 'default' } }))!.documentId
     await siteService.create({ data: { name: 'Other', slug: 'other', modules: {} } as never })
     // A second locale (#153), made before any request: creating one resets the connections already

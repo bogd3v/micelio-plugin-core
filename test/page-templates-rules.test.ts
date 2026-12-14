@@ -45,7 +45,7 @@ const COMPONENTS: Record<string, Record<string, object>> = {
   'shared.table-column': { label: { type: 'string' } },
   'shared.table-row': { cells: { type: 'json' } },
 }
-const attributesOf: AttributesOf = (component) => COMPONENTS[component] as never
+const attributesOf: AttributesOf = (component) => COMPONENTS[component]
 
 describe('what a template keeps of a block', () => {
   const stored = {
@@ -150,8 +150,10 @@ describe('what a template keeps of a block', () => {
       'section.feature-grid': { blockId: { type: 'string' } },
       'section.feature-item': { itemId: { type: 'string' } },
     }
-    const withIds: AttributesOf = (component) =>
-      ({ ...COMPONENTS[component], ...ids[component as keyof typeof ids] }) as never
+    const withIds: AttributesOf = (component) => ({
+      ...COMPONENTS[component],
+      ...ids[component as keyof typeof ids],
+    })
     const kept = shapeContent(withIds, 'section.feature-grid', entry, 'sample')
     expect(kept).toEqual({ title: 'Why', items: [{ title: 'Fast' }] })
     expect(

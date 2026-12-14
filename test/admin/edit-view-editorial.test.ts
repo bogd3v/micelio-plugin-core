@@ -36,7 +36,7 @@ describe('the editorial panel in the edit view', () => {
   let adminId = 0
   const contexts: BrowserContext[] = []
 
-  const memos = () => strapi.documents(MEMO_UID as UID.ContentType)
+  const memos = () => strapi.documents(MEMO_UID)
 
   async function seeded(title: string): Promise<string> {
     const created = await memos().create({
@@ -236,7 +236,7 @@ describe('the editorial panel in the edit view', () => {
 
   it('shows a refused transition as a notification', async () => {
     const documentId = await seeded('Refused memo')
-    const sites = strapi.documents(SITE_UID as UID.ContentType)
+    const sites = strapi.documents(SITE_UID)
     // The site's policy leaves the super admin out; the panel still offers the button.
     await sites.update({
       documentId: siteDocumentId,
@@ -304,7 +304,7 @@ describe('the editorial panel in the edit view', () => {
 
   /** Runs `work` with the site's `timezone` set, and puts the old one back. */
   async function withSiteZone(timezone: string | null, work: () => Promise<void>): Promise<void> {
-    const sites = strapi.documents(SITE_UID as UID.ContentType)
+    const sites = strapi.documents(SITE_UID)
     const before = (
       (await sites.findOne({ documentId: siteDocumentId })) as unknown as {
         timezone: string | null
@@ -343,7 +343,7 @@ describe('the editorial panel in the edit view', () => {
     const role = (await strapi.service('admin::role').create({ name: code, code })) as {
       id: number
     }
-    const fields = Object.keys(strapi.contentType(MEMO_UID as UID.ContentType).attributes)
+    const fields = Object.keys(strapi.contentType(MEMO_UID).attributes)
     await strapi.service('admin::role').addPermissions(
       role.id,
       ['read', 'update'].map((action) => ({
@@ -353,7 +353,7 @@ describe('the editorial panel in the edit view', () => {
         properties: { fields },
       }))
     )
-    const sites = strapi.documents(SITE_UID as UID.ContentType)
+    const sites = strapi.documents(SITE_UID)
     // The site has a zone, and the role is on the policy for scheduling, but it cannot read the Site.
     await sites.update({
       documentId: siteDocumentId,

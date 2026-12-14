@@ -7,12 +7,7 @@ import {
   BLOCKS_MANAGE_PERMISSION,
   BLOCKS_READ_PERMISSION,
 } from '../constants/blocks'
-import type {
-  BlockSettingInput,
-  BlockSettingsService,
-  BlockSite,
-  PageReader,
-} from '../services/block-settings'
+import type { BlockSettingsService, BlockSite, PageReader } from '../services/block-settings'
 import { sendProblem } from '../utils/problem'
 
 interface UserAbility {
@@ -36,7 +31,7 @@ const FIELDS = ['enabled', 'allowedPageTypes', 'defaultOptions', 'labels'] as co
  * checks that guard every write to them guard these routes too.
  */
 export default ({ strapi }: { strapi: Core.Strapi }): Record<Action, Handler> => {
-  const settings = () => strapi.plugin('micelio').service('blockSettings') as BlockSettingsService
+  const settings = () => strapi.plugin('micelio').service<BlockSettingsService>('blockSettings')
 
   function refuse(ctx: Context, status: number, title: string, code: string, detail: string) {
     sendProblem(ctx, { type: 'about:blank', title, status, detail, code })
@@ -149,7 +144,7 @@ export default ({ strapi }: { strapi: Core.Strapi }): Record<Action, Handler> =>
             `The body takes ${FIELDS.join(', ')}${unknown ? `, not "${unknown}"` : ''}`
           )
         }
-        ctx.body = { data: await settings().save(site, blockOf(ctx), sent as BlockSettingInput) }
+        ctx.body = { data: await settings().save(site, blockOf(ctx), sent) }
       }),
 
     reset: (ctx) =>

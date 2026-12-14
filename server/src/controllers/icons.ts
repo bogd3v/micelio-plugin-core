@@ -25,9 +25,7 @@ export default ({ strapi }: { strapi: Core.Strapi }): { find(ctx: Context): Prom
     const { site: slug, q, name, category, locale, limit, offset } = ctx.query
     let site: string | undefined
     if (slug !== undefined) {
-      const blockSettings = strapi
-        .plugin('micelio')
-        .service('blockSettings') as BlockSettingsService
+      const blockSettings = strapi.plugin('micelio').service<BlockSettingsService>('blockSettings')
       const found = await blockSettings.siteOf(String(slug))
       if (!found) {
         sendProblem(ctx, {
@@ -48,7 +46,7 @@ export default ({ strapi }: { strapi: Core.Strapi }): { find(ctx: Context): Prom
         withoutUndefined({
           q: text(q),
           name: text(name),
-          aliases: (strapi.plugin('micelio').service('icons') as IconsService).catalogue.aliases,
+          aliases: strapi.plugin('micelio').service<IconsService>('icons').catalogue.aliases,
           category: text(category),
           locale: locale === 'es' ? 'es' : 'en',
           limit: whole(limit),

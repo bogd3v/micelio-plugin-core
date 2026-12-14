@@ -15,7 +15,7 @@ type Handler = (ctx: Context) => Promise<void>
  * configuration, only versions, modes and counts (`docs/api.md`).
  */
 export default ({ strapi }: { strapi: Core.Strapi }): Record<'find' | 'refresh', Handler> => {
-  const about = () => strapi.plugin('micelio').service('about') as AboutService
+  const about = () => strapi.plugin('micelio').service<AboutService>('about')
   const limiter = createRateLimiter(REFRESH_LIMIT, REFRESH_WINDOW_SECONDS)
   return {
     async find(ctx) {

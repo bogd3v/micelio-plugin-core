@@ -20,7 +20,7 @@ describe('site scoping', () => {
   let defaultSite: string
   let otherSite: string
 
-  const sites = () => strapi.documents(SITE_UID as UID.ContentType)
+  const sites = () => strapi.documents<UID.ContentType>(SITE_UID)
   const notes = () => strapi.documents(NOTE_UID)
 
   async function request(path: string, init: RequestInit = {}): Promise<Response> {

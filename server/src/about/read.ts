@@ -1,4 +1,4 @@
-import type { Core, UID } from '@strapi/strapi'
+import type { Core } from '@strapi/strapi'
 import packageJson from '../../../package.json'
 import { BLOCKS } from '../../../contract/blocks'
 import { EDITORIAL_ATTRIBUTE } from '../constants/editorial'
@@ -99,7 +99,7 @@ export async function readAbout(
 
 /** The default site's theme pin; `null` when the site has none. */
 async function defaultTheme(strapi: Core.Strapi): Promise<AboutReport['theme']> {
-  const rows = (await strapi.db.query(SITE_UID as UID.ContentType).findMany({
+  const rows = (await strapi.db.query(SITE_UID).findMany({
     select: ['documentId', 'slug', 'isDefault'],
     where: { isDefault: true },
     populate: { theme: true },
@@ -112,7 +112,7 @@ async function diagnosticsOf(
   strapi: Core.Strapi,
   report: Omit<AboutReport, 'diagnostics'>
 ): Promise<string> {
-  const rows = (await strapi.db.query(SITE_UID as UID.ContentType).findMany({
+  const rows = (await strapi.db.query(SITE_UID).findMany({
     select: ['documentId', 'slug', 'isDefault'],
     populate: { modules: true, theme: true },
   })) as SiteRow[]
@@ -155,7 +155,7 @@ async function countInReview(strapi: Core.Strapi): Promise<number> {
   for (const [uid, schema] of Object.entries(strapi.contentTypes)) {
     if (!isEditorial(schema)) continue
     try {
-      total += await strapi.db.query(uid as UID.ContentType).count({
+      total += await strapi.db.query(uid).count({
         where: { [EDITORIAL_ATTRIBUTE]: { state: 'in_review' }, publishedAt: { $null: true } },
       })
     } catch (error) {
@@ -170,8 +170,9 @@ async function databaseOf(strapi: Core.Strapi): Promise<string> {
   try {
     const sql =
       client === 'postgres' ? 'select version() as version' : 'select sqlite_version() as version'
-    const result = (await strapi.db.connection.raw(sql)) as
+    const result = await strapi.db.connection.raw<
       { rows?: { version: string }[] } | { version: string }[]
+    >(sql)
     const row = Array.isArray(result) ? result[0] : result.rows?.[0]
     // PostgreSQL answers a sentence ("PostgreSQL 16.4 on …"): only the number is a version.
     const version = /\d+(?:\.\d+)*/.exec(row?.version ?? '')?.[0]

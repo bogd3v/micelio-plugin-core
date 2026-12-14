@@ -82,7 +82,7 @@ describe('the SEO fields at save and at send to review', () => {
       documentId: string
     }
     site = found.documentId
-    await strapi.documents('plugin::micelio.site' as UID.ContentType).update({
+    await strapi.documents('plugin::micelio.site').update({
       documentId: site,
       data: { name: 'Demo site' } as never,
     })
@@ -229,8 +229,8 @@ describe('the SEO fields at save and at send to review', () => {
     // A write that is not a save of the page (a restore, a script) leaves the fields empty.
     const stored = await seoOf(documentId)
     await strapi.db
-      .query('shared.seo' as never)
-      .update({ where: { id: stored!.id }, data: { metaDescription: null } } as never)
+      .query('shared.seo')
+      .update({ where: { id: stored!.id }, data: { metaDescription: null } })
     const published = await strapi
       .plugin('micelio')
       .service('transitions')
@@ -274,10 +274,10 @@ describe('the SEO fields at save and at send to review', () => {
     const documentId = await newLeaflet({ sections: [] })
     // Wipe what the save derived, as a page that was saved before the plugin has none.
     const stored = await seoOf(documentId)
-    await strapi.db.query('shared.seo' as never).update({
+    await strapi.db.query('shared.seo').update({
       where: { id: stored!.id },
       data: { metaTitle: null, metaDescription: null },
-    } as never)
+    })
     const answer = await move(documentId, 'in_review')
     expect(answer.body.problems?.map((problem) => problem.code)).toEqual([
       'metaTitleMissing',
@@ -397,10 +397,10 @@ describe('the SEO fields at save and at send to review', () => {
       expect((await seoOf(both))?.metaImage?.id).toBe(image)
       // A later save of another field reads the hero the draft stores, with its background populated.
       const stored = await seoOf(both)
-      await strapi.db.query('shared.seo' as never).update({
+      await strapi.db.query('shared.seo').update({
         where: { id: stored!.id },
         data: { metaImage: null },
-      } as never)
+      })
       expect((await seoOf(both))?.metaImage).toBeNull()
       await leaflets().update({ documentId: both, locale: 'en', data: { title: 'Again' } as never })
       expect((await seoOf(both))?.metaImage?.id).toBe(image)
@@ -425,10 +425,10 @@ describe('the SEO fields at save and at send to review', () => {
     it('does not run for a save that names none of the title, the seo and the zones', async () => {
       const documentId = await newLeaflet({ sections: [] })
       const stored = await seoOf(documentId)
-      await strapi.db.query('shared.seo' as never).update({
+      await strapi.db.query('shared.seo').update({
         where: { id: stored!.id },
         data: { metaTitle: null },
-      } as never)
+      })
       await leaflets().update({
         documentId,
         locale: 'en',

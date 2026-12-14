@@ -372,7 +372,7 @@ describe('editorial transitions', () => {
     })
 
     it("honours a site's policy that removes the transition for a role", async () => {
-      const sites = strapi.documents(SITE_UID as UID.ContentType)
+      const sites = strapi.documents<UID.ContentType>(SITE_UID)
       await sites.update({
         documentId: site,
         data: { editorialPolicy: { 'published->published': ['strapi-super-admin'] } },
@@ -389,7 +389,7 @@ describe('editorial transitions', () => {
     })
 
     it("does not let a site's policy replace the Strapi publish permission", async () => {
-      const sites = strapi.documents(SITE_UID as UID.ContentType)
+      const sites = strapi.documents<UID.ContentType>(SITE_UID)
       await sites.update({
         documentId: site,
         data: { editorialPolicy: { 'published->published': ['strapi-author'] } },

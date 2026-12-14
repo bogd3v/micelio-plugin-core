@@ -96,10 +96,7 @@ async function source(
   if (!model) throw invalid('uid', `There is no content type ${request.uid}`)
   const attributesOf = attributesOfHost(strapi)
   const populate = {
-    ...populateOf(
-      model.attributes,
-      (component) => attributesOf(component) as Record<string, unknown> | undefined
-    ),
+    ...populateOf(model.attributes, (component) => attributesOf(component)),
     [SITE_ATTRIBUTE]: { fields: ['documentId'] },
   }
   const draft = (await strapi.documents(uid).findOne({

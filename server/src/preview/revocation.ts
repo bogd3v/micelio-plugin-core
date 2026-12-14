@@ -27,7 +27,7 @@ export function registerPreviewRevocation(strapi: Core.Strapi): void {
     const id = (ctx.state as { user?: { id?: unknown } }).user?.id
     if (typeof id !== 'number') return
     try {
-      await (strapi.plugin('micelio').service('preview') as PreviewService).revoke(id)
+      await strapi.plugin('micelio').service<PreviewService>('preview').revoke(id)
     } catch (error) {
       strapi.log.error(
         `micelio: revoking the preview credentials of an admin user failed: ${String(error)}`

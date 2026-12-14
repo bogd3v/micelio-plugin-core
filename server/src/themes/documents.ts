@@ -270,7 +270,7 @@ async function record(
     ...added.map((pin) => ({ action: 'add', pinBefore: EMPTY_PIN, pinAfter: pin, pin })),
   ]
   for (const { pin, ...change } of changes) {
-    await strapi.db.query(THEME_ACTIVATION_UID as UID.ContentType).create({
+    await strapi.db.query(THEME_ACTIVATION_UID).create({
       data: { ...change, adminUserId, site: site.id },
     })
     strapi.log.info(

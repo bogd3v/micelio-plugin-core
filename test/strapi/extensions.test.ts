@@ -1,7 +1,7 @@
 import { Readable } from 'node:stream'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { AddressInfo } from 'node:net'
-import type { Core, UID } from '@strapi/strapi'
+import type { Core } from '@strapi/strapi'
 import { SITE_UID } from '../../server/src/constants/site'
 import { STATUS_REFRESH_JOB } from '../../server/src/constants/extensions'
 import { ensureSiteSections } from '../../server/src/extensions/site-sections'
@@ -37,9 +37,9 @@ describe('the extension points', () => {
   let base: string
   const tokens = {} as Record<Role, string>
 
-  const extensions = () => strapi.plugin('micelio').service('extensions') as ExtensionRegistry
-  const store = () => strapi.plugin('extension-fixture').service('store') as FixtureStore
-  const sites = () => strapi.documents(SITE_UID as UID.ContentType)
+  const extensions = () => strapi.plugin('micelio').service<ExtensionRegistry>('extensions')
+  const store = () => strapi.plugin('extension-fixture').service<FixtureStore>('store')
+  const sites = () => strapi.documents(SITE_UID)
 
   async function createUser(role: Role, permissions: object[] | 'super'): Promise<void> {
     const roles = strapi.service('admin::role')
@@ -213,7 +213,7 @@ describe('the extension points', () => {
       const created = await sites().create({
         data: { name: 'Blog', slug: 'blog', hosts: ['blog.example.com'], modules: {} } as never,
       })
-      const row = (await strapi.db.query(SITE_UID as UID.ContentType).findOne({
+      const row = (await strapi.db.query(SITE_UID).findOne({
         where: { documentId: created.documentId },
         populate: { [SECTION]: true },
       })) as Record<string, { handle: string } | null>
@@ -222,7 +222,7 @@ describe('the extension points', () => {
       const given = await sites().create({
         data: { name: 'Shop', slug: 'shop', modules: {}, [SECTION]: { handle: '@shop' } } as never,
       })
-      const kept = (await strapi.db.query(SITE_UID as UID.ContentType).findOne({
+      const kept = (await strapi.db.query(SITE_UID).findOne({
         where: { documentId: given.documentId },
         populate: { [SECTION]: true },
       })) as Record<string, { handle: string } | null>
@@ -230,7 +230,7 @@ describe('the extension points', () => {
     })
 
     it('gives the sites that have none an instance at boot, and only once', async () => {
-      await strapi.db.query(SITE_UID as UID.ContentType).create({
+      await strapi.db.query(SITE_UID).create({
         data: {
           name: 'Old',
           slug: 'old',

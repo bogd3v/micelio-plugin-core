@@ -1,4 +1,4 @@
-import type { Core, Modules, UID } from '@strapi/strapi'
+import type { Core, Modules } from '@strapi/strapi'
 import { findMissingConsent } from './rules'
 
 /** The actions that write `data`; `clone` takes it too (the Content Manager's duplicate). */
@@ -25,7 +25,7 @@ export function newsletterConsentDocuments(
     const data = (context.params as Params).data
     const result = await next()
     if (data) {
-      const attributes = strapi.contentType(context.uid as UID.ContentType).attributes
+      const attributes = strapi.contentType(context.uid).attributes
       const zones: Record<string, unknown[]> = {}
       for (const [name, attribute] of Object.entries(attributes)) {
         const zone = data[name]

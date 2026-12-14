@@ -23,7 +23,7 @@ describe('the redirects of a page whose published slug changes', () => {
   let actor: { kind: 'user'; id: number; roles: string[] }
   const guides = () => strapi.documents(GUIDE)
   const redirects = () => strapi.documents(REDIRECTS)
-  const transitions = () => strapi.plugin('micelio').service('transitions') as TransitionsService
+  const transitions = () => strapi.plugin('micelio').service<TransitionsService>('transitions')
 
   const move = (documentId: string, to: 'in_review' | 'published' | 'draft') =>
     transitions().perform({ uid: GUIDE, documentId, locale: 'en', to, actor })
@@ -136,7 +136,7 @@ describe('the redirects of a page whose published slug changes', () => {
     const memo = await strapi
       .documents(MEMO)
       .create({ data: { title: 'A memo', slug: 'one', site } })
-    const transitions = strapi.plugin('micelio').service('transitions') as TransitionsService
+    const transitions = strapi.plugin('micelio').service<TransitionsService>('transitions')
     const perform = (to: 'in_review' | 'published') =>
       transitions.perform({ uid: MEMO, documentId: memo.documentId, to, actor })
     await perform('in_review')

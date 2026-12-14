@@ -16,9 +16,9 @@ const SITE_LOCALES = ['en', 'es']
 export async function ensureDefaultSite(strapi: Core.Strapi): Promise<boolean> {
   if ((await strapi.db.query(SITE_UID).count()) > 0) return false
 
-  const locales = strapi.plugin('i18n').service('locales') as {
+  const locales = strapi.plugin('i18n').service<{
     getDefaultLocale: () => Promise<string>
-  }
+  }>('locales')
   const locale = await locales.getDefaultLocale()
   await strapi.documents(SITE_UID as UID.ContentType).create({
     locale,

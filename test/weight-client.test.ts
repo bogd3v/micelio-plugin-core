@@ -47,7 +47,7 @@ function deps(...answers: (Response | Error)[]) {
       grants.push(`grant-${grants.length + 1}`)
       return grants.at(-1)!
     },
-    fetch: calls as unknown as typeof fetch,
+    fetch: calls,
     sleep: async (ms) => {
       waits.push(ms)
     },

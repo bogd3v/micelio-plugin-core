@@ -69,7 +69,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
  * create it in the request's locale.
  */
 export default ({ strapi }: { strapi: Core.Strapi }): Record<Action, Handler> => {
-  const templates = () => strapi.plugin('micelio').service('pageTemplates') as PageTemplatesService
+  const templates = () => strapi.plugin('micelio').service<PageTemplatesService>('pageTemplates')
 
   function refuse(ctx: Context, status: number, code: string, detail: string, more = {}) {
     sendProblem(ctx, {
@@ -240,9 +240,9 @@ export default ({ strapi }: { strapi: Core.Strapi }): Record<Action, Handler> =>
       uid,
       documentId,
       locale: locale ?? undefined,
-      name: (name as string | undefined) ?? '',
-      description: description as string | undefined,
-      pageTypes: pageTypes as string[] | undefined,
+      name: name ?? '',
+      description: description,
+      pageTypes: pageTypes,
       scope,
       blocks: choices as TemplateRequest['blocks'],
       by: byOf(ctx),

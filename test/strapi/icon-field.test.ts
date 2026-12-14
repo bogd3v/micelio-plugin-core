@@ -101,11 +101,11 @@ describe('the micelio.icon custom field', () => {
     fetch(`${base}/micelio/icons${query}`, { headers: { Authorization: `Bearer ${adminToken}` } })
 
   it('is registered as plugin::micelio.icon, a string', () => {
-    const fields = (
-      strapi.get('custom-fields') as unknown as {
+    const fields = strapi
+      .get<{
         getAll(): Record<string, { name: string; type: string }>
-      }
-    ).getAll()
+      }>('custom-fields')
+      .getAll()
     expect(fields['plugin::micelio.icon']).toMatchObject({ name: 'icon', type: 'string' })
   })
 
@@ -174,9 +174,9 @@ describe('the micelio.icon custom field', () => {
   })
 
   it('accepts an alias and stores it as written', async () => {
-    const service = strapi.plugin('micelio').service('icons') as {
+    const service = strapi.plugin('micelio').service<{
       setAliasForTests(alias: string, name: string | undefined): void
-    }
+    }>('icons')
     // The pin has no rename yet (`ICON_ALIASES`): add the one a later pin would carry.
     service.setAliasForTests('old-bolt', 'bolt')
     try {
@@ -198,10 +198,10 @@ describe('the micelio.icon custom field', () => {
   })
 
   it('keeps the catalogue frozen and the alias hook for the suites', () => {
-    const service = strapi.plugin('micelio').service('icons') as {
+    const service = strapi.plugin('micelio').service<{
       catalogue: { aliases: Record<string, string> }
       setAliasForTests(alias: string, name: string | undefined): void
-    }
+    }>('icons')
     expect(Object.isFrozen(service.catalogue)).toBe(true)
     expect(Object.isFrozen(service.catalogue.aliases)).toBe(true)
     const environment = process.env.NODE_ENV

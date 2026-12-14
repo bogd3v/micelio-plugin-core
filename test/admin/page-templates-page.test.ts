@@ -38,8 +38,8 @@ describe('page templates page and Template tab', () => {
   let admins = 0
   const contexts: BrowserContext[] = []
   const guides = () => strapi.documents(GUIDE_UID)
-  const templates = () => strapi.documents(PAGE_TEMPLATE_UID as UID.ContentType)
-  const service = () => strapi.plugin('micelio').service('pageTemplates') as PageTemplatesService
+  const templates = () => strapi.documents(PAGE_TEMPLATE_UID)
+  const service = () => strapi.plugin('micelio').service<PageTemplatesService>('pageTemplates')
 
   async function newGuide(): Promise<string> {
     const created = await guides().create({
@@ -103,7 +103,7 @@ describe('page templates page and Template tab', () => {
     const { port } = strapi.server.httpServer.address() as AddressInfo
     base = `http://127.0.0.1:${port}`
     site = await startPreviewSite()
-    const sites = strapi.documents(SITE_UID as UID.ContentType)
+    const sites = strapi.documents(SITE_UID)
     const defaultSite = (await sites.findFirst()) as { documentId: string }
     siteDocumentId = defaultSite.documentId
     await sites.update({ documentId: siteDocumentId, data: { url: site.origin } as never })
@@ -123,7 +123,7 @@ describe('page templates page and Template tab', () => {
 
   afterEach(async () => {
     for (const context of contexts.splice(0)) await context.close()
-    await strapi.db.query(PAGE_TEMPLATE_UID as UID.ContentType).deleteMany({})
+    await strapi.db.query(PAGE_TEMPLATE_UID).deleteMany({})
   })
 
   afterAll(async () => {

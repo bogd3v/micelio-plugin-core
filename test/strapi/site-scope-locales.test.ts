@@ -21,7 +21,7 @@ describe('a new locale of a site-scoped document', () => {
   let otherSite: string
   let thirdSite: string
 
-  const sites = () => strapi.documents(SITE_UID as UID.ContentType)
+  const sites = () => strapi.documents(SITE_UID)
   const pages = () => strapi.documents(PAGE_UID)
   let counter = 0
 

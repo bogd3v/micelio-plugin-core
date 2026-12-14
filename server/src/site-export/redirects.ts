@@ -1,7 +1,7 @@
 // The redirects of a site in an archive (`docs/export-format.md`, "Redirects"): written from
 // `plugin::micelio.redirect`, which is not a content type of the archive, and read back by the
 // importer with the same-site path rule of the redirect itself.
-import type { Core, UID } from '@strapi/strapi'
+import type { Core } from '@strapi/strapi'
 import { REDIRECT_UID, SLUG_CHANGE_RULE } from '../constants/page-settings'
 import { SITE_ATTRIBUTE } from '../site-scope'
 import { isSitePath } from '../page-settings/redirects'
@@ -33,7 +33,7 @@ interface RedirectRow {
  * @param site - The `documentId` of the site.
  */
 export async function redirectsOf(strapi: Core.Strapi, site: string): Promise<RedirectEntry[]> {
-  const rows = (await strapi.db.query(REDIRECT_UID as UID.ContentType).findMany({
+  const rows = (await strapi.db.query(REDIRECT_UID).findMany({
     select: ['from', 'to', 'entryLocale'],
     where: { [SITE_ATTRIBUTE]: { documentId: site } },
   })) as RedirectRow[]
@@ -70,7 +70,7 @@ export async function importRedirects(
 ): Promise<RedirectsReport> {
   const report: RedirectsReport = { created: 0, existing: [], invalid: [] }
   if (entries.length === 0) return report
-  const redirects = strapi.documents(REDIRECT_UID as UID.ContentType)
+  const redirects = strapi.documents(REDIRECT_UID)
   const held = new Set((await redirectsOf(strapi, site)).map(keyOf))
   for (const entry of entries) {
     if (!isImportable(entry)) {

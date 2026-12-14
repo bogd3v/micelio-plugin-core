@@ -229,7 +229,7 @@ async function writeDocument(
 ): Promise<{ result: 'created' | 'replaced' | 'skipped'; pending: boolean }> {
   const isSite = type.uid === SITE_UID
   const documentId = isSite ? plan.site.documentId : document.documentId
-  const query = strapi.db.query(type.uid as UID.ContentType)
+  const query = strapi.db.query(type.uid)
   const { rows, desired, result } = await inspectDocument(strapi, plan, type, document, shaOf)
   const isDraftOnly = inspectDraftOnly(plan, type)
   if (result === 'skipped') return { result, pending: false }

@@ -72,10 +72,10 @@ describe('the ids of blocks and items, at save', () => {
   it('a block saved without a blockId gets one unique in its zone', async () => {
     const sections: Block[] = [
       grid('One'),
-      { __component: RICH, blockId: 'taken' } as Block,
+      { __component: RICH, blockId: 'taken' },
       grid('Two'),
       // The same id written twice in one zone: the second gets another.
-      { __component: RICH, blockId: 'taken' } as Block,
+      { __component: RICH, blockId: 'taken' },
     ]
     const blocks = await stored(await save('POST', '', sections))
     expect(blocks).toHaveLength(4)

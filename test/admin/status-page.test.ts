@@ -145,7 +145,7 @@ describe('the status page in the admin', () => {
     const blogOrigin = blogStub.origin
     const docsOrigin = docsStub.origin
     await Promise.all([blogStub.close(), docsStub.close()])
-    const sites = strapi.documents(SITE_UID as UID.ContentType)
+    const sites = strapi.documents(SITE_UID)
     for (const [slug, url] of [
       ['blog', blogOrigin],
       ['docs', docsOrigin],
@@ -327,7 +327,7 @@ describe('the status page in the admin', () => {
       'FrontendNoneThe default site has no URL, so no frontend is connected.'
     )
     // Give it the URL of the frontend that answers, and read the page again.
-    const sitesService = strapi.documents(SITE_UID as UID.ContentType)
+    const sitesService = strapi.documents(SITE_UID)
     const defaultDocument = elementAt(
       await sitesService.findMany({ filters: { isDefault: true } }),
       0
@@ -517,7 +517,7 @@ describe('the status page in the admin', () => {
 
   it('shows the four stat cards at one height, each value and note on one line, at 1280 px wide with a frontend that reports no version', async () => {
     const quiet = await startFrontend()
-    const sitesService = strapi.documents(SITE_UID as UID.ContentType)
+    const sitesService = strapi.documents(SITE_UID)
     const defaultDocument = elementAt(
       await sitesService.findMany({ filters: { isDefault: true } }),
       0
@@ -567,7 +567,7 @@ describe('the status page in the admin', () => {
   })
 
   it("shows the frontend's health with a dot in its tone", async () => {
-    const sitesService = strapi.documents(SITE_UID as UID.ContentType)
+    const sitesService = strapi.documents(SITE_UID)
     const defaultDocument = elementAt(
       await sitesService.findMany({ filters: { isDefault: true } }),
       0

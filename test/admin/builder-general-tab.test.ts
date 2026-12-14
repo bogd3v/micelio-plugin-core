@@ -31,7 +31,7 @@ describe('the General tab of the page settings in the builder', () => {
   let actor: { kind: 'user'; id: number; roles: string[] }
   const contexts: BrowserContext[] = []
   const guides = () => strapi.documents(GUIDE_UID)
-  const redirects = () => strapi.documents(REDIRECT_UID as UID.ContentType)
+  const redirects = () => strapi.documents(REDIRECT_UID)
 
   const builderPath = (uid: string, documentId: string) =>
     `${base}/admin/plugins/micelio/builder/${uid}/${documentId}`
@@ -51,7 +51,7 @@ describe('the General tab of the page settings in the builder', () => {
   }
 
   const move = (documentId: string, to: 'in_review' | 'published') =>
-    (strapi.plugin('micelio').service('transitions') as TransitionsService).perform({
+    strapi.plugin('micelio').service<TransitionsService>('transitions').perform({
       uid: GUIDE_UID,
       documentId,
       locale: 'en',
@@ -144,7 +144,7 @@ describe('the General tab of the page settings in the builder', () => {
     const { port } = strapi.server.httpServer.address() as AddressInfo
     base = `http://127.0.0.1:${port}`
     site = await startPreviewSite()
-    const sites = strapi.documents(SITE_UID as UID.ContentType)
+    const sites = strapi.documents(SITE_UID)
     const defaultSite = (await sites.findFirst()) as { documentId: string }
     siteDocumentId = defaultSite.documentId
     await sites.update({ documentId: siteDocumentId, data: { url: site.origin } as never })
@@ -430,7 +430,7 @@ describe('the General tab of the page settings in the builder', () => {
         permission(
           'plugin::content-manager.explorer.read',
           SITE_UID,
-          Object.keys(strapi.contentType(SITE_UID as UID.ContentType).attributes)
+          Object.keys(strapi.contentType(SITE_UID).attributes)
         ),
         ...(options.canUpdate
           ? [permission('plugin::content-manager.explorer.update', GUIDE_UID, fields)]

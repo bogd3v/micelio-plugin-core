@@ -18,8 +18,7 @@ export async function findSampleTextIn(
 ): Promise<(SampleTextFound & { zone: string })[]> {
   const model = strapi.contentType(target.uid)
   if (!hasPageSettings(model)) return []
-  const attributesOf: AttributesOf = (uid) =>
-    strapi.components[uid as UID.Component]?.attributes as ReturnType<AttributesOf>
+  const attributesOf: AttributesOf = (uid) => strapi.components[uid as UID.Component]?.attributes
   const draft = (await strapi.documents(target.uid).findOne({
     documentId: target.documentId,
     locale: target.locale ?? undefined,

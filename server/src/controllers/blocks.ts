@@ -23,7 +23,7 @@ export default ({ strapi }: { strapi: Core.Strapi }): { find(ctx: Context): Prom
       }
       return
     }
-    const blockSettings = strapi.plugin('micelio').service('blockSettings') as BlockSettingsService
+    const blockSettings = strapi.plugin('micelio').service<BlockSettingsService>('blockSettings')
     const site = await blockSettings.siteOf(String(slug))
     if (!site) {
       sendProblem(ctx, {

@@ -20,7 +20,7 @@ export type SiteCounts = Pick<
  * @returns `null` when no site has the slug.
  */
 export async function countSite(strapi: Core.Strapi, slug: string): Promise<SiteCounts | null> {
-  const sites = (await strapi.db.query(SITE_UID as UID.ContentType).findMany({
+  const sites = (await strapi.db.query(SITE_UID).findMany({
     where: { slug },
     select: ['documentId'],
   })) as { documentId: string }[]

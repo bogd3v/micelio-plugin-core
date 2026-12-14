@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
-import type { Core, Modules, UID } from '@strapi/strapi'
+import type { Core, Modules } from '@strapi/strapi'
 import { TEMPLATE_FIXED_ATTRIBUTE } from '../constants/page-settings'
 import { hasPageSettings } from '../page-settings'
 import type { FixedMark } from '../types/page-templates'
@@ -39,13 +39,13 @@ export function templateFixedDocuments(
     const params = context.params as Params
     const { data, documentId } = params
     if (context.action !== 'update' || !data || !documentId || own.getStore()) return next()
-    const model = strapi.contentType(context.uid as UID.ContentType)
+    const model = strapi.contentType(context.uid)
     if (!hasPageSettings(model)) return next()
     const zones = Object.entries(model.attributes as Record<string, { type?: string }>)
       .filter(([name, attribute]) => attribute.type === 'dynamiczone' && Array.isArray(data[name]))
       .map(([name]) => name)
     if (zones.length === 0) return next()
-    const stored = (await strapi.documents(context.uid as UID.ContentType).findOne({
+    const stored = (await strapi.documents(context.uid).findOne({
       documentId,
       locale: params.locale as string | undefined,
       status: 'draft',

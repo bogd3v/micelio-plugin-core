@@ -23,11 +23,10 @@ describe('the hooks API', () => {
   let EDITOR: Actor
 
   const articles = () => strapi.documents(ARTICLE_UID)
-  const transitions = () => strapi.plugin('micelio').service('transitions') as TransitionsService
+  const transitions = () => strapi.plugin('micelio').service<TransitionsService>('transitions')
   const hooks = () => (strapi.plugin('micelio') as unknown as { hooks: MicelioHooks }).hooks
   // What the fixture plugin (test/strapi/app/src/plugins/hook-recorder/) received.
-  const calls = () =>
-    (strapi.plugin('hook-recorder').service('recorder') as { calls: Call[] }).calls
+  const calls = () => strapi.plugin('hook-recorder').service<{ calls: Call[] }>('recorder').calls
 
   async function draftArticle(): Promise<string> {
     const { documentId } = await articles().create({ data: { title: 'hooked', site } } as never)

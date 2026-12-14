@@ -1,7 +1,7 @@
 import { BLOCKS, optionsOf, type Block, type SiteModule } from '../../../contract/blocks'
 import { LABEL_LOCALES, LABEL_MAX_LENGTH } from '../constants/blocks'
 import type { BudgetsConfig } from '../config'
-import type { BlockLabels, BlockSetting, MergedOption } from '../types/blocks'
+import type { BlockSetting, MergedOption } from '../types/blocks'
 import type { BlockNotAllowedViolation } from './error'
 import type { BlockOptionViolation } from '../block-options/rules'
 
@@ -113,7 +113,7 @@ export function settingOf(blockId: string, row: Record<string, unknown> | undefi
         const text = labels[locale]
         return typeof text === 'string' && text.trim() !== '' ? [[locale, text.trim()]] : []
       })
-    ) as BlockLabels,
+    ),
   }
 }
 

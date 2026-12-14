@@ -50,7 +50,7 @@ export default ({ strapi }: { strapi: Core.Strapi }): ReusableBlocksController =
       })
       return
     }
-    const service = strapi.plugin('micelio').service('reusableBlocks') as ReusableBlocksService
+    const service = strapi.plugin('micelio').service<ReusableBlocksService>('reusableBlocks')
     const pages = await service.usedOn(
       withoutUndefined({ documentId: String(ctx.params.documentId), locale })
     )

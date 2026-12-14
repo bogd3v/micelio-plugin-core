@@ -71,7 +71,7 @@ export function useBuilderSession(): BuilderSession {
     const { port } = strapi.server.httpServer.address() as AddressInfo
     base = `http://127.0.0.1:${port}`
     site = await startPreviewSite()
-    const sites = strapi.documents(SITE_UID as UID.ContentType)
+    const sites = strapi.documents(SITE_UID)
     siteDocumentId = ((await sites.findFirst()) as { documentId: string }).documentId
     await sites.update({ documentId: siteDocumentId, data: { url: site.origin } as never })
     const apiToken = (await strapi.service('admin::api-token').create({
@@ -199,9 +199,9 @@ export async function violationsOf(page: Page): Promise<unknown[]> {
 
 /** The accessible text of the element that has focus, or its tag. */
 export const focused = (page: Page): Promise<string> =>
-  page.evaluate(
+  page.evaluate<string>(
     'document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.textContent?.trim() ?? document.activeElement?.tagName'
-  ) as Promise<string>
+  )
 
 /** Presses Tab until `isThere` holds of the element in focus; fails after `limit` presses. */
 export async function tabTo(page: Page, isThere: string, limit = 60): Promise<void> {
