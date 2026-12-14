@@ -1,6 +1,7 @@
-import type { Core, UID } from '@strapi/strapi'
+import type { Core, Schema, UID } from '@strapi/strapi'
 import { BLOCKS } from '../../../contract/blocks'
 import { findMissingAlternatives, type MissingAlternative } from './rules'
+import { withoutUndefined } from '../utils/without-undefined'
 
 type Attributes = Record<string, { type?: string; components?: string[] }>
 
@@ -13,7 +14,8 @@ function populatedFieldsOf(
   component: string,
   wanted: readonly string[]
 ): string[] {
-  const attributes = (strapi.components[component as UID.Component]?.attributes ?? {}) as Attributes
+  const components: Partial<Record<string, Schema.Component>> = { ...strapi.components }
+  const attributes: Attributes = components[component]?.attributes ?? {}
   return wanted.filter((name) => ['media', 'component'].includes(attributes[name]?.type ?? ''))
 }
 
@@ -52,12 +54,12 @@ export async function findMissingAlternativesIn(
       },
     ])
   )
-  const draft = (await strapi.documents(target.uid).findOne({
-    documentId: target.documentId,
-    locale: target.locale ?? undefined,
+  const found = await strapi.documents(target.uid).findOne({
+    ...withoutUndefined({ documentId: target.documentId, locale: target.locale ?? undefined }),
     status: 'draft',
     populate,
-  } as never)) as Record<string, unknown> | null
+  })
+  const draft: Record<string, unknown> | null = found
   return zones.flatMap(([name]) => {
     const zone = draft?.[name]
     return Array.isArray(zone)

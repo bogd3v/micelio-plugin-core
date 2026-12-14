@@ -15,12 +15,11 @@ export interface IconsService {
   setAliasForTests(alias: string, name: string | undefined): void
 }
 
-const freeze = (aliases: Record<string, string>): Readonly<IconCatalogue> =>
-  Object.freeze({
-    ...ICONS,
-    names: Object.freeze([...ICONS.names]) as string[],
-    aliases: Object.freeze(aliases),
-  })
+const freeze = (aliases: Record<string, string>): Readonly<IconCatalogue> => {
+  const names = [...ICONS.names]
+  Object.freeze(names)
+  return Object.freeze({ ...ICONS, names, aliases: Object.freeze(aliases) })
+}
 
 export default (_context: { strapi: Core.Strapi }): IconsService => {
   let current = freeze({ ...ICONS.aliases })

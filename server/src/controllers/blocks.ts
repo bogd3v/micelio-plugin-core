@@ -24,13 +24,15 @@ export default ({ strapi }: { strapi: Core.Strapi }): { find(ctx: Context): Prom
       return
     }
     const blockSettings = strapi.plugin('micelio').service<BlockSettingsService>('blockSettings')
-    const site = await blockSettings.siteOf(String(slug))
+    // Read again, not narrowed: `?site[]=a` reaches the lookup as `a`.
+    const named = String(ctx.query.site)
+    const site = await blockSettings.siteOf(named)
     if (!site) {
       sendProblem(ctx, {
         type: 'about:blank',
         title: 'Not Found',
         status: 404,
-        detail: `There is no site "${String(slug)}".`,
+        detail: `There is no site "${named}".`,
         code: 'unknownSite',
       })
       return

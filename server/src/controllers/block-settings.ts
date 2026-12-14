@@ -1,5 +1,5 @@
 import type { Core } from '@strapi/strapi'
-import type { Context } from 'koa'
+import type { Context, DefaultContext, DefaultState, ParameterizedContext } from 'koa'
 import { BlockOptionError, BLOCK_OPTION_INVALID } from '../block-options/error'
 import { BlockSettingError } from '../block-settings/error'
 import {
@@ -18,11 +18,30 @@ interface PermissionChecker {
   cannot: { read(entity: unknown, field?: string): boolean }
 }
 
-type Handler = (ctx: Context) => Promise<void>
+// What the admin's authentication and the routes of this controller put in the context.
+type AdminContext = ParameterizedContext<
+  DefaultState & { userAbility?: UserAbility },
+  DefaultContext & { params: { block?: string } }
+>
 
-type Action = 'sites' | 'find' | 'usage' | 'update' | 'reset'
+/**
+ * The handlers of the routes of the Block catalogue page.
+ *
+ * @public Part of the type of the server entry's default export: without `export` the build emits no
+ * `dist/server/src/index.d.ts` (TS4082), the types of `./strapi-server`.
+ */
+export interface BlockSettingsController {
+  sites(ctx: Context): Promise<void>
+  find(ctx: Context): Promise<void>
+  usage(ctx: Context): Promise<void>
+  update(ctx: Context): Promise<void>
+  reset(ctx: Context): Promise<void>
+}
 
 const FIELDS = ['enabled', 'allowedPageTypes', 'defaultOptions', 'labels'] as const
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /**
  * The routes of the Block catalogue page (`docs/api.md`): reading the page needs
@@ -30,15 +49,15 @@ const FIELDS = ['enabled', 'allowedPageTypes', 'defaultOptions', 'labels'] as co
  * `plugin::micelio.blocks.manage`. The settings are written through the document service, so the
  * checks that guard every write to them guard these routes too.
  */
-export default ({ strapi }: { strapi: Core.Strapi }): Record<Action, Handler> => {
+export default ({ strapi }: { strapi: Core.Strapi }): BlockSettingsController => {
   const settings = () => strapi.plugin('micelio').service<BlockSettingsService>('blockSettings')
 
   function refuse(ctx: Context, status: number, title: string, code: string, detail: string) {
     sendProblem(ctx, { type: 'about:blank', title, status, detail, code })
   }
 
-  function isAllowed(ctx: Context, permission: string): boolean {
-    const ability = ctx.state.userAbility as UserAbility | undefined
+  function isAllowed(ctx: AdminContext, permission: string): boolean {
+    const ability = ctx.state.userAbility
     if (ability?.can(permission) === true) return true
     refuse(ctx, 403, 'Forbidden', 'blocksForbidden', `This needs the permission ${permission}.`)
     return false
@@ -46,7 +65,7 @@ export default ({ strapi }: { strapi: Core.Strapi }): Record<Action, Handler> =>
 
   /** Runs `work` for a caller with `permission`, on the site the request names. */
   async function guarded(
-    ctx: Context,
+    ctx: AdminContext,
     permission: string,
     work: (site: BlockSite) => Promise<void>
   ): Promise<void> {
@@ -93,21 +112,21 @@ export default ({ strapi }: { strapi: Core.Strapi }): Record<Action, Handler> =>
     }
   }
 
-  const blockOf = (ctx: Context): string => String(ctx.params.block)
+  const blockOf = (ctx: AdminContext): string => String(ctx.params.block)
 
   return {
-    async sites(ctx) {
+    async sites(ctx: AdminContext) {
       if (!isAllowed(ctx, BLOCKS_READ_PERMISSION)) return
       ctx.body = { data: await settings().sites() }
     },
 
-    find: (ctx) =>
+    find: (ctx: AdminContext) =>
       guarded(ctx, BLOCKS_READ_PERMISSION, async (site) => {
         ctx.set('Cache-Control', 'private, no-store')
         ctx.body = { data: await settings().view(site) }
       }),
 
-    usage: (ctx) =>
+    usage: (ctx: AdminContext) =>
       guarded(ctx, BLOCKS_READ_PERMISSION, async (site) => {
         ctx.set('Cache-Control', 'private, no-store')
         // A page is listed only when the caller may read it in the Content Manager (its type, its
@@ -119,8 +138,8 @@ export default ({ strapi }: { strapi: Core.Strapi }): Record<Action, Handler> =>
           if (!checker) {
             checker = strapi
               .plugin('content-manager')
-              .service('permission-checker')
-              .create({ userAbility: ctx.state.userAbility, model: uid }) as PermissionChecker
+              .service<{ create(options: object): PermissionChecker }>('permission-checker')
+              .create({ userAbility: ctx.state.userAbility, model: uid })
             checkers.set(uid, checker)
           }
           return !checker.cannot.read(row, field)
@@ -128,13 +147,10 @@ export default ({ strapi }: { strapi: Core.Strapi }): Record<Action, Handler> =>
         ctx.body = { data: await settings().usage(site, blockOf(ctx), canRead) }
       }),
 
-    update: (ctx) =>
+    update: (ctx: AdminContext) =>
       guarded(ctx, BLOCKS_MANAGE_PERMISSION, async (site) => {
         const body = ctx.request.body as unknown
-        const sent =
-          typeof body === 'object' && body !== null && !Array.isArray(body)
-            ? (body as Record<string, unknown>)
-            : undefined
+        const sent = isRecord(body) ? body : undefined
         const unknown = sent
           ? Object.keys(sent).find((key) => !(FIELDS as readonly string[]).includes(key))
           : ''
@@ -147,7 +163,7 @@ export default ({ strapi }: { strapi: Core.Strapi }): Record<Action, Handler> =>
         ctx.body = { data: await settings().save(site, blockOf(ctx), sent) }
       }),
 
-    reset: (ctx) =>
+    reset: (ctx: AdminContext) =>
       guarded(ctx, BLOCKS_MANAGE_PERMISSION, async (site) => {
         await settings().reset(site, blockOf(ctx))
         ctx.status = 204

@@ -13,12 +13,12 @@ export class SectionAnchorError extends errors.ValidationError {
   readonly violation: AnchorViolation
 
   constructor(violation: AnchorViolation) {
-    const { reason, zone, position, block, anchor, firstUse } = violation
+    const { zone, position, block, anchor } = violation
     const where = `The ${block} block at ${zone}.${position}`
     super(
-      reason === 'format'
+      violation.reason === 'format'
         ? `${where} has the anchor "${anchor}", which is not a kebab-case slug`
-        : `${where} has the anchor "${anchor}", which ${firstUse!.zone}.${firstUse!.position} already uses`,
+        : `${where} has the anchor "${anchor}", which ${violation.firstUse.zone}.${violation.firstUse.position} already uses`,
       { code: SECTION_ANCHOR_INVALID, ...violation }
     )
     this.violation = violation

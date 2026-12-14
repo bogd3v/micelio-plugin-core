@@ -17,6 +17,9 @@ export interface CellsViolation {
   columns: number
 }
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
 /** The length of a list, and none for anything that is not one. */
 function lengthOf(value: unknown): number {
   return Array.isArray(value) ? value.length : 0
@@ -37,15 +40,12 @@ export function findCellsViolation(
 ): CellsViolation | null {
   for (const [zone, components] of Object.entries(zones)) {
     for (const [position, component] of components.entries()) {
-      if (typeof component !== 'object' || component === null) continue
-      const content = component as Record<string, unknown>
+      if (!isRecord(component)) continue
+      const content = component
       if (content.__component !== BLOCK_COMPONENT || !Array.isArray(content.rows)) continue
       const columns = lengthOf(content.columns)
-      for (const [row, entry] of (content.rows as unknown[]).entries()) {
-        const cells =
-          typeof entry === 'object' && entry !== null
-            ? lengthOf((entry as Record<string, unknown>).cells)
-            : 0
+      for (const [row, entry] of content.rows.entries()) {
+        const cells = isRecord(entry) ? lengthOf(entry.cells) : 0
         if (cells !== columns) return { zone, position, block: 'table', row, cells, columns }
       }
     }

@@ -1,4 +1,5 @@
-import type { Core, UID } from '@strapi/strapi'
+import type { Core, Schema, UID } from '@strapi/strapi'
+import { z } from 'zod'
 import type { PluginConfig } from '../config'
 import { pageTypeOf } from '../budget/rules'
 import { BLOCKS } from '../../../contract/blocks'
@@ -8,6 +9,8 @@ import { BlockNotAllowedError } from './error'
 import type { BlockNotAllowedViolation } from './error'
 import { populateOf } from './populate'
 import { blockIdsIn, findBlockNotAllowed, settingOf } from './rules'
+import { readAs } from '../utils/shape'
+import { withoutUndefined } from '../utils/without-undefined'
 
 /** A write whose blocks {@link assertBlocksAllowed} checks. */
 export interface BlockWrite {
@@ -20,7 +23,7 @@ export interface BlockWrite {
   /** An `update` that moves the document to `site`: the whole page counts as added there. */
   movesSite?: boolean
   /** The site the document belongs to after the write. */
-  site: { documentId: string; slug: string }
+  site: { documentId: string; slug?: string | null | undefined }
   documentId?: string
   locale?: string
   data: Record<string, unknown>
@@ -31,13 +34,16 @@ export interface BlockWrite {
   modules?: unknown
 }
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
 /** The `modules` component of a site as stored; `undefined` when the site has none. */
 export async function modulesOf(strapi: Core.Strapi, siteDocumentId: string): Promise<unknown> {
-  const site = (await strapi.db.query(SITE_UID).findOne({
+  const site: unknown = await strapi.db.query(SITE_UID).findOne({
     where: { documentId: siteDocumentId },
     populate: { modules: true },
-  })) as { modules?: unknown } | null
-  return site?.modules
+  })
+  return isRecord(site) ? site.modules : undefined
 }
 
 /**
@@ -56,17 +62,18 @@ export async function findBlockNotAllowedIn(
   write: BlockWrite
 ): Promise<BlockNotAllowedViolation | null> {
   const model = strapi.contentType(write.uid)
-  const componentAttributes = (uid: string) =>
-    strapi.components[uid as UID.Component]?.attributes as Record<string, unknown> | undefined
+  const components: Partial<Record<string, Schema.Component>> = { ...strapi.components }
+  const componentAttributes = (uid: string): Record<string, unknown> | undefined =>
+    components[uid]?.attributes
   const documents = strapi.documents(write.uid)
   const populate = populateOf(model.attributes, componentAttributes)
   const readDrafts = async (locale: string | undefined) =>
-    (await documents.findMany({
+    documents.findMany({
       filters: { documentId: write.documentId },
       locale: locale ?? '*',
       status: 'draft',
       populate,
-    } as never)) as unknown as Record<string, unknown>[]
+    })
 
   // The pages the write leaves behind: each with the blocks it already holds (what an update
   // compares with) and the data checked against the site.
@@ -80,12 +87,12 @@ export async function findBlockNotAllowedIn(
       stored: null,
     }))
   } else if (write.documentId && write.action === 'update') {
-    const stored = (await documents.findOne({
+    const stored = await documents.findOne({
       documentId: write.documentId,
-      locale: write.locale,
+      ...withoutUndefined({ locale: write.locale }),
       status: 'draft',
       populate,
-    } as never)) as Record<string, unknown> | null
+    })
     // A page moved to another site is new there: all of its blocks count as added.
     pages = [
       write.movesSite
@@ -96,9 +103,11 @@ export async function findBlockNotAllowedIn(
   const sentOf = (data: Record<string, unknown>) =>
     blockIdsIn(model.attributes, data, componentAttributes)
   if (pages.every((page) => sentOf(page.data).length === 0)) return null
-  const rows = (await strapi.db.query(BLOCK_SETTING_UID).findMany({
+  const found: unknown = await strapi.db.query(BLOCK_SETTING_UID).findMany({
     where: { site: { documentId: write.site.documentId } },
-  })) as Record<string, unknown>[]
+  })
+  // `settingOf` takes the core's default for whatever a row does not hold.
+  const rows = readAs(z.array(z.looseObject({})), found, 'the block settings')
   // The site's modules are read only when a block of the write needs one.
   const needsModule = pages.some((page) =>
     sentOf(page.data).some((id) => BLOCKS.find((block) => block.id === id)?.module)
@@ -115,7 +124,7 @@ export async function findBlockNotAllowedIn(
     const pageType = pageTypeOf(
       { pageType: page.data.pageType ?? page.stored?.pageType },
       budgets,
-      write.site.slug
+      write.site.slug ?? null
     )
     const violation = findBlockNotAllowed(
       sentOf(page.data),

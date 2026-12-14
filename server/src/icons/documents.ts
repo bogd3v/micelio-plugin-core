@@ -1,4 +1,4 @@
-import type { Core, Modules, UID } from '@strapi/strapi'
+import type { Core, Modules, Schema } from '@strapi/strapi'
 import type { IconsService } from '../services/icons'
 import { IconInvalidError } from './error'
 import { findIconViolation } from './rules'
@@ -25,11 +25,12 @@ export function iconDocuments(strapi: Core.Strapi): Modules.Documents.Middleware
     if (!CHECKED_ACTIONS.has(context.action)) return next()
     const data = (context.params as Params).data
     if (data) {
-      const attributes = strapi.contentType(context.uid).attributes as unknown as Attributes
+      const attributes: Attributes = strapi.contentType(context.uid).attributes
+      const components: Partial<Record<string, Schema.Component>> = { ...strapi.components }
       const violation = findIconViolation(
         attributes,
         data,
-        (uid) => strapi.components[uid as UID.Component]?.attributes,
+        (uid) => components[uid]?.attributes,
         strapi.plugin('micelio').service<IconsService>('icons').catalogue
       )
       if (violation) throw new IconInvalidError(violation)

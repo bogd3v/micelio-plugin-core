@@ -1,5 +1,6 @@
 import type { Core, Modules, UID } from '@strapi/strapi'
 import { errors } from '@strapi/utils'
+import { z } from 'zod'
 import { BLOCKS } from '../../../contract/blocks'
 import { BlockOptionError } from '../block-options/error'
 import type { PluginConfig } from '../config'
@@ -10,10 +11,8 @@ import { namedSites } from '../site-scope/documents'
 import { assertBlocksAllowed } from './check'
 import { BlockSettingError } from './error'
 import { findSettingViolation, knownPageTypes } from './rules'
+import { readAs } from '../utils/shape'
 import { withoutUndefined } from '../utils/without-undefined'
-
-/** The actions that write `data`; `clone` takes it too (the Content Manager's duplicate). */
-const CHECKED_ACTIONS: ReadonlySet<string> = new Set(['create', 'update', 'clone'])
 
 type Params = Record<string, unknown> & {
   data?: Record<string, unknown>
@@ -21,12 +20,13 @@ type Params = Record<string, unknown> & {
   locale?: string
 }
 
-interface StoredRow {
-  documentId: string
-  slug?: string
-  site?: { documentId: string; slug: string } | null
-  [attribute: string]: unknown
-}
+// What is read of the database. A site's `slug` may be NULL: the page types then are the ones every
+// site knows.
+const siteRow = z.looseObject({ documentId: z.string(), slug: z.string().nullish() })
+const documentRow = z.looseObject({ site: siteRow.nullish() }).nullish()
+const settingRow = z.looseObject({ block: z.unknown(), site: siteRow.nullish() }).nullish()
+
+type Site = z.output<typeof siteRow>
 
 /**
  * The document service middleware that enforces a site's settings of its blocks (ADR-0017,
@@ -58,39 +58,46 @@ export function blockSettingsDocuments(
 
   // The site a write belongs to: the one it names, else the one the stored document (or the source
   // of a clone) has.
-  async function siteOf(uid: UID.ContentType, params: Params): Promise<StoredRow['site']> {
+  async function siteOf(uid: UID.ContentType, params: Params): Promise<Site | null | undefined> {
     const named = params.data?.[SITE_ATTRIBUTE]
     const [documentId] = named === undefined ? [] : await namedSites(strapi, named)
     if (documentId !== undefined) {
-      return (await strapi.db.query(SITE_UID).findOne({
+      const found: unknown = await strapi.db.query(SITE_UID).findOne({
         where: { documentId },
         select: ['documentId', 'slug'],
-      })) as StoredRow['site']
+      })
+      return readAs(siteRow.nullish(), found, 'the site a write names')
     }
     return storedSiteOf(uid, params)
   }
 
   // The site a stored document belongs to now.
-  async function storedSiteOf(uid: UID.ContentType, params: Params): Promise<StoredRow['site']> {
+  async function storedSiteOf(uid: UID.ContentType, params: Params): Promise<Site | null> {
     if (!params.documentId) return null
-    const row = (await strapi.db.query(uid).findOne({
+    const found: unknown = await strapi.db.query(uid).findOne({
       where: { documentId: params.documentId },
       populate: { [SITE_ATTRIBUTE]: { select: ['documentId', 'slug'] } },
-    })) as StoredRow | null
-    return row?.site ?? null
+    })
+    return readAs(documentRow, found, 'the stored document')?.site ?? null
   }
 
   async function assertSettingValid(action: string, params: Params): Promise<void> {
     const uid = BLOCK_SETTING_UID as UID.ContentType
     const stored =
       action === 'update' && params.documentId
-        ? ((await strapi.db.query(uid).findOne({
-            where: { documentId: params.documentId },
-            populate: { [SITE_ATTRIBUTE]: { select: ['documentId', 'slug'] } },
-          })) as (StoredRow & { block?: string }) | null)
+        ? readAs(
+            settingRow,
+            await strapi.db.query(uid).findOne({
+              where: { documentId: params.documentId },
+              populate: { [SITE_ATTRIBUTE]: { select: ['documentId', 'slug'] } },
+            }),
+            'the stored block setting'
+          )
         : null
     const data = params.data ?? {}
-    const blockId = String(data.block ?? stored?.block ?? '')
+    // Declared `unknown`: the message shows whatever was written, as text.
+    const written: unknown = data.block ?? stored?.block ?? ''
+    const blockId = String(written)
     const block = BLOCKS.find((candidate) => candidate.id === blockId)
     if (!block) throw new BlockSettingError('block', `The catalogue has no block "${blockId}"`)
     if (stored && data.block !== undefined && data.block !== stored.block) {
@@ -118,8 +125,10 @@ export function blockSettingsDocuments(
   }
 
   return async (context, next) => {
-    if (!CHECKED_ACTIONS.has(context.action)) return next()
-    const params = context.params as Params
+    if (context.action !== 'create' && context.action !== 'update' && context.action !== 'clone') {
+      return next()
+    }
+    const params: Params = context.params
     if (context.uid === BLOCK_SETTING_UID) {
       if (context.action === 'clone') {
         throw new errors.ValidationError('A block setting cannot be cloned')
@@ -135,8 +144,8 @@ export function blockSettingsDocuments(
           strapi,
           withoutUndefined({
             uid: context.uid,
-            action: context.action as 'create' | 'update' | 'clone',
-            movesSite: stored != null && stored.documentId !== site.documentId,
+            action: context.action,
+            movesSite: stored !== null && stored.documentId !== site.documentId,
             site,
             documentId: params.documentId,
             locale: params.locale,
