@@ -15,7 +15,7 @@ describe('the host check at boot, on a clean Strapi', () => {
   })
 
   it('boots, with every required check passing or not applying', () => {
-    const report = (strapi.plugin('micelio').service('hostCheck') as HostCheckService).latest()
+    const report = strapi.plugin('micelio').service<HostCheckService>('hostCheck').latest()
     expect(report?.ok).toBe(true)
     expect(report?.environment).toBe('test')
     const required = report?.results.filter(({ required: isRequired }) => isRequired) ?? []

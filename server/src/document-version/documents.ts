@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
-import type { Core, Modules, UID } from '@strapi/strapi'
+import type { Core, Modules } from '@strapi/strapi'
 import { errors } from '@strapi/utils'
 import { EXPECTED_VERSION_HEADER } from '../constants/document-version'
 import { VersionConflictError } from './error'
@@ -59,7 +59,7 @@ export function documentVersionDocuments(
         if (Number.isNaN(expected)) {
           throw new errors.ValidationError(`${EXPECTED_VERSION_HEADER} is not a date`)
         }
-        const stored = (await strapi.documents(context.uid as UID.ContentType).findOne({
+        const stored = (await strapi.documents(context.uid).findOne({
           documentId,
           locale,
           status: 'draft',

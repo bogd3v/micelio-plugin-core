@@ -67,7 +67,7 @@ describe('the preview token, the grant exchange and the draft by grant', () => {
   const adminTokens = {} as Record<Role, string>
   /** A super admin of its own for each group: the token route is rate limited per user. */
   let admin: string
-  const sites = () => strapi.documents(SITE_UID as UID.ContentType)
+  const sites = () => strapi.documents(SITE_UID)
   const credentials = () => strapi.db.query(PREVIEW_CREDENTIAL_UID)
 
   async function signIn(email: string): Promise<string> {
@@ -209,16 +209,17 @@ describe('the preview token, the grant exchange and the draft by grant', () => {
       Extract<Parameters<PreviewService['issueSystemGrant']>[0], { entryVersion: string }>
     > = {}
   ): Promise<string> {
-    const grant = await (
-      strapi.plugin('micelio').service('preview') as PreviewService
-    ).issueSystemGrant({
-      siteDocumentId: site,
-      contentType: ARTICLE_UID,
-      entryDocumentId: documentId,
-      entryLocale: null,
-      ...overrides,
-      entryVersion: overrides.entryVersion ?? (await versionOf(documentId)),
-    })
+    const grant = await strapi
+      .plugin('micelio')
+      .service<PreviewService>('preview')
+      .issueSystemGrant({
+        siteDocumentId: site,
+        contentType: ARTICLE_UID,
+        entryDocumentId: documentId,
+        entryLocale: null,
+        ...overrides,
+        entryVersion: overrides.entryVersion ?? (await versionOf(documentId)),
+      })
     issued.push(grant)
     return grant
   }
@@ -317,7 +318,7 @@ describe('the preview token, the grant exchange and the draft by grant', () => {
     })
 
     it('binds the locale of the draft found, not the one asked', async () => {
-      const essays = strapi.documents(ESSAY_UID as UID.ContentType)
+      const essays = strapi.documents(ESSAY_UID)
       const { documentId } = await essays.create({
         locale: 'en',
         data: { title: 'An essay', site },
@@ -546,7 +547,7 @@ describe('the preview token, the grant exchange and the draft by grant', () => {
 
     it('serves the draft, not the published version', async () => {
       const id = await createArticle(adminTokens['strapi-editor'])
-      const articles = strapi.documents(ARTICLE_UID as UID.ContentType)
+      const articles = strapi.documents(ARTICLE_UID)
       for (const to of ['in_review', 'published']) {
         const moved = await fetch(`${base}/micelio/transitions`, {
           method: 'POST',
@@ -564,7 +565,7 @@ describe('the preview token, the grant exchange and the draft by grant', () => {
     })
 
     it('refuses another locale and serves the locale the grant names', async () => {
-      const essays = strapi.documents(ESSAY_UID as UID.ContentType)
+      const essays = strapi.documents(ESSAY_UID)
       const { documentId } = await essays.create({
         locale: 'en',
         data: { title: 'Essay', site },
@@ -641,7 +642,7 @@ describe('the preview token, the grant exchange and the draft by grant', () => {
         const reader = await newReader()
         const own = await createArticle(admin)
         const grant = await grantFor(reader.token, body(own))
-        const service = strapi.plugin('micelio').service('preview') as PreviewService
+        const service = strapi.plugin('micelio').service<PreviewService>('preview')
         const revoke = service.revoke.bind(service)
         const slow = vi.spyOn(service, 'revoke').mockImplementation(async (...args) => {
           await new Promise((resolve) => setTimeout(resolve, 300))
@@ -679,7 +680,7 @@ describe('the preview token, the grant exchange and the draft by grant', () => {
     it('refuses a draft request sent right after each of 200 logouts has answered', async () => {
       const reader = await newReader()
       const own = await createArticle(admin)
-      const service = strapi.plugin('micelio').service('preview') as PreviewService
+      const service = strapi.plugin('micelio').service<PreviewService>('preview')
       const served: number[] = []
       for (let round = 0; round < 200; round += 1) {
         // A user of its own for each round: the admin login is rate limited per user.
@@ -787,7 +788,7 @@ describe('the preview token, the grant exchange and the draft by grant', () => {
 
     it('is refused for another document, locale or site', async () => {
       const another = await createArticle(adminTokens['strapi-editor'])
-      const essays = strapi.documents(ESSAY_UID as UID.ContentType)
+      const essays = strapi.documents(ESSAY_UID)
       const { documentId: essay } = await essays.create({
         locale: 'en',
         data: { title: 'Essay', site },
@@ -890,9 +891,9 @@ describe('the preview token, the grant exchange and the draft by grant', () => {
     const PAGE_UID = 'api::page.page'
     const POPULATE = { 'populate[sections][on][section.reusable][populate]': 'reusableBlock' }
     let actor: Actor
-    const reusables = () => strapi.documents(REUSABLE_BLOCK_UID as UID.ContentType)
-    const pages = () => strapi.documents(PAGE_UID as UID.ContentType)
-    const previews = () => strapi.plugin('micelio').service('preview') as PreviewService
+    const reusables = () => strapi.documents(REUSABLE_BLOCK_UID)
+    const pages = () => strapi.documents(PAGE_UID)
+    const previews = () => strapi.plugin('micelio').service<PreviewService>('preview')
     const cta = (title: string) => ({ __component: 'section.cta', title })
     const reference = (documentId: string) => ({
       __component: 'section.reusable',
@@ -908,7 +909,7 @@ describe('the preview token, the grant exchange and the draft by grant', () => {
     }
 
     async function publishBlock(documentId: string): Promise<void> {
-      const transitions = strapi.plugin('micelio').service('transitions') as TransitionsService
+      const transitions = strapi.plugin('micelio').service<TransitionsService>('transitions')
       for (const to of ['in_review', 'published'] as const) {
         await transitions.perform({
           uid: REUSABLE_BLOCK_UID,
@@ -1197,7 +1198,7 @@ describe('the preview token, the grant exchange and the draft by grant', () => {
       const page = await createPage('zone-page', [reference(block)])
       await publishPage(page)
       const post = (
-        await strapi.documents('api::post.post' as UID.ContentType).create({
+        await strapi.documents('api::post.post').create({
           data: { title: 'A post', site },
         } as never)
       ).documentId
@@ -1444,7 +1445,7 @@ describe('the preview token, the grant exchange and the draft by grant', () => {
     })
 
     it('is hidden from the Content Manager and the Content-Type Builder', async () => {
-      const schema = strapi.contentType(PREVIEW_CREDENTIAL_UID as UID.ContentType)
+      const schema = strapi.contentType(PREVIEW_CREDENTIAL_UID)
       expect(schema.pluginOptions?.['content-manager']).toEqual({ visible: false })
       expect(schema.pluginOptions?.['content-type-builder']).toEqual({ visible: false })
       const response = await fetch(`${base}/content-manager/content-types`, {
@@ -1458,7 +1459,7 @@ describe('the preview token, the grant exchange and the draft by grant', () => {
     })
 
     it('names its site through the required site relation of ADR-0017', async () => {
-      const schema = strapi.contentType(PREVIEW_CREDENTIAL_UID as UID.ContentType)
+      const schema = strapi.contentType(PREVIEW_CREDENTIAL_UID)
       expect(schema.attributes).toHaveProperty('site', expect.objectContaining({ required: true }))
       await tokenFor(admin)
       const rows = (await credentials().findMany({ populate: ['site'] })) as {

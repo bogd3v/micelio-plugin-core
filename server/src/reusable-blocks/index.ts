@@ -57,7 +57,7 @@ async function documentsOfSite(
   site: string,
   where: Record<string, unknown> = {}
 ): Promise<string[]> {
-  const rows = (await strapi.db.query(uid as UID.ContentType).findMany({
+  const rows = (await strapi.db.query(uid).findMany({
     select: ['documentId'],
     where: { ...where, [SITE_ATTRIBUTE]: { documentId: site } },
   })) as Row[]
@@ -69,7 +69,7 @@ async function siteOfReusableBlock(
   strapi: Core.Strapi,
   documentId: string
 ): Promise<string | undefined> {
-  const rows = (await strapi.db.query(REUSABLE_BLOCK_UID as UID.ContentType).findMany({
+  const rows = (await strapi.db.query(REUSABLE_BLOCK_UID).findMany({
     where: { documentId },
     populate: { [SITE_ATTRIBUTE]: { select: ['documentId'] } },
   })) as { site?: { documentId: string } | null }[]
@@ -85,7 +85,7 @@ export async function reusableBlockDraftVersion(
   strapi: Core.Strapi,
   target: { documentId: string; locale: string | null; siteDocumentId: string }
 ): Promise<string | undefined> {
-  const row = (await strapi.db.query(REUSABLE_BLOCK_UID as UID.ContentType).findOne({
+  const row = (await strapi.db.query(REUSABLE_BLOCK_UID).findOne({
     select: ['updatedAt'],
     where: {
       documentId: target.documentId,
@@ -157,7 +157,7 @@ export async function storedReferences(
   fields: readonly ReferenceField[],
   target: { documentId: string; locale?: string; published?: boolean }
 ): Promise<string[]> {
-  const rows = (await strapi.db.query(uid as UID.ContentType).findMany({
+  const rows = (await strapi.db.query(uid).findMany({
     select: ['documentId'],
     where: {
       documentId: target.documentId,
@@ -195,7 +195,7 @@ export async function pagesUsing(
     const documentIds = await documentsOfSite(strapi, uid, site)
     if (documentIds.length === 0) continue
     const names = Object.keys(strapi.contentType(uid as UID.ContentType).attributes)
-    const rows = (await strapi.db.query(uid as UID.ContentType).findMany({
+    const rows = (await strapi.db.query(uid).findMany({
       select: [
         'documentId',
         'locale',

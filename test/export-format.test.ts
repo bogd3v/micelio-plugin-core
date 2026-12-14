@@ -125,7 +125,7 @@ describe('the reusable blocks in the site archive', () => {
         } as never,
       })
     ).documentId
-    const transitions = strapi.plugin('micelio').service('transitions') as TransitionsService
+    const transitions = strapi.plugin('micelio').service<TransitionsService>('transitions')
     for (const to of ['in_review', 'published'] as const) {
       await transitions.perform({ uid: REUSABLE, documentId: block, locale: 'en', to, actor })
     }

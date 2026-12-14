@@ -127,7 +127,7 @@ async function findStored(strapi: Core.Strapi, entry: MediaEntry): Promise<numbe
 }
 
 async function store(strapi: Core.Strapi, entry: MediaEntry, filepath: string): Promise<number> {
-  const security = (strapi.config.get('plugin::upload.security') ?? {}) as UploadSecurity
+  const security = strapi.config.get('plugin::upload.security') ?? {}
   if (!isAllowed(entry.mime, security))
     throw refused(entry, `the type ${entry.mime} is not allowed`)
   const upload = strapi.plugin('upload')
@@ -150,7 +150,7 @@ async function store(strapi: Core.Strapi, entry: MediaEntry, filepath: string): 
   } catch (error) {
     throw refused(entry, error instanceof Error ? error.message : 'it is too large')
   }
-  const images = upload.service('image-manipulation') as ImageManipulation
+  const images = upload.service<ImageManipulation>('image-manipulation')
   const derived: [string, FileData][] = []
   if (await images.isImage(fileData)) {
     Object.assign(fileData, await images.getDimensions(fileData))

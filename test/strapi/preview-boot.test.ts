@@ -14,13 +14,15 @@ describe('the credential store on a boot over rows of the previous release', () 
   })
 
   const columnsOf = async (strapi: Core.Strapi): Promise<string[]> => {
-    const rows = (await strapi.db.connection.raw(`pragma table_info(${TABLE})`)) as {
-      name: string
-    }[]
+    const rows = await strapi.db.connection.raw<
+      {
+        name: string
+      }[]
+    >(`pragma table_info(${TABLE})`)
     return rows.map((row) => row.name)
   }
   const previews = (strapi: Core.Strapi) =>
-    strapi.plugin('micelio').service('preview') as PreviewService
+    strapi.plugin('micelio').service<PreviewService>('preview')
   const tokenOf = (url: string) => new URL(url).searchParams.get('token')!
 
   it('keeps the tokens and grants working and adds the version column', async () => {

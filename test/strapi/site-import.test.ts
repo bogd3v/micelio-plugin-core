@@ -50,7 +50,7 @@ describe('the site importer', () => {
   async function snapshot(): Promise<unknown[]> {
     const rows: unknown[] = []
     for (const uid of TYPES) {
-      const found = (await strapi.db.query(uid as UID.ContentType).findMany({
+      const found = (await strapi.db.query(uid).findMany({
         select: ['id', 'documentId', 'updatedAt'],
         orderBy: { id: 'asc' },
       })) as unknown[]

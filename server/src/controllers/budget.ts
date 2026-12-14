@@ -36,7 +36,7 @@ export interface BudgetController {
  * grant (ADR-0019, amendment of 2026-10-25: only plugin code in the publish path does).
  */
 export default ({ strapi }: { strapi: Core.Strapi }): BudgetController => {
-  const budget = () => strapi.plugin('micelio').service('budget') as BudgetService
+  const budget = () => strapi.plugin('micelio').service<BudgetService>('budget')
 
   function refuse(ctx: Context, status: number, code: string, detail: string): void {
     sendProblem(ctx, {

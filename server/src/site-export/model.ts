@@ -68,7 +68,7 @@ export async function siteRowsOf(
   site: { documentId: string },
   context: SerialiseContext
 ): Promise<Row[]> {
-  const query = strapi.db.query(type.uid as UID.ContentType)
+  const query = strapi.db.query(type.uid)
   const owned = (await query.findMany({
     select: ['documentId'],
     where: { [SITE_ATTRIBUTE]: { documentId: site.documentId } },

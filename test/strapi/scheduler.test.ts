@@ -17,7 +17,7 @@ describe('the scheduler', () => {
 
   const articles = () => strapi.documents(ARTICLE_UID)
   // Through the built plugin, as a host calls it: the guard recognises its own transitions.
-  const transitions = () => strapi.plugin('micelio').service('transitions') as TransitionsService
+  const transitions = () => strapi.plugin('micelio').service<TransitionsService>('transitions')
 
   async function scheduledArticle(publishAt: Date): Promise<string> {
     const { documentId } = await articles().create({ data: { title: 'scheduled', site } } as never)

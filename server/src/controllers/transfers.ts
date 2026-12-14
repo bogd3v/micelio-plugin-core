@@ -60,7 +60,7 @@ type Action =
  * each personal section, the permission that section names.
  */
 export default ({ strapi }: { strapi: Core.Strapi }): Record<Action, Handler> => {
-  const transfers = () => strapi.plugin('micelio').service('transfers') as TransfersService
+  const transfers = () => strapi.plugin('micelio').service<TransfersService>('transfers')
 
   function refuse(ctx: Context, status: number, code: string, detail: string): void {
     sendProblem(ctx, {

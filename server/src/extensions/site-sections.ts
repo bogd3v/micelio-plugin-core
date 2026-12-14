@@ -37,9 +37,9 @@ export function siteSectionInstances(strapi: Core.Strapi): Modules.Documents.Mid
  * @returns How many instances it created.
  */
 export async function ensureSiteSections(strapi: Core.Strapi): Promise<number> {
-  const locales = strapi.plugin('i18n').service('locales') as {
+  const locales = strapi.plugin('i18n').service<{
     getDefaultLocale: () => Promise<string>
-  }
+  }>('locales')
   const defaultLocale = await locales.getDefaultLocale()
   let created = 0
   for (const { id } of extensionsOf(strapi).siteSections()) {

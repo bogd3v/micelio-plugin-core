@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { AddressInfo } from 'node:net'
 import AxeBuilder from '@axe-core/playwright'
-import type { Core, UID } from '@strapi/strapi'
+import type { Core } from '@strapi/strapi'
 import { chromium, type Browser, type Page } from 'playwright'
 import { SITE_UID } from '../../server/src/constants/site'
 import { cleanupStrapi, setupStrapi } from '../strapi/harness'
@@ -89,7 +89,7 @@ describe('the theme row of the About page', () => {
     // The default site pins no theme yet.
     await expect(rowOf(page, 'Theme')).resolves.toBe('Not pinned')
 
-    const sites = strapi.documents(SITE_UID as UID.ContentType)
+    const sites = strapi.documents(SITE_UID)
     const defaultSite = elementAt(await sites.findMany({ filters: { isDefault: true } }), 0)
     await sites.update({
       documentId: defaultSite.documentId,
@@ -231,9 +231,9 @@ describe('the theme row of the About page', () => {
   })
 
   it('marks an available update with a warning dot, its text at a contrast of at least 4.5:1', async () => {
-    const service = strapi.plugin('micelio').service('about') as {
+    const service = strapi.plugin('micelio').service<{
       read(): Promise<Record<string, unknown>>
-    }
+    }>('about')
     const read = service.read
     service.read = async () => ({
       ...(await read.call(service)),
@@ -250,7 +250,7 @@ describe('the theme row of the About page', () => {
       expect(await dot.getAttribute('aria-hidden')).toBe('true')
       const colours = await row.evaluate((element) => {
         const view = element.ownerDocument.defaultView!
-        const dotStyle = view.getComputedStyle(element.querySelector('[data-testid="update-dot"]')!)
+        const dotStyle = view.getComputedStyle(element.querySelector('[data-testid="update-dot"]'))
         return [dotStyle.backgroundColor, view.getComputedStyle(element).color]
       })
       const channels = (rgb: string) => (rgb.match(/\d+/g) ?? []).slice(0, 3).map(Number)

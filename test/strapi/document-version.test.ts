@@ -130,7 +130,7 @@ describe('a save that names the version it read', () => {
       put(documentId, { title: 'Right' }, updatedAt),
     ])
     expect(answers.map(({ status }) => status).sort()).toEqual([200, 400])
-    const winner = answers[0]!.status === 200 ? 'Left' : 'Right'
+    const winner = answers[0].status === 200 ? 'Left' : 'Right'
     expect(await titleOf(documentId)).toBe(winner)
   })
 })

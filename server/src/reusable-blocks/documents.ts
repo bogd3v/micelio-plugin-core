@@ -134,7 +134,7 @@ async function siteOfSave(
   const [site] = named === undefined ? [] : await namedSites(strapi, named)
   if (site) return site
   if (!params.documentId) return undefined
-  const rows = (await strapi.db.query(uid as UID.ContentType).findMany({
+  const rows = (await strapi.db.query(uid).findMany({
     where: { documentId: params.documentId },
     populate: { [SITE_ATTRIBUTE]: { select: ['documentId'] } },
   })) as { site?: { documentId: string } | null }[]
@@ -149,7 +149,7 @@ async function namedReusableBlocks(strapi: Core.Strapi, value: unknown): Promise
   if (typeof value === 'string') return [value]
   if (typeof value === 'number') {
     const row = (await strapi.db
-      .query(REUSABLE_BLOCK_UID as UID.ContentType)
+      .query(REUSABLE_BLOCK_UID)
       .findOne({ select: ['documentId'], where: { id: value } })) as { documentId: string } | null
     return row ? [row.documentId] : []
   }

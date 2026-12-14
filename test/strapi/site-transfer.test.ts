@@ -39,7 +39,7 @@ describe('the dry run and the policies of an import', () => {
       rows.push([
         uid,
         await strapi.db
-          .query(uid as UID.ContentType)
+          .query(uid)
           .findMany({ select: ['id', 'documentId', 'updatedAt'], orderBy: { id: 'asc' } }),
       ])
     }

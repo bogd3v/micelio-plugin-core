@@ -37,8 +37,8 @@ describe('category and tag in the core', () => {
   let defaultSite: string
   let otherSite: string
 
-  const categories = () => strapi.documents(CATEGORY_UID as UID.ContentType)
-  const tags = () => strapi.documents(TAG_UID as UID.ContentType)
+  const categories = () => strapi.documents(CATEGORY_UID)
+  const tags = () => strapi.documents(TAG_UID)
 
   const get = (path: string) =>
     fetch(`${base}${path}`, { headers: { Authorization: `Bearer ${token}` } })
@@ -61,7 +61,7 @@ describe('category and tag in the core', () => {
     })) as { accessKey: string }
     token = created.accessKey
 
-    const sites = strapi.documents(SITE_UID as UID.ContentType)
+    const sites = strapi.documents(SITE_UID)
     defaultSite = (await sites.findFirst({ filters: { isDefault: true } }))!.documentId
     otherSite = (
       await sites.create({
@@ -97,7 +97,7 @@ describe('category and tag in the core', () => {
     ['tag', TAG_UID],
   ] as const)('the %s type', (name, uid) => {
     const expected = (fixture as unknown as Record<string, Schema>)[name]!
-    const loaded = () => strapi.contentType(uid as UID.ContentType) as unknown as Schema
+    const loaded = () => strapi.contentType(uid) as unknown as Schema
 
     it('exists under the UID micelio-cms 0.5.0 stores', () => {
       expect(strapi.contentTypes[uid as UID.ContentType]).toBeDefined()

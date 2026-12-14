@@ -68,7 +68,7 @@ export interface PreviewController {
  * `docs/api.md` describes them.
  */
 export default ({ strapi }: { strapi: Core.Strapi }): PreviewController => {
-  const previews = () => strapi.plugin('micelio').service('preview') as PreviewService
+  const previews = () => strapi.plugin('micelio').service<PreviewService>('preview')
   const tokenLimit = createRateLimiter(PREVIEW_TOKEN_RATE_LIMIT, PREVIEW_RATE_WINDOW_SECONDS)
   const exchangeLimit = createRateLimiter(PREVIEW_EXCHANGE_RATE_LIMIT, PREVIEW_RATE_WINDOW_SECONDS)
 
@@ -239,7 +239,7 @@ export default ({ strapi }: { strapi: Core.Strapi }): PreviewController => {
         strapi,
         query,
         schema,
-        binding.reusableBlock ? (REUSABLE_BLOCK_UID as UID.ContentType) : undefined
+        binding.reusableBlock ? REUSABLE_BLOCK_UID : undefined
       )
       if ('problem' in read) {
         refuse(ctx, 400, 'previewRequestInvalid', read.problem)
@@ -262,7 +262,7 @@ export default ({ strapi }: { strapi: Core.Strapi }): PreviewController => {
             ? {
                 status: 'published' as const,
                 draftReference: {
-                  uid: REUSABLE_BLOCK_UID as UID.ContentType,
+                  uid: REUSABLE_BLOCK_UID,
                   documentId: reusableBlock.documentId,
                   locale: grantLocale,
                 },

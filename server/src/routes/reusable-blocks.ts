@@ -1,4 +1,4 @@
-import { factories, type UID } from '@strapi/strapi'
+import { factories } from '@strapi/strapi'
 import { REUSABLE_BLOCK_UID } from '../constants/reusable-blocks'
 import { SITE_SCOPE_MIDDLEWARE } from '../site-scope'
 
@@ -11,14 +11,11 @@ import { SITE_SCOPE_MIDDLEWARE } from '../site-scope'
  * token that may `find` its target. Writes go through the admin. `prefix: ''` as for the taxonomy
  * routes; each action has a config object of its own (`SITE_SCOPE_MIDDLEWARE`).
  */
-export const reusableBlockRoutes = factories.createCoreRouter(
-  REUSABLE_BLOCK_UID as UID.ContentType,
-  {
-    prefix: '',
-    only: ['find', 'findOne'],
-    config: {
-      find: { middlewares: [SITE_SCOPE_MIDDLEWARE] },
-      findOne: { middlewares: [SITE_SCOPE_MIDDLEWARE] },
-    },
-  }
-)
+export const reusableBlockRoutes = factories.createCoreRouter(REUSABLE_BLOCK_UID, {
+  prefix: '',
+  only: ['find', 'findOne'],
+  config: {
+    find: { middlewares: [SITE_SCOPE_MIDDLEWARE] },
+    findOne: { middlewares: [SITE_SCOPE_MIDDLEWARE] },
+  },
+})

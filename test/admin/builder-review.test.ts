@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import type { AddressInfo } from 'node:net'
 import AxeBuilder from '@axe-core/playwright'
-import type { Core, UID } from '@strapi/strapi'
+import type { Core } from '@strapi/strapi'
 import { chromium, type Browser, type BrowserContext, type Locator, type Page } from 'playwright'
 import { SITE_UID } from '../../server/src/constants/site'
 import { cleanupStrapi, setupStrapi } from '../strapi/harness'
@@ -42,7 +42,7 @@ describe('the review flow in the builder', () => {
   let admins = 0
   const contexts: BrowserContext[] = []
 
-  const brochures = () => strapi.documents(BROCHURE as UID.ContentType)
+  const brochures = () => strapi.documents(BROCHURE)
 
   async function seeded(title: string): Promise<string> {
     const created = await brochures().create({
@@ -114,7 +114,7 @@ describe('the review flow in the builder', () => {
     const { port } = strapi.server.httpServer.address() as AddressInfo
     base = `http://127.0.0.1:${port}`
     site = await startPreviewSite()
-    const sites = strapi.documents(SITE_UID as UID.ContentType)
+    const sites = strapi.documents(SITE_UID)
     siteDocumentId = ((await sites.findFirst()) as { documentId: string }).documentId
     await sites.update({ documentId: siteDocumentId, data: { url: site.origin } as never })
     const apiToken = (await strapi.service('admin::api-token').create({
@@ -217,7 +217,7 @@ describe('the review flow in the builder', () => {
 
   /** Runs `work` with the site's `timezone` set, and puts the old one back. */
   async function withSiteZone(timezone: string | null, work: () => Promise<void>): Promise<void> {
-    const sites = strapi.documents(SITE_UID as UID.ContentType)
+    const sites = strapi.documents(SITE_UID)
     const before = (
       (await sites.findOne({ documentId: siteDocumentId })) as unknown as {
         timezone: string | null

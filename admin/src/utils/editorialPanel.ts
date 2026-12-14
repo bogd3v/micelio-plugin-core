@@ -11,7 +11,7 @@ export function stepsFor(state: EditorialState): {
 } {
   if (state === 'scheduled') return { steps: ['draft', 'in_review', 'scheduled'], current: 2 }
   const steps: Step[] = ['draft', 'in_review', 'published']
-  return { steps, current: steps.indexOf(state as Step) }
+  return { steps, current: steps.indexOf(state) }
 }
 
 /** The actions of a state with the primary one first, as the panel lists them. */

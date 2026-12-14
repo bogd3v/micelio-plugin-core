@@ -151,7 +151,7 @@ describe('the sub-navigation in the admin', () => {
         const header = heading.parentElement!
         return {
           rule: view.getComputedStyle(header).borderBottom,
-          colour: view.getComputedStyle(heading.nextElementSibling!).color,
+          colour: view.getComputedStyle(heading.nextElementSibling).color,
         }
       })
     ).resolves.toEqual({ rule: '1px solid rgb(234, 234, 239)', colour: 'rgb(102, 102, 135)' })

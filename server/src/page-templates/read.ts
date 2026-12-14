@@ -26,12 +26,12 @@ const withSite = { site: { select: ['documentId', 'slug'] } }
 
 /** The attributes of the host's components, as the pure template rules read them. */
 export function attributesOfHost(strapi: Core.Strapi): AttributesOf {
-  return (uid) => strapi.components[uid as UID.Component]?.attributes as ReturnType<AttributesOf>
+  return (uid) => strapi.components[uid as UID.Component]?.attributes
 }
 
 /** The database query of the page templates. */
 export function templateQuery(strapi: Core.Strapi): ReturnType<Core.Strapi['db']['query']> {
-  return strapi.db.query(PAGE_TEMPLATE_UID as UID.ContentType)
+  return strapi.db.query(PAGE_TEMPLATE_UID)
 }
 
 /** The page weight budgets of the configuration. */
@@ -42,7 +42,7 @@ export function budgetsOf(strapi: Core.Strapi): PluginConfig['budgets'] {
 /** The site with this `slug`, or `null` when there is none. */
 export async function siteOf(strapi: Core.Strapi, slug: string): Promise<TemplateSite | null> {
   const row = (await strapi.db
-    .query(SITE_UID as UID.ContentType)
+    .query(SITE_UID)
     .findOne({ where: { slug }, select: ['documentId', 'slug', 'name'] })) as TemplateSite | null
   return row
     ? withoutUndefined({ documentId: row.documentId, slug: row.slug, name: row.name })

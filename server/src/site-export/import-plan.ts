@@ -126,7 +126,7 @@ export async function planImport(
   for (const type of all(types, strapi)) {
     const ids = [...(referenced.get(type.name) ?? [])]
     if (ids.length === 0) continue
-    const rows = (await strapi.db.query(type.uid as UID.ContentType).findMany({
+    const rows = (await strapi.db.query(type.uid).findMany({
       select: ['documentId'],
       where: { documentId: { $in: ids } },
     })) as Row[]
@@ -148,7 +148,7 @@ async function targetSite(
 ): Promise<SiteRow & { isNew: boolean }> {
   const archived = staged.contents.get('site')!.documents[0]!
   const data = archived.versions[0]!.data
-  const rows = (await strapi.db.query(SITE_UID as UID.ContentType).findMany({
+  const rows = (await strapi.db.query(SITE_UID).findMany({
     select: ['documentId', 'slug', 'hosts', 'isDefault'],
   })) as SiteRow[]
   const sites = [...new Map(rows.map((row) => [row.documentId, row])).values()]

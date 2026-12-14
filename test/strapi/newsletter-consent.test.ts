@@ -30,7 +30,7 @@ describe('the consent text of a newsletter, at save', () => {
   })
 
   beforeEach(() => {
-    warn = vi.spyOn(strapi.log, 'warn') as unknown as MockInstance<(message: string) => void>
+    warn = vi.spyOn(strapi.log, 'warn')
   })
 
   const newsletter = (extra: object = {}) => ({
@@ -51,10 +51,7 @@ describe('the consent text of a newsletter, at save', () => {
     warn.mock.calls.map(([line]) => String(line)).filter((line) => line.includes('consentText'))
 
   it('saving a newsletter without consentText warns and saves', async () => {
-    const created = await save([
-      { __component: 'section.rich-text', body: 'First' } as never,
-      newsletter(),
-    ])
+    const created = await save([{ __component: 'section.rich-text', body: 'First' }, newsletter()])
     expect(warned()).toHaveLength(1)
     expect(warned()[0]).toContain('api::bulletin.bulletin sections.1')
     const stored = (await strapi.documents(BULLETIN).findOne({

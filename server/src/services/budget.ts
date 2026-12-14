@@ -114,19 +114,19 @@ const versionOf = (draft: DraftRow) => new Date(draft.updatedAt ?? 0).toISOStrin
 const unavailable = (detail: string) => new TransitionError(409, 'previewUnavailable', detail)
 
 export default ({ strapi }: { strapi: Core.Strapi }): BudgetService => {
-  const previews = () => strapi.plugin('micelio').service('preview') as PreviewService
+  const previews = () => strapi.plugin('micelio').service<PreviewService>('preview')
   const budgets = () => strapi.config.get<PluginConfig['budgets']>('plugin::micelio.budgets')
 
   async function readDraft(
     target: BudgetTarget,
     status: 'draft' | 'published' = 'draft'
   ): Promise<DraftRow | null> {
-    return (await strapi.documents(target.uid as UID.ContentType).findOne({
+    return await strapi.documents(target.uid as UID.ContentType).findOne({
       documentId: target.documentId,
       locale: target.locale ?? undefined,
       status,
       populate: { site: { fields: ['documentId', 'slug', 'url'] } },
-    } as never)) as DraftRow | null
+    } as never)
   }
 
   function standingOf(draft: DraftRow, report: BudgetReport): BudgetMeasurement {
@@ -218,7 +218,7 @@ export default ({ strapi }: { strapi: Core.Strapi }): BudgetService => {
 
   /** The published pages of a measured type whose published version in `locale` references the block. */
   async function pagesToMeasure(block: string, locale: string | null): Promise<RefusedPage[]> {
-    const reusable = strapi.plugin('micelio').service('reusableBlocks') as ReusableBlocksService
+    const reusable = strapi.plugin('micelio').service<ReusableBlocksService>('reusableBlocks')
     const used = await reusable.usedOn(
       withoutUndefined({ documentId: block, locale: locale ?? undefined })
     )

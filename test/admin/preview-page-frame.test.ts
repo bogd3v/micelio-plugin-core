@@ -565,7 +565,7 @@ describe('the preview page in the admin', () => {
           'Landing'
         )
         // The window opens first, with no feature that would hide it from the click; the token follows.
-        const calls = (await page.evaluate('window.calls')) as [string, unknown[]?][]
+        const calls = await page.evaluate<[string, unknown[]?][]>('window.calls')
         expect(calls.map(([kind]) => kind)).toEqual(['open', 'token'])
         expect(calls[0]?.[1]).toEqual(['about:blank', '_blank'])
         expect(windows).toHaveLength(1)

@@ -105,9 +105,9 @@ describe('the icon picker of the builder panel', () => {
   })
 
   it('keeps a stored alias as written and shows the glyph it resolves to', async () => {
-    const service = session.strapi.plugin('micelio').service('icons') as {
+    const service = session.strapi.plugin('micelio').service<{
       setAliasForTests(alias: string, name: string | undefined): void
-    }
+    }>('icons')
     service.setAliasForTests('old-bolt', 'bolt')
     try {
       const { page, documentId } = await openCard('old-bolt')
@@ -145,7 +145,7 @@ describe('the icon picker of the builder panel', () => {
     await page.keyboard.press('ArrowDown')
     await eventually(() => focused(page)).toBe('Bolt')
     await page.keyboard.press('ArrowRight')
-    const next = (await focused(page)) as string
+    const next = await focused(page)
     expect(next).not.toBe('Bolt')
     await page.keyboard.press('ArrowLeft')
     await eventually(() => focused(page)).toBe('Bolt')

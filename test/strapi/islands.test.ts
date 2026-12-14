@@ -200,7 +200,7 @@ describe('the islands, at save and at send to review', () => {
       populate: { sections: { on: { [SCENE]: true } } },
     } as never)) as unknown as { sections: { id: number }[] }
     await strapi.db
-      .query(SCENE as never)
+      .query(SCENE)
       .update({ where: { id: draft.sections[0]!.id }, data: { poster: null } })
     const emptied = (await strapi.documents(SHOWCASE).findOne({
       documentId,

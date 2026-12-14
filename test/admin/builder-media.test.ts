@@ -172,7 +172,7 @@ describe('the media fields of the builder panel', () => {
     const { port } = strapi.server.httpServer.address() as AddressInfo
     base = `http://127.0.0.1:${port}`
     site = await startPreviewSite()
-    const sites = strapi.documents(SITE_UID as UID.ContentType)
+    const sites = strapi.documents(SITE_UID)
     const defaultSite = (await sites.findFirst()) as { documentId: string }
     siteDocumentId = defaultSite.documentId
     await sites.update({ documentId: siteDocumentId, data: { url: site.origin } as never })

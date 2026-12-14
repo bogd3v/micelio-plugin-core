@@ -44,7 +44,7 @@ const whereFor = (scope: string, id: string): Where => ({
 
 const chordsOf = () =>
   SHORTCUTS.flatMap((shortcut) =>
-    shortcut.keys.map((chord, index) => ({ shortcut, chord: chord as Chord, index }))
+    shortcut.keys.map((chord: Chord, index) => ({ shortcut, chord, index }))
   )
 
 describe('the table of shortcuts', () => {

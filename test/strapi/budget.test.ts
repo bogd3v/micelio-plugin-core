@@ -76,9 +76,9 @@ describe('the budget of a page at publish', () => {
   // A user who may do everything, for the transitions service.
   let actor: { kind: 'user'; id: number; roles: string[] }
   let counter = 0
-  const sites = () => strapi.documents(SITE_UID as UID.ContentType)
+  const sites = () => strapi.documents(SITE_UID)
   const stories = () => strapi.documents(STORY)
-  const transitions = () => strapi.plugin('micelio').service('transitions') as TransitionsService
+  const transitions = () => strapi.plugin('micelio').service<TransitionsService>('transitions')
 
   async function signIn(email: string): Promise<string> {
     const response = await fetch(`${base}/admin/login`, {
@@ -278,7 +278,7 @@ describe('the budget of a page at publish', () => {
       })
       const before = frontend.requests.length
       try {
-        expect((strapi.plugin('micelio').service('budget') as BudgetService).applies(ARTICLE)).toBe(
+        expect(strapi.plugin('micelio').service<BudgetService>('budget').applies(ARTICLE)).toBe(
           false
         )
         const created = await strapi
@@ -654,9 +654,9 @@ describe('the budget of a page at publish', () => {
 
     it('mints no system grant and asks no frontend: only the publish path does', async () => {
       const documentId = await storyOf(1)
-      const previews = strapi.plugin('micelio').service('preview') as {
+      const previews = strapi.plugin('micelio').service<{
         issueSystemGrant: (...args: unknown[]) => Promise<string>
-      }
+      }>('preview')
       const issue = vi.spyOn(previews, 'issueSystemGrant')
       const credentials = () => strapi.db.query(PREVIEW_CREDENTIAL_UID).count({})
       const before = await credentials()

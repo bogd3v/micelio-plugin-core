@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { AddressInfo } from 'node:net'
 import AxeBuilder from '@axe-core/playwright'
-import type { Core, UID } from '@strapi/strapi'
+import type { Core } from '@strapi/strapi'
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright'
 import schema from '../../server/src/content-types/site/schema.json'
 import { SITE_UID } from '../../server/src/constants/site'
@@ -94,7 +94,7 @@ describe('the Sites page in the admin', () => {
     await createUser('maker@example.com', null, [READ_SITES, CREATE_SITES, TRANSFER])
     // Two more sites next to the default one: one with hosts, a theme and fields the page does not edit,
     // one with none of them.
-    const sites = strapi.documents(SITE_UID as UID.ContentType)
+    const sites = strapi.documents(SITE_UID)
     const defaultSite = await sites.findFirst({ filters: { isDefault: true } })
     await sites.update({
       documentId: defaultSite!.documentId,
@@ -291,7 +291,7 @@ describe('the Sites page in the admin', () => {
     )
 
     // The fields the page does not edit keep their values.
-    const row = (await strapi.db.query(SITE_UID as UID.ContentType).findOne({
+    const row = (await strapi.db.query(SITE_UID).findOne({
       where: { slug: 'landing-page', locale: 'en' },
       populate: { theme: true },
     })) as Record<string, unknown> & { theme: { themeId: string; themeVersion: string } }
@@ -322,7 +322,7 @@ describe('the Sites page in the admin', () => {
     )
     // Nothing was written.
     const row = (await strapi.db
-      .query(SITE_UID as UID.ContentType)
+      .query(SITE_UID)
       .findOne({ where: { slug: 'plain', locale: 'en' } })) as { hosts: unknown }
     expect(row.hosts ?? []).toEqual([])
   })

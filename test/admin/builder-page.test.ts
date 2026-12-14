@@ -160,7 +160,7 @@ describe('the builder page in the admin', () => {
     const { port } = strapi.server.httpServer.address() as AddressInfo
     base = `http://127.0.0.1:${port}`
     site = await startPreviewSite()
-    const sites = strapi.documents(SITE_UID as UID.ContentType)
+    const sites = strapi.documents(SITE_UID)
     const defaultSite = (await sites.findFirst()) as { documentId: string }
     siteDocumentId = defaultSite.documentId
     await sites.update({ documentId: siteDocumentId, data: { url: site.origin } as never })
@@ -271,9 +271,9 @@ describe('the builder page in the admin', () => {
     await eventually(async () => (await listed(page)).length).toBe(2)
     await eventually(() => shown(page)).toEqual(['prose', 'feature-grid'])
     // Its patches and selections were messages of the protocol, with the version of the draft.
-    const received = (await frameOf(page)
+    const received = await frameOf(page)
       .locator('body')
-      .evaluate('window.__mycReceived.map((m) => m.type)')) as string[]
+      .evaluate<string[], undefined>('window.__mycReceived.map((m) => m.type)')
     expect(received).toContain('micelio:select')
   })
 
@@ -402,7 +402,7 @@ describe('the builder page in the admin', () => {
 
   it('counts in the search box only the blocks the palette lists', async () => {
     // The zone of a `page` accepts `reusable`, which the palette never lists.
-    const created = await strapi.documents('api::page.page' as UID.ContentType).create({
+    const created = await strapi.documents('api::page.page').create({
       locale: 'en',
       data: {
         title: 'A page',
@@ -460,9 +460,9 @@ describe('the builder page in the admin', () => {
   const receivedBy = (page: Page, type: string) =>
     frameOf(page)
       .locator('body')
-      .evaluate(
+      .evaluate<{ address: unknown; reveal?: boolean }[], undefined>(
         `window.__mycReceived.filter((m) => m.type === ${JSON.stringify(type)}).map((m) => m.payload)`
-      ) as Promise<{ address: unknown; reveal?: boolean }[]>
+      )
 
   /** The selections of a block the frame was asked for: the page also tells it, once, that nothing is selected. */
   const selectsOf = async (page: Page) =>
@@ -1246,9 +1246,9 @@ describe('the builder page in the admin', () => {
   it('moves the admin only with the motion tokens, and not at all with reduced motion', async () => {
     const documentId = await newLanding([{ __component: 'shared.rich-text', body: 'One' }])
     const tokens = (page: Page) =>
-      page.evaluate(
+      page.evaluate<string[]>(
         "(() => { const style = getComputedStyle(document.querySelector('main').parentElement); return ['--m-fast', '--m-base', '--m-slow'].map((name) => style.getPropertyValue(name).trim()) })()"
-      ) as Promise<string[]>
+      )
     const normal = await open(builderPath(documentId))
     await normal.locator('[data-block="prose"]').waitFor()
     expect(await tokens(normal)).toEqual(['120ms', '200ms', '320ms'])
@@ -1274,7 +1274,7 @@ describe('the builder page in the admin', () => {
         subject: 'plugin::micelio.site',
         conditions: [],
         properties: {
-          fields: Object.keys(strapi.contentType(SITE_UID as UID.ContentType).attributes),
+          fields: Object.keys(strapi.contentType(SITE_UID).attributes),
           locales: ['en'],
         },
       },

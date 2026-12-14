@@ -62,7 +62,7 @@ export function blockSettingsDocuments(
     const named = params.data?.[SITE_ATTRIBUTE]
     const [documentId] = named === undefined ? [] : await namedSites(strapi, named)
     if (documentId !== undefined) {
-      return (await strapi.db.query(SITE_UID as UID.ContentType).findOne({
+      return (await strapi.db.query(SITE_UID).findOne({
         where: { documentId },
         select: ['documentId', 'slug'],
       })) as StoredRow['site']

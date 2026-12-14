@@ -1,4 +1,4 @@
-import type { Core, UID } from '@strapi/strapi'
+import type { Core } from '@strapi/strapi'
 import { BLOCKS } from '../../../contract/blocks'
 import { BlockOptionError } from '../block-options/error'
 import { findBlockOptionViolation } from '../block-options/rules'
@@ -95,7 +95,7 @@ export async function evaluate(
 
   const sites =
     template.scope === 'cms'
-      ? ((await strapi.db.query(SITE_UID as UID.ContentType).findMany({
+      ? ((await strapi.db.query(SITE_UID).findMany({
           select: ['documentId', 'slug'],
           orderBy: { slug: 'asc' },
         })) as TemplateSite[])
@@ -216,7 +216,7 @@ export function mustBeEditable(row: Row): void {
 
 /** The block settings of a site by block. */
 async function settingsOf(strapi: Core.Strapi, site: TemplateSite) {
-  const rows = (await strapi.db.query(BLOCK_SETTING_UID as UID.ContentType).findMany({
+  const rows = (await strapi.db.query(BLOCK_SETTING_UID).findMany({
     where: { site: { documentId: site.documentId } },
   })) as Row[]
   return new Map(rows.map((row) => [String(row.block), settingOf(String(row.block), row)] as const))

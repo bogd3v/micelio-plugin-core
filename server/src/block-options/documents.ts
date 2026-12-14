@@ -1,4 +1,4 @@
-import type { Core, Modules, UID } from '@strapi/strapi'
+import type { Core, Modules } from '@strapi/strapi'
 import { BlockGroupError } from '../block-groups/error'
 import { findGroupViolation } from '../block-groups/rules'
 import { SceneBackgroundLimitError } from '../islands/error'
@@ -48,7 +48,7 @@ export function blockOptionsDocuments(
     if (!CHECKED_ACTIONS.has(context.action)) return next()
     const data = (context.params as Params).data
     if (data) {
-      const attributes = strapi.contentType(context.uid as UID.ContentType).attributes
+      const attributes = strapi.contentType(context.uid).attributes
       const zones: Record<string, unknown[]> = {}
       for (const [name, attribute] of Object.entries(attributes)) {
         const zone = data[name]

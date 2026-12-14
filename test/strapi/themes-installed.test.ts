@@ -256,7 +256,7 @@ describe("the guard of a site's installed themes", () => {
     onSiteRead = () => undefined
     frontend.themes.behaviour.readInstalled = async () => []
     await setTheme(null)
-    await strapi.db.query(THEME_ACTIVATION_UID as UID.ContentType).deleteMany({})
+    await strapi.db.query(THEME_ACTIVATION_UID).deleteMany({})
   })
 
   afterAll(async () => {
@@ -397,7 +397,7 @@ describe("the guard of a site's installed themes", () => {
     expect(bare.status).toBe(200)
 
     // A Super Admin copies the list with the site, and the copy's log says so.
-    await strapi.db.query(THEME_ACTIVATION_UID as UID.ContentType).deleteMany({})
+    await strapi.db.query(THEME_ACTIVATION_UID).deleteMany({})
     const copied = await send(admin.token, clone, 'POST', site('copied'))
     expect(copied.status).toBe(200)
     const { data } = (await copied.json()) as { data: { documentId: string } }
@@ -451,7 +451,7 @@ describe("the guard of a site's installed themes", () => {
       asked.map((body) => send(admin.token, '/micelio/themes/activate', 'POST', body))
     )
     expect(responses.map(({ status }) => status)).toEqual(asked.map(() => 200))
-    const rows = (await strapi.db.query(THEME_ACTIVATION_UID as UID.ContentType).findMany({
+    const rows = (await strapi.db.query(THEME_ACTIVATION_UID).findMany({
       orderBy: { id: 'asc' },
     })) as { pinBefore: ThemePin; pinAfter: ThemePin }[]
     expect(rows).toHaveLength(asked.length)
@@ -577,7 +577,7 @@ describe("the guard of a site's installed themes", () => {
 
     // The target has another list: a role that may import, not change themes, leaves it.
     await setTheme({ themeId: 'starter', installed: [starter] })
-    await strapi.db.query(THEME_ACTIVATION_UID as UID.ContentType).deleteMany({})
+    await strapi.db.query(THEME_ACTIVATION_UID).deleteMany({})
     const operator = await userWith(['plugin::micelio.transfer'])
     expect(await importAs(operator.token, files)).toMatchObject({ replaced: 1 })
     expect(await installedOf(documentId)).toEqual([starter])
@@ -753,7 +753,7 @@ describe("the guard of a site's installed themes", () => {
     const sendero = registryPin('sendero')
     const starter = registryPin('starter')
     await setTheme({ defaultMode: 'dark', installed: [sendero, starter] })
-    await strapi.db.query(THEME_ACTIVATION_UID as UID.ContentType).deleteMany({})
+    await strapi.db.query(THEME_ACTIVATION_UID).deleteMany({})
     // Without the themes permission, a copy has no list.
     const editor = await userWith(EXPLORER, [...SITE_FIELDS, ...LOOK_FIELDS, ...LIST_FIELDS])
     expect(await copy(editor.token, 'list-empty', { installed: [] })).toEqual([])
@@ -774,7 +774,7 @@ describe("the guard of a site's installed themes", () => {
     const starter = registryPin('starter')
     const editor = await userWith(EXPLORER, [...SITE_FIELDS, ...LOOK_FIELDS, ...LIST_FIELDS])
     await setTheme({ defaultMode: 'dark', installed: [] })
-    await strapi.db.query(THEME_ACTIVATION_UID as UID.ContentType).deleteMany({})
+    await strapi.db.query(THEME_ACTIVATION_UID).deleteMany({})
     for (const [slug, installed] of [
       ['list-object', { 0: starter }],
       ['list-object-length', { 0: starter, length: 1 }],
@@ -811,7 +811,7 @@ describe("the guard of a site's installed themes", () => {
       const { documentId: made } = await strapi
         .documents(SITE)
         .create({ locale: 'en', data: siteBody(slug, theme) as never })
-      await strapi.db.query(THEME_ACTIVATION_UID as UID.ContentType).deleteMany({})
+      await strapi.db.query(THEME_ACTIVATION_UID).deleteMany({})
       return made
     }
     const themesOf = async (id: string) =>

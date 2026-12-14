@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { AddressInfo } from 'node:net'
-import type { Core, UID } from '@strapi/strapi'
+import type { Core } from '@strapi/strapi'
 import { BLOCKS } from '../../contract/blocks'
 import packageJson from '../../package.json'
 import { SITE_UID } from '../../server/src/constants/site'
@@ -61,7 +61,7 @@ describe('the status route', () => {
     base = `http://127.0.0.1:${port}`
     frontend = await startFrontend('0.6.3')
     unreachable = await closedOrigin()
-    const sites = strapi.documents(SITE_UID as UID.ContentType)
+    const sites = strapi.documents(SITE_UID)
     for (const [slug, url] of [
       ['blog', `${frontend.origin}/blog?draft=1`],
       ['shop', `${frontend.origin}/`],

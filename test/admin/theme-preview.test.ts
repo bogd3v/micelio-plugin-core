@@ -144,7 +144,7 @@ describe('the theme preview in the admin', () => {
     const { port } = strapi.server.httpServer.address() as AddressInfo
     base = `http://127.0.0.1:${port}`
     site = await startPreviewSite()
-    const sites = strapi.documents(SITE_UID as UID.ContentType)
+    const sites = strapi.documents(SITE_UID)
     const seeded = (await sites.findFirst({ filters: { isDefault: true } })) as unknown as {
       documentId: string
       name: string
@@ -160,7 +160,7 @@ describe('the theme preview in the admin', () => {
     })) as { accessKey: string }
     site.connect({ base, apiToken: apiToken.accessKey, adminOrigin: base })
     // Two drafts of the page type `standard`, the newer one last, and one of `landing`.
-    const guides = strapi.documents(GUIDE_UID as UID.ContentType)
+    const guides = strapi.documents(GUIDE_UID)
     const pages: [string, string, string | undefined][] = [
       ['Old notes', 'old-notes', undefined],
       ['Field notes', 'field-notes', undefined],

@@ -18,7 +18,7 @@ interface Row {
 
 /** The rows that carry a UID, as plain data, to compare one boot with the next. */
 async function snapshot(strapi: Core.Strapi): Promise<Record<string, unknown>> {
-  const query = (uid: string) => strapi.db.query(uid as UID.ContentType)
+  const query = (uid: string) => strapi.db.query(uid)
   const rows = async (uid: string, where = {}) =>
     ((await query(uid).findMany({ where, orderBy: { id: 'asc' } })) as Row[]).map(
       ({ updatedAt: _updatedAt, ...row }) => row
@@ -62,7 +62,7 @@ describe(
 
     it('starts on a fresh database, then gets what micelio-cms 0.4 wrote under the old UIDs', async () => {
       const strapi = await setupStrapi()
-      const query = (uid: string) => strapi.db.query(uid as UID.ContentType)
+      const query = (uid: string) => strapi.db.query(uid)
 
       const publicRole = (await query('plugin::users-permissions.role').findOne({
         where: { type: 'public' },
@@ -150,7 +150,7 @@ describe(
 
     it('keeps the grants and the layouts under the new UIDs after one boot', async () => {
       const strapi = await setupStrapi(undefined, { keepDatabase: true })
-      const query = (uid: string) => strapi.db.query(uid as UID.ContentType)
+      const query = (uid: string) => strapi.db.query(uid)
 
       const actions = async (uid: string) =>
         ((await query(uid).findMany({ select: ['action'] })) as { action: string }[])
@@ -201,7 +201,7 @@ describe(
 
     it('gives every row with no site the default site, in every locale', async () => {
       const strapi = await setupStrapi(undefined, { keepDatabase: true })
-      const query = (uid: string) => strapi.db.query(uid as UID.ContentType)
+      const query = (uid: string) => strapi.db.query(uid)
       const defaultSite = (await query(SITE_UID).findOne({ where: { isDefault: true } })) as Row
 
       for (const uid of [CATEGORY_UID, TAG_UID]) {
@@ -225,7 +225,7 @@ describe(
 
     it('leaves a site the admin chose alone', async () => {
       const strapi = await setupStrapi(undefined, { keepDatabase: true })
-      const query = (uid: string) => strapi.db.query(uid as UID.ContentType)
+      const query = (uid: string) => strapi.db.query(uid)
       const other = (await strapi.documents(SITE_UID as UID.ContentType).create({
         data: {
           name: 'Other',
@@ -241,14 +241,14 @@ describe(
       await cleanupStrapi({ keepDatabase: true })
       const again = await setupStrapi(undefined, { keepDatabase: true })
       const tag = (await again.db
-        .query(TAG_UID as UID.ContentType)
+        .query(TAG_UID)
         .findOne({ where: { slug: 'privacy' }, populate: { site: true } })) as Row & { site: Row }
       expect(tag.site.id).toBe(other.id)
     })
 
     it('leaves the grants of a legacy UID the host still registers alone', async () => {
       const strapi = await setupStrapi(undefined, { keepDatabase: true })
-      const query = (uid: string) => strapi.db.query(uid as UID.ContentType)
+      const query = (uid: string) => strapi.db.query(uid)
       const publicRole = (await query('plugin::users-permissions.role').findOne({
         where: { type: 'public' },
       })) as Row
@@ -278,7 +278,7 @@ describe(
 
     it('renames a legacy UID only where it is the whole UID', async () => {
       const strapi = await setupStrapi(undefined, { keepDatabase: true })
-      const query = (uid: string) => strapi.db.query(uid as UID.ContentType)
+      const query = (uid: string) => strapi.db.query(uid)
       const publicRole = (await query('plugin::users-permissions.role').findOne({
         where: { type: 'public' },
       })) as Row

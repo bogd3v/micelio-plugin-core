@@ -130,7 +130,7 @@ export async function exportSite(
     personal,
   }
 
-  const siteRows = (await strapi.db.query(SITE_UID as UID.ContentType).findMany({
+  const siteRows = (await strapi.db.query(SITE_UID).findMany({
     where: { slug: request.site },
     populate: populateOf(attributesOf(strapi, SITE_UID), context),
   })) as SiteRow[]

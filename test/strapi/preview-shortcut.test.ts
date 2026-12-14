@@ -85,9 +85,9 @@ describe("Strapi's own Open preview button", () => {
   })
 
   it('leaves out the locale when Strapi gives none', async () => {
-    const url = strapi.config.get('admin.preview') as {
+    const url = strapi.config.get<{
       config: { handler: (uid: string, params: object) => string | undefined }
-    }
+    }>('admin.preview')
     expect(url.config.handler(PAGE_UID, { documentId: pageId })).toBe(
       `/admin/plugins/micelio/preview/api%3A%3Apage.page/${pageId}`
     )

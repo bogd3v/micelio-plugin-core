@@ -18,8 +18,7 @@ describe('the block catalogue at boot', () => {
   let atBoot: Call[]
 
   // What the fixture plugin (test/strapi/app/src/plugins/hook-recorder/) received.
-  const calls = () =>
-    (strapi.plugin('hook-recorder').service('recorder') as { calls: Call[] }).calls
+  const calls = () => strapi.plugin('hook-recorder').service<{ calls: Call[] }>('recorder').calls
   const catalogueCalls = () => calls().filter(({ hook }) => hook === 'blockCatalogueChanged')
 
   beforeAll(async () => {

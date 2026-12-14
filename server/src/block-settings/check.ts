@@ -33,7 +33,7 @@ export interface BlockWrite {
 
 /** The `modules` component of a site as stored; `undefined` when the site has none. */
 export async function modulesOf(strapi: Core.Strapi, siteDocumentId: string): Promise<unknown> {
-  const site = (await strapi.db.query(SITE_UID as UID.ContentType).findOne({
+  const site = (await strapi.db.query(SITE_UID).findOne({
     where: { documentId: siteDocumentId },
     populate: { modules: true },
   })) as { modules?: unknown } | null
@@ -96,7 +96,7 @@ export async function findBlockNotAllowedIn(
   const sentOf = (data: Record<string, unknown>) =>
     blockIdsIn(model.attributes, data, componentAttributes)
   if (pages.every((page) => sentOf(page.data).length === 0)) return null
-  const rows = (await strapi.db.query(BLOCK_SETTING_UID as UID.ContentType).findMany({
+  const rows = (await strapi.db.query(BLOCK_SETTING_UID).findMany({
     where: { site: { documentId: write.site.documentId } },
   })) as Record<string, unknown>[]
   // The site's modules are read only when a block of the write needs one.

@@ -154,10 +154,10 @@ describe('the SEO and social tab of the page settings in the builder', () => {
     // A page saved before the plugin has no title or description of its own.
     const stored = await seoOf(documentId)
     expect(stored?.metaTitle).not.toBeNull()
-    await session.strapi.db.query('shared.seo' as never).update({
+    await session.strapi.db.query('shared.seo').update({
       where: { id: stored?.id },
       data: { metaTitle: null, metaDescription: null },
-    } as never)
+    })
     const page = await session.open(LEAFLET_UID, documentId)
     await openSeoTab(page)
     await valueOf(drawer(page).getByLabel('Meta description')).toBe(BODY)
@@ -191,10 +191,10 @@ describe('the SEO and social tab of the page settings in the builder', () => {
       TITLE
     )
     // The save filled the image: it is cleared, so the default comes from the tab.
-    await session.strapi.db.query('shared.seo' as never).update({
+    await session.strapi.db.query('shared.seo').update({
       where: { id: (await seoOf(documentId))?.id },
       data: { metaImage: null },
-    } as never)
+    })
     expect((await seoOf(documentId))?.metaImage).toBeNull()
     const page = await session.open(LEAFLET_UID, documentId)
     await openSeoTab(page)
@@ -239,10 +239,10 @@ describe('the SEO and social tab of the page settings in the builder', () => {
         actor: { kind: 'user', id: 1, roles: ['strapi-super-admin'] },
       })) as { to: string }
     expect(scheduled.to).toBe('scheduled')
-    await session.strapi.db.query('shared.seo' as never).update({
+    await session.strapi.db.query('shared.seo').update({
       where: { id: (await seoOf(documentId))?.id },
       data: { metaDescription: null },
-    } as never)
+    })
     const page = await session.open(LEAFLET_UID, documentId)
     const writes: string[] = []
     page.on('request', (request) => {

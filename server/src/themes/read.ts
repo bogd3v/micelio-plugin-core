@@ -1,4 +1,4 @@
-import type { Core, UID } from '@strapi/strapi'
+import type { Core } from '@strapi/strapi'
 import { DEFAULT_PAGE_TYPE } from '../constants/budget'
 import { SITE_UID } from '../constants/site'
 import { THEME_ACTIVATION_UID } from '../constants/themes'
@@ -153,7 +153,7 @@ async function lastActivation(
   strapi: Core.Strapi,
   siteId: number
 ): Promise<{ action: string; pinBefore: ThemePin; pinAfter: ThemePin } | null> {
-  const row = (await strapi.db.query(THEME_ACTIVATION_UID as UID.ContentType).findOne({
+  const row = (await strapi.db.query(THEME_ACTIVATION_UID).findOne({
     // The log also holds the changes of the installed list, which a revert does not undo.
     where: { site: siteId, action: { $in: ['activate', 'revert'] } },
     orderBy: { id: 'desc' },
@@ -201,7 +201,7 @@ async function readPages(strapi: Core.Strapi, siteId: number): Promise<ThemePrev
   for (const [uid, schema] of Object.entries(strapi.contentTypes)) {
     if (!hasPageSettings(schema) || !isSiteScoped(schema)) continue
     const hasTitle = 'title' in schema.attributes
-    const rows = (await strapi.db.query(uid as UID.ContentType).findMany({
+    const rows = (await strapi.db.query(uid).findMany({
       where: { site: siteId, publishedAt: null },
       select: ['documentId', 'locale', 'pageType', 'updatedAt', ...(hasTitle ? ['title'] : [])],
       orderBy: { updatedAt: 'desc' },
@@ -239,7 +239,7 @@ async function readJson(url: string): Promise<unknown> {
       signal: AbortSignal.timeout(FRONTEND_TIMEOUT_MS),
     })
     if (!response.ok) return null
-    return (await response.json()) as unknown
+    return await response.json()
   } catch {
     // Refused, timed out, not resolvable or not JSON: the page says the frontend did not answer.
     return null

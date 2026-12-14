@@ -28,8 +28,8 @@ describe('the reusable blocks', () => {
 
   const reusable = () => strapi.documents(REUSABLE)
   const pages = () => strapi.documents(PAGE)
-  const service = () => strapi.plugin('micelio').service('reusableBlocks') as ReusableBlocksService
-  const transitions = () => strapi.plugin('micelio').service('transitions') as TransitionsService
+  const service = () => strapi.plugin('micelio').service<ReusableBlocksService>('reusableBlocks')
+  const transitions = () => strapi.plugin('micelio').service<TransitionsService>('transitions')
   const hooks = () => (strapi.plugin('micelio') as unknown as { hooks: MicelioHooks }).hooks
 
   async function createReusable(name: string, inSite = site, blocks = [cta(name)]) {
@@ -75,7 +75,7 @@ describe('the reusable blocks', () => {
 
   beforeAll(async () => {
     strapi = await setupStrapi()
-    const sites = strapi.documents(SITE_UID as UID.ContentType)
+    const sites = strapi.documents(SITE_UID)
     site = (await sites.findFirst({}))!.documentId
     other = (await sites.create({ data: { name: 'Other', slug: 'other', modules: {} } as never }))
       .documentId

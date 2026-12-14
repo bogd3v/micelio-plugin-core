@@ -1,4 +1,4 @@
-import type { Core, UID } from '@strapi/strapi'
+import type { Core } from '@strapi/strapi'
 import { REDIRECT_UID, SLUG_CHANGE_RULE } from '../constants/page-settings'
 import { pathOfSlug, planRedirects, type RedirectRow } from './redirects'
 
@@ -25,7 +25,7 @@ export interface SlugChange {
 export async function recordSlugChange(strapi: Core.Strapi, change: SlugChange): Promise<void> {
   const from = pathOfSlug(change.from)
   const to = pathOfSlug(change.to)
-  const redirects = strapi.documents(REDIRECT_UID as UID.ContentType)
+  const redirects = strapi.documents(REDIRECT_UID)
   const existing = (await redirects.findMany({
     filters: {
       $and: [

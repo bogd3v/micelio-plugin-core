@@ -80,7 +80,7 @@ describe('the pages that show a reusable block', () => {
     strapi = await setupStrapi()
     const { port } = strapi.server.httpServer.address() as AddressInfo
     base = `http://127.0.0.1:${port}`
-    const sites = strapi.documents(SITE_UID as UID.ContentType)
+    const sites = strapi.documents(SITE_UID)
     site = (await sites.findFirst({}))!.documentId
     other = (await sites.create({ data: { name: 'Other', slug: 'other', modules: {} } as never }))
       .documentId

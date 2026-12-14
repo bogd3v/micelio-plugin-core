@@ -1,7 +1,7 @@
 import type { LABEL_LOCALES } from '../constants/blocks'
 
 /** The label of a block in the palette, by locale; a locale it does not name shows the block's own name. */
-export type BlockLabels = Partial<Record<(typeof LABEL_LOCALES)[number], string>>
+type BlockLabels = Partial<Record<(typeof LABEL_LOCALES)[number], string>>
 
 /** What a site manages of one block (`plugin::micelio.block-setting`), with the defaults of a block nothing was stored for. */
 export interface BlockSetting {

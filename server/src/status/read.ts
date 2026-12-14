@@ -93,9 +93,9 @@ async function readSiteRows(
   strapi: Core.Strapi,
   populate: Record<string, boolean>
 ): Promise<SiteRow[]> {
-  const locales = strapi.plugin('i18n').service('locales') as {
+  const locales = strapi.plugin('i18n').service<{
     getDefaultLocale: () => Promise<string>
-  }
+  }>('locales')
   const defaultLocale = await locales.getDefaultLocale()
   const rows = (await strapi.db.query(SITE_UID).findMany({
     select: ['documentId', 'locale', 'name', 'slug', 'hosts', 'isDefault', 'url'],

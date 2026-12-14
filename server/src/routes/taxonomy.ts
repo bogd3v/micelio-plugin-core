@@ -1,4 +1,4 @@
-import { factories, type UID } from '@strapi/strapi'
+import { factories } from '@strapi/strapi'
 import { CATEGORY_UID, TAG_UID } from '../constants/taxonomy'
 import { SITE_SCOPE_MIDDLEWARE } from '../site-scope'
 
@@ -23,12 +23,12 @@ const config = () => ({
  * 2026-10-26). A host that has routes of its own on these paths keeps them: host routes register
  * first.
  */
-export const categoryRoutes = factories.createCoreRouter(CATEGORY_UID as UID.ContentType, {
+export const categoryRoutes = factories.createCoreRouter(CATEGORY_UID, {
   prefix: '',
   config: config(),
 })
 /** The content API routes of the tag type: `/api/tags` and `/api/tags/:id`, as {@link categoryRoutes}. */
-export const tagRoutes = factories.createCoreRouter(TAG_UID as UID.ContentType, {
+export const tagRoutes = factories.createCoreRouter(TAG_UID, {
   prefix: '',
   config: config(),
 })

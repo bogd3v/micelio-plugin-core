@@ -103,8 +103,7 @@ export async function findLinksToDraftsIn(
     .filter(([, attribute]) => attribute.type === 'dynamiczone')
     .map(([name]) => name)
   if (zones.length === 0) return []
-  const attributesOf: AttributesOf = (uid) =>
-    strapi.components[uid as UID.Component]?.attributes as ReturnType<AttributesOf>
+  const attributesOf: AttributesOf = (uid) => strapi.components[uid as UID.Component]?.attributes
   const locale = target.locale ?? undefined
   const draft = (await strapi.documents(target.uid).findOne({
     documentId: target.documentId,

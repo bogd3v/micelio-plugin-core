@@ -44,7 +44,7 @@ describe('the budget at the publish of a reusable block', { timeout: 60_000 }, (
   let admin: Actor
   let adminToken: string
   const configured = () => strapi.config.get<PluginConfig['budgets']>('plugin::micelio.budgets')
-  const transitions = () => strapi.plugin('micelio').service('transitions') as TransitionsService
+  const transitions = () => strapi.plugin('micelio').service<TransitionsService>('transitions')
   const reusables = () => strapi.documents(REUSABLE)
   const pages = () => strapi.documents(PAGE)
 
@@ -336,7 +336,7 @@ describe('the budget at the publish of a reusable block', { timeout: 60_000 }, (
       status: 'draft',
       populate: { editorial: true },
     } as never)) as unknown as { editorial: { id: number } }
-    await strapi.db.query(EDITORIAL_COMPONENT_UID as never).update({
+    await strapi.db.query(EDITORIAL_COMPONENT_UID).update({
       where: { id: draft.editorial.id },
       data: { state: 'scheduled', publishAt: new Date(Date.now() - 1000) },
     })

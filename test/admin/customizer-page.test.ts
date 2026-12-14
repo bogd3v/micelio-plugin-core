@@ -198,7 +198,7 @@ describe('the customizer in the admin', () => {
     strapi = await setupStrapi()
     base = `http://127.0.0.1:${(strapi.server.httpServer.address() as AddressInfo).port}`
     site = await startPreviewSite()
-    const sites = strapi.documents(SITE_UID as UID.ContentType)
+    const sites = strapi.documents(SITE_UID)
     const defaultSite = (await sites.findFirst({ filters: { isDefault: true } })) as {
       documentId: string
     }
