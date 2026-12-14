@@ -24,6 +24,7 @@ import { tablerEntries, tablerVersion } from '../packages/icons/scripts/tabler'
 import type { IconIndex } from '../packages/icons/src/types'
 import iconsPackage from '../packages/icons/package.json'
 import iconsSchema from '../contract/icons.schema.json'
+import { elementAt } from './element'
 
 const GLYPHS = path.resolve(__dirname, '../packages/icons/glyphs')
 const readIndex = (): IconIndex =>
@@ -108,7 +109,7 @@ describe('the index of @micelio/icons', () => {
     const index = buildIndex('1.0.0', tabler, { 'old-leaf': 'leaf' })
     expect(index.aliases).toEqual({ 'old-leaf': 'leaf' })
     expect(index.icons.map((icon) => icon.name)).toEqual(['leaf', 'tree'])
-    expect(index.icons[0].aliases).toEqual(['old-leaf', 'plant'])
+    expect(elementAt(index.icons, 0).aliases).toEqual(['old-leaf', 'plant'])
     expect(index.icons[1]).toMatchObject({ aliases: [], filled: true, label: 'Tree' })
     expect(index.categories).toEqual(['Nature'])
     // The real index is the one the pinned set makes.

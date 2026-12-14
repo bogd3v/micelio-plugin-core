@@ -20,6 +20,7 @@ import {
   WIDE,
   wheelOver,
 } from './scroll-layout'
+import { entryOf } from '../element'
 
 const PAGE_UID = 'api::page.page'
 const PASSWORD = 'Password1234'
@@ -598,7 +599,7 @@ describe('the customizer in the admin', () => {
   it('reaches every control of the accent panel with Tab at 1280 × 800, each in view when focused, and reads the matrix to its last row with the keyboard', async () => {
     const page = await openLong(WIDE[0])
     // A mode the frontend would move, so the panel has its three controls: field, Use and Reset.
-    site.contrast.modes.light.accent = '#1f5a34'
+    entryOf(site.contrast.modes, 'light').accent = '#1f5a34'
     await accent(page, 'light').fill('#3f8a56')
     await page.getByRole('button', { name: 'Use #1f5a34' }).waitFor()
     await eventually(() => matrix(page).getAttribute('aria-busy')).toBe('false')

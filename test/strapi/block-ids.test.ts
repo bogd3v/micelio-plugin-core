@@ -2,16 +2,17 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { AddressInfo } from 'node:net'
 import type { Core } from '@strapi/strapi'
 import { cleanupStrapi, setupStrapi } from './harness'
+import { elementAt } from '../element'
 
 const LANDING = 'api::landing.landing'
 
 interface Item {
-  itemId?: string | null
+  itemId?: string | null | undefined
   title: string
 }
 interface Block {
   __component: string
-  blockId?: string | null
+  blockId?: string | null | undefined
   title?: string
   items?: Item[]
 }
@@ -80,7 +81,7 @@ describe('the ids of blocks and items, at save', () => {
     expect(blocks).toHaveLength(4)
     for (const block of blocks) expect(block.blockId).toEqual(expect.any(String))
     expect(new Set(ids(blocks)).size).toBe(4)
-    expect(blocks[1].blockId).toBe('taken')
+    expect(elementAt(blocks, 1).blockId).toBe('taken')
   })
 
   it('an item saved without an itemId gets one unique in its parent block', async () => {
@@ -93,12 +94,12 @@ describe('the ids of blocks and items, at save', () => {
       grid('Two', [{ title: 'd' }]),
     ]
     const blocks = await stored(await save('POST', '', sections))
-    const first = blocks[0].items ?? []
+    const first = elementAt(blocks, 0).items ?? []
     expect(first).toHaveLength(3)
     for (const item of first) expect(item.itemId).toEqual(expect.any(String))
     expect(new Set(first.map((item) => item.itemId)).size).toBe(3)
-    expect(first[1].itemId).toBe('taken')
-    expect(blocks[1].items?.[0].itemId).toEqual(expect.any(String))
+    expect(elementAt(first, 1).itemId).toBe('taken')
+    expect(elementAt(elementAt(blocks, 1).items ?? [], 0).itemId).toEqual(expect.any(String))
   })
 
   it('an update that changes a stored blockId or itemId keeps the stored one', async () => {
@@ -107,7 +108,7 @@ describe('the ids of blocks and items, at save', () => {
       { __component: RICH },
     ])
     const before = await stored(documentId)
-    const itemIds = (before[0].items ?? []).map((item) => item.itemId)
+    const itemIds = (elementAt(before, 0).items ?? []).map((item) => item.itemId)
 
     // The edit writes other ids at the same places, and changes a title.
     await save(
@@ -122,12 +123,12 @@ describe('the ids of blocks and items, at save', () => {
       ].map((block, index) => (index === 0 ? { ...block, blockId: 'forged-0' } : block))
     )
     const after = await stored(documentId)
-    expect(after[0].title).toBe('One, edited')
+    expect(elementAt(after, 0).title).toBe('One, edited')
     expect(ids(after)).toEqual(ids(before))
-    expect((after[0].items ?? []).map((item) => item.itemId)).toEqual(itemIds)
+    expect((elementAt(after, 0).items ?? []).map((item) => item.itemId)).toEqual(itemIds)
 
     // A reorder moves each id with its block.
-    const [first, second] = after
+    const [first, second] = [elementAt(after, 0), elementAt(after, 1)]
     await save('PUT', `/${documentId}`, [
       { __component: RICH, blockId: second.blockId },
       {
@@ -140,7 +141,7 @@ describe('the ids of blocks and items, at save', () => {
     ])
     const reordered = await stored(documentId)
     expect(ids(reordered)).toEqual([second.blockId, first.blockId])
-    expect((reordered[1].items ?? []).map((item) => item.itemId)).toEqual(itemIds)
+    expect((elementAt(reordered, 1).items ?? []).map((item) => item.itemId)).toEqual(itemIds)
 
     // A save that leaves every id out keeps the stored ones.
     await save('PUT', `/${documentId}`, [
@@ -149,6 +150,6 @@ describe('the ids of blocks and items, at save', () => {
     ])
     const bare = await stored(documentId)
     expect(ids(bare)).toEqual(ids(reordered))
-    expect((bare[1].items ?? []).map((item) => item.itemId)).toEqual(itemIds)
+    expect((elementAt(bare, 1).items ?? []).map((item) => item.itemId)).toEqual(itemIds)
   })
 })

@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { encode, type SourceMapSegment } from '@jridgewell/sourcemap-codec'
 import { afterAll, describe, expect, it } from 'vitest'
+import { entryOf } from './element'
 
 // `scripts/blocks/cost.mjs` on a build made here: one chunk in which each source file the script
 // lists contributes one known line, so the bytes of a block name the files the script counts for it.
@@ -61,13 +62,17 @@ describe('the measuring script of the block costs', () => {
     const section = (name: string) => `components/section/Section${name}.vue`
     const [head, link, media] = [section('Head'), section('Link'), section('Media')]
 
-    expect(measured.hero.x.js).toBe(bytes(section('Hero'), head, link, media, ...ICON_FILES))
-    expect(measured['media-showcase'].x.js).toBe(
+    expect(entryOf(measured, 'hero').x.js).toBe(
+      bytes(section('Hero'), head, link, media, ...ICON_FILES)
+    )
+    expect(entryOf(measured, 'media-showcase').x.js).toBe(
       bytes(section('MediaShowcase'), link, media, ...ICON_FILES)
     )
-    expect(measured.cta.x.js).toBe(bytes(section('Cta'), head, link, ...ICON_FILES))
-    expect(measured.pricing.x.js).toBe(bytes(section('Pricing'), head, link, ...ICON_FILES))
-    expect(measured.code.x).toEqual({
+    expect(entryOf(measured, 'cta').x.js).toBe(bytes(section('Cta'), head, link, ...ICON_FILES))
+    expect(entryOf(measured, 'pricing').x.js).toBe(
+      bytes(section('Pricing'), head, link, ...ICON_FILES)
+    )
+    expect(entryOf(measured, 'code').x).toEqual({
       css: gzip('.myc-code{a:b}.myc-code-line{c:d}'),
       js: bytes(...CODE_FILES),
     })

@@ -42,7 +42,7 @@ describe('the islands in the builder', () => {
 
   async function open(
     documentId: string,
-    options: { theme?: 'dark'; width?: number; recordRuns?: boolean } = {}
+    options: { theme?: 'dark' | undefined; width?: number; recordRuns?: boolean } = {}
   ): Promise<Page> {
     admins += 1
     const email = `islands-${admins}@example.com`

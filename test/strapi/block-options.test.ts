@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { AddressInfo } from 'node:net'
 import type { Core } from '@strapi/strapi'
 import { cleanupStrapi, setupStrapi } from './harness'
+import { elementAt } from '../element'
 
 const LANDING = 'api::landing.landing'
 
@@ -65,7 +66,9 @@ describe('the options of the blocks, at save', () => {
       documentId: data.documentId,
       populate: { sections: true },
     } as never)
-    expect((stored as unknown as { sections: { columns: string }[] }).sections[0].columns).toBe('3')
+    expect(
+      elementAt((stored as unknown as { sections: { columns: string }[] }).sections, 0).columns
+    ).toBe('3')
   })
 
   it('refuses columns: 6 with blockOptionInvalid, naming the block, the option and the values', async () => {
@@ -127,7 +130,7 @@ describe('the options of the blocks, at save', () => {
       documentId: created.data.documentId,
       populate: { sections: true },
     } as never)) as unknown as { sections: { columns: string }[] }
-    expect(stored.sections[0].columns).toBe('2')
+    expect(elementAt(stored.sections, 0).columns).toBe('2')
   })
 
   it('refuses it through the document service too, as a validation error', async () => {

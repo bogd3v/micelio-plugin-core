@@ -50,7 +50,7 @@ describe('the note of a review and the In review list', () => {
     return fetch(`${base}${path}`, {
       method: body === undefined ? 'GET' : 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokens[role]}` },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? null : JSON.stringify(body),
     })
   }
 

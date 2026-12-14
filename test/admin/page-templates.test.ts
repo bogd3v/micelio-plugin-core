@@ -8,6 +8,7 @@ import { SITE_UID } from '../../server/src/constants/site'
 import type { PageTemplatesService } from '../../server/src/services/page-templates'
 import { cleanupStrapi, setupStrapi } from '../strapi/harness'
 import { startPreviewSite, type PreviewSite } from '../strapi/preview-site'
+import { elementAt } from '../element'
 
 // An editorial page with sections made with `withPageSettings` (test/strapi/app/src/api/guide/).
 const GUIDE_UID = 'api::guide.guide' as UID.ContentType
@@ -149,11 +150,12 @@ describe('page templates in the admin', () => {
     await dialog.getByRole('button', { name: 'Save template' }).click()
     await dialog.waitFor({ state: 'detached' })
 
-    const [stored] = (await templates().findMany({})) as unknown as {
+    const found = (await templates().findMany({})) as unknown as {
       name: string
       version: number
       blocks: { block: string; content: string; fixed: boolean }[]
     }[]
+    const stored = elementAt(found, 0)
     expect(stored).toMatchObject({ name: 'Explainer landing', version: 1 })
     expect(stored.blocks.map(({ block, content, fixed }) => ({ block, content, fixed }))).toEqual([
       { block: 'feature-grid', content: 'sample', fixed: false },
@@ -401,7 +403,8 @@ describe('page templates in the admin', () => {
         templateFixed: unknown
       }
     // The template cleared the texts: the page needs them to save and to go to review.
-    const [grid, prose] = (await stored()).sections
+    const { sections } = await stored()
+    const [grid, prose] = [elementAt(sections, 0), elementAt(sections, 1)]
     await guides().update({
       documentId,
       locale: 'en',

@@ -107,7 +107,8 @@ describe('switching', () => {
 })
 
 describe('a fixed block', () => {
-  const stored = [
+  type Entry = ReturnType<typeof entry>
+  const stored: [Entry, Entry, Entry] = [
     entry('feature-grid', { id: 1 }),
     entry('gallery', { id: 1 }),
     entry('logo-cloud', { id: 1 }),

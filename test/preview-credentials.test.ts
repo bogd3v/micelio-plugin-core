@@ -13,6 +13,7 @@ import {
   overridesOf,
 } from '../server/src/preview/credentials'
 import type { PreviewBinding, PreviewSystemBinding } from '../server/src/types/preview'
+import { withoutUndefined } from '../server/src/utils/without-undefined'
 
 const BINDING: PreviewBinding = {
   adminUser: 7,
@@ -51,13 +52,13 @@ describe('a preview credential', () => {
   })
 
   it('copies the overrides of a token to its grant, and binds none by default', () => {
-    const overrides: NonNullable<PreviewBinding['overrides']> = {
+    const overrides = {
       theme: { id: 'sendero', version: '1.2.0' },
       accentOverrides: [
         { mode: 'light', color: '#1A2B3C' },
         { mode: 'dark', color: '#ffeedd' },
       ],
-    }
+    } satisfies NonNullable<PreviewBinding['overrides']>
     const token = issueCredential('token', { ...BINDING, overrides }, NOW).record
     // Stored as given, next to the other bindings, and not hashed.
     expect(token).toMatchObject({ ...BINDING, ...overrides })
@@ -274,7 +275,12 @@ it("a system grant bound to a reference is refused once the reusable block's ver
   const { record } = issueCredential('system', REFERENCE_BINDING, NOW)
   const at = after(1)
   const use = (reusableBlockVersion?: string | null) =>
-    mayUseCredential(record, 'system', { ...REFERENCE_EXPECTED, reusableBlockVersion }, at)
+    mayUseCredential(
+      record,
+      'system',
+      withoutUndefined({ ...REFERENCE_EXPECTED, reusableBlockVersion }),
+      at
+    )
   expect(use('2026-11-23T09:00:00.000Z')).toBe(true)
   // The same instant written another way is the same version.
   expect(use('2026-11-23T09:00:00Z')).toBe(true)

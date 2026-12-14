@@ -58,7 +58,7 @@ describe('the builder page in the admin', () => {
     return fetch(`${base}${path}`, {
       method: init.method ?? 'GET',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
-      body: init.json === undefined ? undefined : JSON.stringify(init.json),
+      body: init.json === undefined ? null : JSON.stringify(init.json),
     })
   }
 

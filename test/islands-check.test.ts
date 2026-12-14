@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Core } from '@strapi/strapi'
 import { findMissingAlternativesIn } from '../server/src/islands/check'
+import { entryOf } from './element'
 
 // The attributes of the stack's `section.gallery` and `section.scene`, as far as the check reads them.
 const COMPONENTS: Record<string, { attributes: Record<string, { type: string }> }> = {
@@ -20,7 +21,7 @@ const COMPONENTS: Record<string, { attributes: Record<string, { type: string }> 
 function strapiWith(stored: Record<string, unknown>[]): Core.Strapi {
   const read = (populate: Record<string, { on: Record<string, unknown> }>) =>
     stored.map((block) => {
-      const asked = populate.blocks.on[String(block.__component)]
+      const asked = entryOf(populate, 'blocks').on[String(block.__component)]
       const listed =
         typeof asked === 'object' && asked !== null
           ? (asked as { populate: string[] }).populate

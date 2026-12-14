@@ -18,6 +18,7 @@ import { triggerOf } from '../contract/islands'
 import { findMissingAlternatives } from '../server/src/islands/rules'
 import modulesComponent from '../server/src/components/site/modules.json'
 import fixture from './fixtures/micelio-cms-components-with-ids.json'
+import { entryOf } from './element'
 
 // The first catalogue, as ADR-0018, section 6, lists it: id, component and `variant`, default first.
 const CATALOGUE: [string, string, string[]][] = [
@@ -165,7 +166,7 @@ describe('the block catalogue', () => {
       for (const [uid, attributes] of Object.entries(described)) {
         expect(components[uid], `${uid} is in the fixture`).toBeDefined()
         const stored = Object.fromEntries(
-          Object.entries(components[uid].attributes).filter(
+          Object.entries(entryOf(components, uid).attributes).filter(
             ([name]) => !(RETIRED[uid] ?? []).includes(name)
           )
         )
@@ -207,7 +208,7 @@ describe('the block catalogue', () => {
     expect(reusable.group).toBe('section')
     expect(reusable.options).toEqual({})
     expect(optionsOf(reusable)).toEqual([])
-    const attributes = strapiComponents(reusable).components['section.reusable']
+    const attributes = entryOf(strapiComponents(reusable).components, 'section.reusable')
     const relations = Object.entries(attributes).filter(([, field]) => field.type === 'relation')
     expect(relations).toEqual([
       [
@@ -225,10 +226,10 @@ describe('the block catalogue', () => {
       const { component, components: own } = strapiComponents(block)
       // By component: `section.gallery` keeps its key in both zones (micelio-cms#446).
       if (!component.startsWith('section.')) {
-        expect(own[component].group, block.id).toBeUndefined()
+        expect(entryOf(own, component).group, block.id).toBeUndefined()
         continue
       }
-      expect(own[component].group, block.id).toEqual({
+      expect(entryOf(own, component).group, block.id).toEqual({
         type: 'component',
         repeatable: false,
         component: 'section.group',
@@ -242,9 +243,9 @@ describe('the block catalogue', () => {
 
   it('gives a faq item an optional defaultOpen that is false by default and no default to the options', () => {
     const faq = blockOf('faq')
-    const item = strapiComponents(faq).components['section.faq-item']
+    const item = entryOf(strapiComponents(faq).components, 'section.faq-item')
     expect(item.defaultOpen).toEqual({ type: 'boolean', default: false })
-    expect(item.defaultOpen.required).toBeUndefined()
+    expect(entryOf(item, 'defaultOpen').required).toBeUndefined()
     const schema = blockContentSchema(faq)
     const content = { variant: 'list', items: [{ question: 'q', answer: 'a' }] }
     expect(schema.safeParse(content).success).toBe(true)
@@ -321,7 +322,7 @@ describe('the hero block', () => {
   it('hero takes badge and background, and full-bleed reads background', () => {
     const hero = blockOf('hero')
     const { components: own } = strapiComponents(hero)
-    expect(own['section.hero'].badge).toEqual({
+    expect(entryOf(own, 'section.hero').badge).toEqual({
       type: 'component',
       repeatable: false,
       component: 'section.hero-badge',
@@ -335,8 +336,8 @@ describe('the hero block', () => {
       declaration: { required: false, alone: false },
     })
     const file = { type: 'media', multiple: false, allowedTypes: ['images', 'videos'] }
-    expect(own['section.hero'].background).toEqual(file)
-    expect(own['section.hero'].media).toEqual(file)
+    expect(entryOf(own, 'section.hero').background).toEqual(file)
+    expect(entryOf(own, 'section.hero').media).toEqual(file)
 
     // Which variant reads which field: the description in the generated schema.
     const properties = blockJsonSchema(hero).properties
@@ -378,15 +379,20 @@ describe('the gallery block', () => {
     expect(gallery.group).toBe('both')
     expect(BLOCKS.map((block) => block.id)).not.toContain('slider')
     const { components: own } = strapiComponents(gallery)
-    expect(own['section.gallery'].items).toEqual({
+    expect(entryOf(own, 'section.gallery').items).toEqual({
       type: 'component',
       repeatable: true,
       component: 'shared.slide',
       required: true,
     })
-    expect(own['section.gallery'].images).toBeUndefined()
-    expect(own['shared.slide'].file).toMatchObject({ type: 'media', required: true })
-    expect(Object.keys(own['shared.slide']).sort()).toEqual(['caption', 'credit', 'file', 'itemId'])
+    expect(entryOf(own, 'section.gallery').images).toBeUndefined()
+    expect(entryOf(own, 'shared.slide').file).toMatchObject({ type: 'media', required: true })
+    expect(Object.keys(entryOf(own, 'shared.slide')).sort()).toEqual([
+      'caption',
+      'credit',
+      'file',
+      'itemId',
+    ])
 
     const schema = blockContentSchema(gallery)
     const content = {
@@ -416,7 +422,9 @@ describe('the gallery block', () => {
     // Small enough to load when it scrolls into view, never on a click.
     expect(triggerOf(gallery.cost.island?.loadKb ?? 0)).toBe('view')
     // The alternative is the items, each with its required file: the link to the image file.
-    expect(strapiComponents(gallery).components['shared.slide'].file.required).toBe(true)
+    expect(
+      entryOf(entryOf(strapiComponents(gallery).components, 'shared.slide'), 'file').required
+    ).toBe(true)
     expect(gallery.static).toContain('link to its file')
     expect(findMissingAlternatives([{ __component: 'section.gallery', items: [] }])).toEqual([
       { block: 'gallery', position: 0, fields: ['items'] },
@@ -436,7 +444,7 @@ describe('an icon field', () => {
       icon: icon({ required: false }),
       title: string({ required: true }),
     })
-    const item = strapiComponents(entry).components['section.icon-item']
+    const item = entryOf(strapiComponents(entry).components, 'section.icon-item')
     expect(item.icon).toEqual({ type: 'customField', customField: 'plugin::micelio.icon' })
     const schema = blockContentSchema(entry)
     const content = { variant: 'grid', items: [{ title: 'Fast' }] }
@@ -452,7 +460,7 @@ describe('an icon field', () => {
     ).toBe(false)
 
     const required = iconBlock({ icon: icon({ required: true }), title: string() })
-    expect(strapiComponents(required).components['section.icon-item'].icon).toEqual({
+    expect(entryOf(strapiComponents(required).components, 'section.icon-item').icon).toEqual({
       type: 'customField',
       customField: 'plugin::micelio.icon',
       required: true,
@@ -477,7 +485,7 @@ describe('an icon field', () => {
       required: false,
       alone: true,
     })
-    expect(strapiComponents(alone).components['section.icon-item'].label).toEqual({
+    expect(entryOf(strapiComponents(alone).components, 'section.icon-item').label).toEqual({
       type: 'string',
       required: true,
     })
@@ -605,8 +613,10 @@ describe('the link part', () => {
   })
 
   it('has an optional decorative icon, iconPosition (start, end, only; default start), external and download', () => {
-    const attributes = strapiComponents(blockOf('hero')).components['section.link']
-    expect(normalized(attributes)).toEqual(normalized(components['section.link'].attributes))
+    const attributes = entryOf(strapiComponents(blockOf('hero')).components, 'section.link')
+    expect(normalized(attributes)).toEqual(
+      normalized(entryOf(components, 'section.link').attributes)
+    )
     expect(attributes.icon).toEqual({ type: 'customField', customField: 'plugin::micelio.icon' })
     expect(attributes.iconPosition).toEqual({
       type: 'enumeration',
@@ -630,7 +640,7 @@ describe('the link part', () => {
     expect(schema.safeParse(hero({ ...only, iconPosition: 'only' })).success).toBe(true)
     const unnamed = { url: only.url, icon: only.icon, iconPosition: 'only' }
     expect(schema.safeParse(hero(unnamed)).success).toBe(false)
-    expect(strapiComponents(blockOf('hero')).components['section.link'].label).toEqual({
+    expect(entryOf(strapiComponents(blockOf('hero')).components, 'section.link').label).toEqual({
       type: 'string',
       required: true,
     })
@@ -696,7 +706,7 @@ function withoutVocabulary(
   return {
     ...components,
     [uid]: Object.fromEntries(
-      Object.entries(components[uid]).filter(
+      Object.entries(entryOf(components, uid)).filter(
         ([name, attribute]) => !names.has(name) || attribute.type !== 'enumeration'
       )
     ),

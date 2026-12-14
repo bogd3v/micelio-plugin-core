@@ -48,7 +48,7 @@ describe('the transfer routes', () => {
         Authorization: `Bearer ${tokens[who]}`,
         ...(json === undefined ? {} : { 'Content-Type': 'application/json' }),
       },
-      body: json === undefined ? rest.body : JSON.stringify(json),
+      body: json === undefined ? (rest.body ?? null) : JSON.stringify(json),
     })
   }
 

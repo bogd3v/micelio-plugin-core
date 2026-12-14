@@ -4,6 +4,7 @@ import type { Core, UID } from '@strapi/strapi'
 import { BLOCKS, optionsOf } from '../../contract/blocks'
 import { SITE_UID } from '../../server/src/constants/site'
 import { cleanupStrapi, setupStrapi } from './harness'
+import { elementAt } from '../element'
 
 // `guide` is site-scoped, editorial and made with `withPageSettings` (test/strapi/app/src/api/guide/).
 const GUIDE = 'api::guide.guide' as UID.ContentType
@@ -78,7 +79,7 @@ describe('page template offers', () => {
     fetch(`${base}${path}`, {
       method: init.method ?? 'GET',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${admins[who]}` },
-      body: init.json === undefined ? undefined : JSON.stringify(init.json),
+      body: init.json === undefined ? null : JSON.stringify(init.json),
     })
   const micelio = (path: string, init: { method?: string; json?: unknown } = {}, who = root) =>
     asAdmin(who, `/micelio${path}`, init)
@@ -196,7 +197,7 @@ describe('page template offers', () => {
     expect(response.status).toBe(200)
   }
 
-  const feature = (blocks: Block[]) => blocks[0]
+  const feature = (blocks: Block[]) => elementAt(blocks, 0)
 
   beforeAll(async () => {
     strapi = await setupStrapi()
@@ -252,9 +253,9 @@ describe('page template offers', () => {
         ...feature(blocks),
         data: { ...feature(blocks).data, columns: '2', density: 'comfortable' },
       },
-      blocks[1],
-      { ...blocks[1], data: { body: 'A new text.' } },
-      blocks[2],
+      elementAt(blocks, 1),
+      { ...elementAt(blocks, 1), data: { body: 'A new text.' } },
+      elementAt(blocks, 2),
     ])
 
     // Nothing is applied by itself: the page still holds version 1 and what it had.
@@ -292,7 +293,7 @@ describe('page template offers', () => {
     // The option the editor changed stays; the one the page kept at the template's value moves.
     expect(page.sections[0]).toMatchObject({ columns: '3', density: 'comfortable' })
     // The blocks the page had keep their rows and their content.
-    expect([page.sections[0].id, page.sections[1].id, page.sections[3].id]).toEqual([
+    expect([0, 1, 3].map((index) => elementAt(page.sections, index).id)).toEqual([
       idsBefore[0],
       idsBefore[1],
       idsBefore[2],
@@ -347,17 +348,17 @@ describe('page template offers', () => {
       guides().update({
         documentId,
         locale: 'en',
-        data: { sections: clean([held[2], held[1], held[0]]) } as never,
+        data: { sections: clean([2, 1, 0].map((index) => elementAt(held, index))) } as never,
       })
     ).rejects.toMatchObject({ details: { code: 'templateBlockFixed', reason: 'moved' } })
     await guides().update({
       documentId,
       locale: 'en',
-      data: { sections: clean([held[0], held[2], held[1]]) } as never,
+      data: { sections: clean([0, 2, 1].map((index) => elementAt(held, index))) } as never,
     })
     // A new block of the same type before the fixed one does not take its place: the original is
     // still the fixed one, so removing it after that is refused as well.
-    const grid = held[0]
+    const grid = elementAt(held, 0)
     await guides().update({
       documentId,
       locale: 'en',
@@ -441,7 +442,7 @@ describe('page template offers', () => {
     const id = await template([true, false, true])
     const documentId = await pageFrom(id)
     const { sections: held } = await read(documentId)
-    const grid = held[0]
+    const grid = elementAt(held, 0)
     // A Spanish version of the same page, made in the Content Manager as an editor makes it.
     const spanishPath = `/content-manager/collection-types/${GUIDE}/${documentId}?locale=es`
     const made = await asAdmin(root, spanishPath, {
@@ -589,7 +590,7 @@ describe('page template offers', () => {
         .sort()
     ).toEqual([...pages].sort())
 
-    await micelio('/templates/detach', { method: 'POST', json: target(pages[1]) })
+    await micelio('/templates/detach', { method: 'POST', json: target(elementAt(pages, 1)) })
     const again = await data<typeof list>(await micelio('/templates/manage?site=default'))
     expect(again.find((entry) => entry.id === id)?.usage.count).toBe(2)
 
@@ -634,7 +635,7 @@ describe('page template offers', () => {
     })
     expect((await problem(stale, 409)).code).toBe('templateVersionConflict')
 
-    const [managed] = (
+    const listed = (
       await data<
         {
           id: string
@@ -642,12 +643,13 @@ describe('page template offers', () => {
         }[]
       >(await micelio('/templates/manage?site=default'))
     ).filter((entry) => entry.id === id)
+    const managed = elementAt(listed, 0)
     expect(managed.history.map(({ version, cause }) => [version, cause])).toEqual([
       [2, 'edit'],
       [1, 'save'],
     ])
-    expect(managed.history[0].changes).toEqual([{ kind: 'fixed', block: 'logo-cloud' }])
-    expect(managed.history[0].by).toBe('Pat root')
+    expect(elementAt(managed.history, 0).changes).toEqual([{ kind: 'fixed', block: 'logo-cloud' }])
+    expect(elementAt(managed.history, 0).by).toBe('Pat root')
     expect(JSON.stringify(managed.history)).not.toContain('"blocks"')
 
     // An option the catalogue does not offer is refused.
@@ -724,7 +726,11 @@ describe('page template offers', () => {
   it('gives each action to the role that may do it and to no other', async () => {
     const id = await template([true, false, false])
     const documentId = await pageFrom(id)
-    await bump(id, (blocks) => [blocks[0], blocks[1], { ...blocks[2], fixed: true }])
+    await bump(id, (blocks) => [
+      elementAt(blocks, 0),
+      elementAt(blocks, 1),
+      { ...elementAt(blocks, 2), fixed: true },
+    ])
     const manager = 'manager@example.com'
     const editor = 'editor@example.com'
     const reader = 'reader@example.com'

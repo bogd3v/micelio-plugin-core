@@ -8,7 +8,7 @@ import type { Locator, Page } from 'playwright'
 export const WIDE = [
   { width: 1280, height: 800 },
   { width: 1920, height: 1080 },
-]
+] as const
 /** A viewport in which an editor's columns wrap. */
 export const NARROW = { width: 800, height: 600 }
 

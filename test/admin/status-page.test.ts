@@ -11,6 +11,7 @@ import { SITE_UID } from '../../server/src/constants/site'
 import { STATUS_READ_PERMISSION } from '../../server/src/constants/status'
 import { startFrontend, type FrontendStub } from '../strapi/frontend'
 import { cleanupStrapi, setupStrapi } from '../strapi/harness'
+import { elementAt } from '../element'
 
 const EMAIL = 'admin@example.com'
 // A second super admin whose interface language is Spanish: Strapi 5.59 switches the admin to the
@@ -327,7 +328,10 @@ describe('the status page in the admin', () => {
     )
     // Give it the URL of the frontend that answers, and read the page again.
     const sitesService = strapi.documents(SITE_UID as UID.ContentType)
-    const [defaultDocument] = await sitesService.findMany({ filters: { isDefault: true } })
+    const defaultDocument = elementAt(
+      await sitesService.findMany({ filters: { isDefault: true } }),
+      0
+    )
     await sitesService.update({
       documentId: defaultDocument.documentId,
       data: { url: frontend.origin } as never,
@@ -514,7 +518,10 @@ describe('the status page in the admin', () => {
   it('shows the four stat cards at one height, each value and note on one line, at 1280 px wide with a frontend that reports no version', async () => {
     const quiet = await startFrontend()
     const sitesService = strapi.documents(SITE_UID as UID.ContentType)
-    const [defaultDocument] = await sitesService.findMany({ filters: { isDefault: true } })
+    const defaultDocument = elementAt(
+      await sitesService.findMany({ filters: { isDefault: true } }),
+      0
+    )
     await sitesService.update({
       documentId: defaultDocument.documentId,
       data: { url: quiet.origin } as never,
@@ -539,11 +546,11 @@ describe('the status page in the admin', () => {
       )
       expect(new Set(measures.map(({ height }) => height)).size).toBe(1)
       // The artboard's cards are 124 px high.
-      expect(measures[0].height).toBeLessThanOrEqual(124)
+      expect(elementAt(measures, 0).height).toBeLessThanOrEqual(124)
       for (const { lines } of measures) {
         for (const line of lines) expect(line.lines, line.text ?? '').toBe(1)
         // The value is the theme's `fontSizes[6]`, 2.8rem.
-        expect(lines[0].fontSize).toBe('28px')
+        expect(elementAt(lines, 0).fontSize).toBe('28px')
       }
       const frontendCard = cards.filter({ hasText: 'Frontend' })
       // The en dash stands for the missing version and is hidden from assistive technology.
@@ -561,7 +568,10 @@ describe('the status page in the admin', () => {
 
   it("shows the frontend's health with a dot in its tone", async () => {
     const sitesService = strapi.documents(SITE_UID as UID.ContentType)
-    const [defaultDocument] = await sitesService.findMany({ filters: { isDefault: true } })
+    const defaultDocument = elementAt(
+      await sitesService.findMany({ filters: { isDefault: true } }),
+      0
+    )
     const dotOf = async (origin: string) => {
       await sitesService.update({
         documentId: defaultDocument.documentId,

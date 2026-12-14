@@ -4,6 +4,7 @@ import catalogueSchema from '../contract/blocks.schema.json'
 import { OPTIONS, OPTION_NAMES, valuesFor, type OptionName } from '../contract/options'
 import { findBlockOptionViolation } from '../server/src/block-options/rules'
 import { catalogueFingerprint, diffFingerprints } from '../server/src/utils/block-catalogue'
+import { entryOf } from './element'
 
 const featureGrid = block('feature-grid')
 
@@ -164,7 +165,7 @@ describe('the options of the catalogue', () => {
     >
     for (const entry of BLOCKS) {
       for (const [name, option] of optionsOf(entry)) {
-        const declared = defs[entry.id].properties[name]
+        const declared = entryOf(entryOf(defs, entry.id).properties, name)
         // An optional field is `anyOf: [field, { type: 'null' }]`.
         const property = declared.anyOf?.find((candidate) => candidate.enum) ?? declared
         expect(property.enum, `${entry.id}.${name}`).toEqual([...option.values])
