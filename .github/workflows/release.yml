@@ -38,7 +38,7 @@ jobs:
       pull-requests: read
       actions: read
       id-token: write
-    uses: bogd3v/micelio-engineering/.github/workflows/release.yml@22be8c7399bbb8f5fb98bf244042ebb200c76121 # main
+    uses: bogd3v/micelio-engineering/.github/workflows/release.yml@9cc06cdcd1985a370d46f085a55d59b2bbab6988 # main
     with:
       dry-run: ${{ inputs.dry_run }}
       release-candidate: ${{ inputs.release_candidate }}
