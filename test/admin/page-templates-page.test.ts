@@ -16,6 +16,7 @@ import {
   WIDE,
   wheelOver,
 } from './scroll-layout'
+import { elementAt } from '../element'
 
 // An editorial page with sections made with `withPageSettings` (test/strapi/app/src/api/guide/).
 const GUIDE_UID = 'api::guide.guide' as UID.ContentType
@@ -284,7 +285,7 @@ describe('page templates page and Template tab', () => {
       [1, 'save'],
       [2, 'edit'],
     ])
-    expect(stored.history[1].changes).toEqual([{ kind: 'fixed', block: 'prose' }])
+    expect(elementAt(stored.history, 1).changes).toEqual([{ kind: 'fixed', block: 'prose' }])
     expect(await violationsOf(page, 'main')).toEqual([])
 
     // Back on the page, the history lists what changed.

@@ -11,6 +11,7 @@ import {
   shown,
   useBuilderSession,
 } from './builder-session'
+import { elementAt, entryOf } from '../element'
 
 const messages = (locale: string): Record<string, string> =>
   JSON.parse(
@@ -72,7 +73,7 @@ describe('the keyboard of the builder', () => {
       expect(await row.locator('span').first().textContent()).toBe(en[`shortcuts.${shortcut.id}`])
       // Linux and Windows: Ctrl, Shift and Alt; a range shows its two ends.
       const chords: readonly Chord[] =
-        'isRange' in shortcut ? [shortcut.keys[0], shortcut.keys.at(-1)!] : shortcut.keys
+        'isRange' in shortcut ? [elementAt(shortcut.keys, 0), shortcut.keys.at(-1)!] : shortcut.keys
       expect(await row.locator('kbd').allTextContents()).toEqual(
         chords.map((chord) => keyCaps(chord, false).join('+'))
       )
@@ -98,7 +99,7 @@ describe('the keyboard of the builder', () => {
     await page.getByRole('region', { name: /Bloques/ }).waitFor()
     await page.keyboard.press('Shift+Slash')
     const es = messages('es')
-    const dialog = page.getByRole('dialog', { name: es['shortcuts.title'] })
+    const dialog = page.getByRole('dialog', { name: entryOf(es, 'shortcuts.title') })
     await dialog.waitFor()
     for (const { id } of SHORTCUTS) {
       expect(await dialog.locator(`[data-shortcut="${id}"] span`).first().textContent(), id).toBe(

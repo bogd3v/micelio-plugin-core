@@ -52,7 +52,7 @@ describe('the page settings of a page', () => {
     fetch(`${base}${path}`, {
       method: init.method ?? 'GET',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${admin}` },
-      body: init.json === undefined ? undefined : JSON.stringify(init.json),
+      body: init.json === undefined ? null : JSON.stringify(init.json),
     })
 
   const move = (documentId: string, to: string) =>

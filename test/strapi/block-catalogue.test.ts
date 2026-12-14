@@ -4,6 +4,7 @@ import { BLOCKS } from '../../contract/blocks'
 import { syncBlockCatalogue } from '../../server/src/migrations/block-catalogue'
 import { catalogueFingerprint } from '../../server/src/utils/block-catalogue'
 import { cleanupStrapi, setupStrapi } from './harness'
+import { elementAt } from '../element'
 
 const STORE = { type: 'plugin', name: 'micelio', key: 'block-catalogue' } as const
 
@@ -73,7 +74,9 @@ describe('the block catalogue at boot', () => {
       await syncBlockCatalogue(strapi)
 
       expect(catalogueCalls()).toHaveLength(1)
-      expect(catalogueCalls()[0].payload).toMatchObject({ added: expect.arrayContaining(['hero']) })
+      expect(elementAt(catalogueCalls(), 0).payload).toMatchObject({
+        added: expect.arrayContaining(['hero']),
+      })
       expect(await strapi.store.get({ ...STORE })).toEqual(catalogueFingerprint(BLOCKS))
     })
   })

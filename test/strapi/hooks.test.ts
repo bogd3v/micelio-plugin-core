@@ -6,6 +6,7 @@ import type { Actor } from '../../server/src/editorial/machine'
 import type { TransitionsService } from '../../server/src/services/transitions'
 import type { HookName, MicelioHooks } from '../../server/src/types/hooks'
 import { cleanupStrapi, setupStrapi } from './harness'
+import { withoutUndefined } from '../../server/src/utils/without-undefined'
 
 // A fixture type made with `withSiteScope` and `withEditorial` (test/strapi/app/src/api/article/).
 const ARTICLE_UID = 'api::article.article' as UID.ContentType
@@ -34,7 +35,9 @@ describe('the hooks API', () => {
   }
 
   function move(documentId: string, to: EditorialState, actor: Actor, publishAt?: Date) {
-    return transitions().perform({ uid: ARTICLE_UID, documentId, to, actor, publishAt })
+    return transitions().perform(
+      withoutUndefined({ uid: ARTICLE_UID, documentId, to, actor, publishAt })
+    )
   }
 
   // An admin user with one role: `reviewedBy` and `publishedBy` point at real users.
@@ -52,7 +55,9 @@ describe('the hooks API', () => {
     return { kind: 'user', id: user.id, roles: [role] }
   }
 
-  async function stateOf(documentId: string): Promise<{ state?: string; published: boolean }> {
+  async function stateOf(
+    documentId: string
+  ): Promise<{ state?: string | undefined; published: boolean }> {
     const draft = (await articles().findOne({
       documentId,
       status: 'draft',

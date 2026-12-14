@@ -33,6 +33,7 @@ import {
 } from '../admin/src/utils/builder/palette'
 import { filterBlocks, type CatalogueBlock } from '../admin/src/utils/blocks'
 import { parsePreviewMessage } from '../contract/preview'
+import { entryOf } from './element'
 
 const grid = {
   uid: 'section.feature-grid',
@@ -444,7 +445,7 @@ describe('the note of an over-budget palette row', () => {
   const noteIn = (leftKb: number, locale: 'en' | 'es') => {
     const messages = (locale === 'en' ? en : es) as Record<string, string>
     const { id, values } = budgetNote(leftKb, locale)
-    return messages[id].replace('{left}', values.left)
+    return entryOf(messages, id).replace('{left}', values.left)
   }
 
   it('prints the room left with one decimal, whatever the rounding error of the float', () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { BLOCKS, blockContentSchema } from '../contract/blocks'
 import { strapiComponents } from '../contract/strapi'
+import { entryOf } from './element'
 
 const block = BLOCKS.find((entry) => entry.id === 'post-list')
 if (!block) throw new Error('no block post-list')
@@ -18,23 +19,23 @@ describe('the post-list block (micelio-cms#444)', () => {
   })
 
   it('stores showExcerpt as an optional boolean that is true by default', () => {
-    const attributes = strapiComponents(block).components['section.post-list']
+    const attributes = entryOf(strapiComponents(block).components, 'section.post-list')
     expect(attributes.showExcerpt).toEqual({ type: 'boolean', default: true })
-    expect(attributes.showExcerpt.required).toBeUndefined()
+    expect(entryOf(attributes, 'showExcerpt').required).toBeUndefined()
   })
 
   it('stores sort as an optional enumeration of newest, oldest and alphabetical, newest by default', () => {
-    const attributes = strapiComponents(block).components['section.post-list']
+    const attributes = entryOf(strapiComponents(block).components, 'section.post-list')
     expect(attributes.sort).toEqual({
       type: 'enumeration',
       enum: ['newest', 'oldest', 'alphabetical'],
       default: 'newest',
     })
-    expect(attributes.sort.required).toBeUndefined()
+    expect(entryOf(attributes, 'sort').required).toBeUndefined()
   })
 
   it('targets the plugin categories and tags, as the micelio-cms components do', () => {
-    const attributes = strapiComponents(block).components['section.post-list']
+    const attributes = entryOf(strapiComponents(block).components, 'section.post-list')
     expect(attributes.category).toMatchObject({ target: 'plugin::micelio.category' })
     expect(attributes.tag).toMatchObject({ target: 'plugin::micelio.tag' })
   })

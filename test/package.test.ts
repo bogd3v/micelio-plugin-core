@@ -7,6 +7,7 @@ import { nodeFileTrace } from '@vercel/nft'
 import { beforeAll, describe, expect, it } from 'vitest'
 import packageJson from '../package.json'
 import { TABLER_VERSION } from '../contract/icons'
+import { elementAt } from './element'
 
 // The package as npm publishes it: packed, unpacked into a node_modules folder, and loaded by
 // both of its entry points the way Strapi loads them (`./strapi-server` with `require`, the admin
@@ -56,7 +57,7 @@ describe('the packed package', () => {
       }
     )
     const results = JSON.parse(output) as PackResult[]
-    packed = results[0]
+    packed = elementAt(results, 0)
     execFileSync('tar', [
       '-xzf',
       path.join(PACK_DIR, packed.filename),
@@ -172,7 +173,7 @@ describe('the packed icons package', () => {
       ],
       { cwd: ROOT, encoding: 'utf8' }
     )
-    const [packed] = JSON.parse(output) as PackResult[]
+    const packed = elementAt(JSON.parse(output) as PackResult[], 0)
     files = packed.files.map((file) => file.path)
     execFileSync('tar', [
       '-xzf',

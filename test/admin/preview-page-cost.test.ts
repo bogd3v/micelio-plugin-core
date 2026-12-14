@@ -13,6 +13,7 @@ import {
   text,
   usePreviewSession,
 } from './preview-session'
+import { entryOf } from '../element'
 
 describe('the preview page in the admin', () => {
   const session = usePreviewSession()
@@ -301,7 +302,7 @@ describe('the preview page in the admin', () => {
     const BUDGET = 120
     const lineOf = (page: Page) => page.getByTestId('cost-line')
     const measureButton = (page: Page, strings: Record<string, string> = en) =>
-      page.getByRole('button', { name: strings['cost.panel.measure'] })
+      page.getByRole('button', { name: entryOf(strings, 'cost.panel.measure') })
 
     /** Opens the edit view and presses **Measure**; the number is on the page when it returns. */
     async function measured(): Promise<Page> {

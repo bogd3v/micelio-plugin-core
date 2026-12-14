@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net'
 import type { Core, UID } from '@strapi/strapi'
 import { SITE_UID } from '../../server/src/constants/site'
 import { cleanupStrapi, setupStrapi } from './harness'
+import { elementAt } from '../element'
 
 // `guide` is site-scoped, editorial and made with `withPageSettings` (test/strapi/app/src/api/guide/).
 // The budgets do not list it here, so its publish is not measured and needs no frontend.
@@ -76,7 +77,7 @@ describe('page templates', () => {
     fetch(`${base}${path}`, {
       method: init.method ?? 'GET',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${admins[who]}` },
-      body: init.json === undefined ? undefined : JSON.stringify(init.json),
+      body: init.json === undefined ? null : JSON.stringify(init.json),
     })
   const micelio = (path: string, init: { method?: string; json?: unknown } = {}, who = root) =>
     asAdmin(who, `/micelio${path}`, init)
@@ -236,7 +237,7 @@ describe('page templates', () => {
       'prose',
       'logo-cloud',
     ])
-    expect(template.blocks[0].options).toEqual({ columns: '4', density: 'compact' })
+    expect(elementAt(template.blocks, 0).options).toEqual({ columns: '4', density: 'compact' })
     // The thumbnail is rendered from the structure: one shape for each block.
     expect(template.thumbnail).toEqual(['cards', 'text', 'row'])
 
@@ -257,10 +258,9 @@ describe('page templates', () => {
       density: 'compact',
       title: 'Why Micelio',
     })
-    expect((page.sections[0].items as { title: string }[]).map(({ title }) => title)).toEqual([
-      'Fast',
-      'Open',
-    ])
+    expect(
+      (elementAt(page.sections, 0).items as { title: string }[]).map(({ title }) => title)
+    ).toEqual(['Fast', 'Open'])
     expect(page.sections[1]).toMatchObject({ body: 'Open source, in plain words.' })
     expect(page.sections[2]).toMatchObject({ columns: '6' })
   })
@@ -285,12 +285,12 @@ describe('page templates', () => {
     const row = (await strapi.db
       .query(TEMPLATE)
       .findOne({ where: { documentId: template.id } })) as { blocks: { data: object }[] }
-    expect(row.blocks[0].data).toEqual({})
+    expect(elementAt(row.blocks, 0).data).toEqual({})
     expect(JSON.stringify(row.blocks)).not.toContain('Keep me out')
     // A cleared block copies no text, so it holds no sample text to replace.
     const page = await read(await created(template.id))
-    expect(page.sections[0].body ?? null).toBeNull()
-    expect(page.sections[1].title).toBe('Heading')
+    expect(elementAt(page.sections, 0).body ?? null).toBeNull()
+    expect(elementAt(page.sections, 1).title).toBe('Heading')
   })
 
   it('editing the template afterwards does not change the page', async () => {
@@ -334,7 +334,7 @@ describe('page templates', () => {
       { block: 'prose', position: 1 },
       { block: 'logo-cloud', position: 2 },
     ])
-    expect(refused.blocks?.[0].fields).toEqual([
+    expect(elementAt(refused.blocks ?? [], 0).fields).toEqual([
       'title',
       'items[1].title',
       'items[1].text',
@@ -504,7 +504,7 @@ describe('page templates', () => {
         data: { name: string; blocks: { data: Record<string, unknown> }[] }
       }
       const doctored = { ...data, name: 'Doctored copy' }
-      doctored.blocks[0].data.columns = '5'
+      elementAt(doctored.blocks, 0).data.columns = '5'
       const refused = await problem(
         await micelio('/templates/import?site=default', { method: 'POST', json: doctored }),
         400
@@ -663,11 +663,12 @@ describe('page templates', () => {
       expect(response.status).toBe(201)
       const { data } = (await response.json()) as { data: Summary & { pageTypes: string[] } }
       expect(data.pageTypes).toEqual(['standard'])
-      const [stored] = (await strapi
+      const found = (await strapi
         .documents(TEMPLATE)
         .findMany({ filters: { name: 'Untitled' } })) as unknown as {
         history: { cause: string; source?: string }[]
       }[]
+      const stored = elementAt(found, 0)
       // The history names the page by what the manager may read: its document id, not its title.
       expect(stored.history).toEqual([expect.objectContaining({ cause: 'save', source })])
     })

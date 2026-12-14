@@ -53,7 +53,7 @@ describe('editorial transitions', () => {
     return fetch(`${base}${path}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokens[role]}` },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? null : JSON.stringify(body),
     })
   }
 
@@ -90,7 +90,9 @@ describe('editorial transitions', () => {
     return data.documentId
   }
 
-  async function stateOf(documentId: string): Promise<{ state?: string; published: boolean }> {
+  async function stateOf(
+    documentId: string
+  ): Promise<{ state?: string | undefined; published: boolean }> {
     const draft = (await articles().findOne({
       documentId,
       status: 'draft',
@@ -252,7 +254,7 @@ describe('editorial transitions', () => {
     async function live(
       documentId: string,
       token: string
-    ): Promise<{ status: number; title?: string }> {
+    ): Promise<{ status: number; title?: string | undefined }> {
       const response = await fetch(`${base}/api/articles/${documentId}`, {
         headers: { Authorization: `Bearer ${token}` },
       })
@@ -285,7 +287,7 @@ describe('editorial transitions', () => {
       // without a published version for that long, where the poller cannot miss it.
       slowUpdates = true
       let polling = true
-      const seen: { status: number; title?: string }[] = []
+      const seen: { status: number; title?: string | undefined }[] = []
       const poller = (async () => {
         while (polling) seen.push(await live(documentId, token))
       })()

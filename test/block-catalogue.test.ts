@@ -5,6 +5,7 @@ import {
   diffFingerprints,
   isCatalogueFingerprint,
 } from '../server/src/utils/block-catalogue'
+import { withoutUndefined } from '../server/src/utils/without-undefined'
 
 const NOTHING = { added: [], changed: [], removed: [] }
 
@@ -24,7 +25,7 @@ describe('the fingerprint of the block catalogue', () => {
     const reordered = BLOCKS.map((block) => ({
       static: block.static,
       cost: {
-        icons: block.cost.icons,
+        ...withoutUndefined({ icons: block.cost.icons }),
         island: block.cost.island,
         js: block.cost.js,
         css: block.cost.css,

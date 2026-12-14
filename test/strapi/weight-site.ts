@@ -31,15 +31,15 @@ export interface WeightBehaviour {
   /** The weight each block adds, in kB; or the weight of each block by catalogue id. */
   blockKb: number | Record<string, number>
   /** The script a block's island loads only once used, in kB, by catalogue id; none by default. */
-  onDemandKb?: Record<string, number>
+  onDemandKb?: Record<string, number> | undefined
   /** The carbon estimate of the report, in mg of CO2e per page view; none by default, as a frontend before 0.7. */
-  co2Mg?: number
+  co2Mg?: number | undefined
   /** Where a `'redirect'` answer sends the caller; a port nobody listens on by default. */
-  redirectTo?: string
+  redirectTo?: string | undefined
   /** Runs when a request arrives, before the frontend asks the CMS for the draft: a test saves the draft here. */
-  beforeRead?: () => Promise<void>
+  beforeRead?: (() => Promise<void>) | undefined
   /** Runs after the grant was redeemed, while the page renders: a test saves the draft here. */
-  onRender?: () => Promise<void>
+  onRender?: (() => Promise<void>) | undefined
 }
 
 /** The stub frontend of the budget suites. */

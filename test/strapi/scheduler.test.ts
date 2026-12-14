@@ -31,7 +31,9 @@ describe('the scheduler', () => {
     return documentId
   }
 
-  async function stateOf(documentId: string): Promise<{ state?: string; published: boolean }> {
+  async function stateOf(
+    documentId: string
+  ): Promise<{ state?: string | undefined; published: boolean }> {
     const draft = (await articles().findOne({
       documentId,
       status: 'draft',

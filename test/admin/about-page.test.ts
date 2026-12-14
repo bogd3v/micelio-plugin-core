@@ -5,6 +5,7 @@ import type { Core, UID } from '@strapi/strapi'
 import { chromium, type Browser, type Page } from 'playwright'
 import { SITE_UID } from '../../server/src/constants/site'
 import { cleanupStrapi, setupStrapi } from '../strapi/harness'
+import { elementAt } from '../element'
 
 const EMAIL = 'admin@example.com'
 // A second super admin whose interface language is Spanish (see test/admin/status-page.test.ts).
@@ -89,7 +90,7 @@ describe('the theme row of the About page', () => {
     await expect(rowOf(page, 'Theme')).resolves.toBe('Not pinned')
 
     const sites = strapi.documents(SITE_UID as UID.ContentType)
-    const [defaultSite] = await sites.findMany({ filters: { isDefault: true } })
+    const defaultSite = elementAt(await sites.findMany({ filters: { isDefault: true } }), 0)
     await sites.update({
       documentId: defaultSite.documentId,
       data: { theme: { themeId: 'bogota', themeVersion: '1.0.0' } } as never,
@@ -254,13 +255,17 @@ describe('the theme row of the About page', () => {
       })
       const channels = (rgb: string) => (rgb.match(/\d+/g) ?? []).slice(0, 3).map(Number)
       // The dot is orange (red well above blue); the text is dark, 4.5:1 or more on white.
-      const [dotR, , dotB] = channels(colours[0])
+      const dotChannels = channels(colours[0])
+      const [dotR, dotB] = [elementAt(dotChannels, 0), elementAt(dotChannels, 2)]
       expect(dotR).toBeGreaterThan(dotB + 100)
       const linear = channels(colours[1]).map((value) => {
         const channel = value / 255
         return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
       })
-      const luminance = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+      const luminance =
+        0.2126 * elementAt(linear, 0) +
+        0.7152 * elementAt(linear, 1) +
+        0.0722 * elementAt(linear, 2)
       expect(1.05 / (luminance + 0.05)).toBeGreaterThanOrEqual(4.5)
       await page.context().close()
     } finally {
@@ -271,11 +276,15 @@ describe('the theme row of the About page', () => {
   it('shows the diagnostics on a dark block with a contrast of at least 4.5:1, in light and dark mode', async () => {
     /** The relative luminance (WCAG) of a computed `rgb()` colour. */
     const luminance = (rgb: string) => {
-      const [r, g, b] = (rgb.match(/\d+(\.\d+)?/g) ?? []).slice(0, 3).map((value) => {
+      const linear = (rgb.match(/\d+(\.\d+)?/g) ?? []).slice(0, 3).map((value) => {
         const channel = Number(value) / 255
         return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
       })
-      return 0.2126 * r + 0.7152 * g + 0.0722 * b
+      return (
+        0.2126 * elementAt(linear, 0) +
+        0.7152 * elementAt(linear, 1) +
+        0.0722 * elementAt(linear, 2)
+      )
     }
     const colours = (page: Page) =>
       page.locator('pre', { has: page.locator('code') }).evaluate((block) => {
@@ -301,7 +310,8 @@ describe('the theme row of the About page', () => {
       await page.goto(`${base}/admin/plugins/micelio/about`)
       await page.getByRole('heading', { name: 'Diagnostics' }).waitFor()
       const [background, text] = await colours(page)
-      const [light, dark] = [luminance(background), luminance(text)].sort((a, b) => b - a)
+      const sorted = [luminance(background), luminance(text)].sort((a, b) => b - a)
+      const [light, dark] = [elementAt(sorted, 0), elementAt(sorted, 1)]
       expect((light + 0.05) / (dark + 0.05), theme).toBeGreaterThanOrEqual(4.5)
       // The block is dark in the light theme, as on the artboard.
       if (theme === 'light') expect(luminance(background)).toBeLessThan(0.1)
@@ -313,7 +323,7 @@ describe('the theme row of the About page', () => {
     for (const [email, heading] of [
       [EMAIL, 'Versions and compatibility'],
       [SPANISH_EMAIL, 'Versiones y compatibilidad'],
-    ]) {
+    ] as const) {
       const page = await openAbout(browser, base, email)
       await page.getByRole('heading', { name: heading }).waitFor()
       const results = await new AxeBuilder({ page }).include('main').withTags(WCAG_TAGS).analyze()

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { assignIds, type Entry } from '../server/src/block-ids/rules'
+import { elementAt } from './element'
 
 const counter = () => {
   let n = 0
@@ -48,7 +49,7 @@ describe('assignIds', () => {
     const stored = [block('a', 'x')]
     const list = [block('b', 'x')]
     assignIds(list, stored, 'blockId', counter())
-    expect(list[0].blockId).toBe('new-1')
+    expect(elementAt(list, 0).blockId).toBe('new-1')
   })
 
   it('ignores what is not an object', () => {

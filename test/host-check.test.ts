@@ -6,6 +6,7 @@ import {
   type HostFacts,
 } from '../server/src/host-check/checks'
 import { buildHostCheckReport, formatHostCheckReport } from '../server/src/host-check/report'
+import { withoutUndefined } from '../server/src/utils/without-undefined'
 
 const passing: HostFacts = {
   environment: 'production',
@@ -21,8 +22,16 @@ const passing: HostFacts = {
   frontends: [{ origin: 'https://example.com', reachable: true, version: '0.6.2' }],
 }
 
-function resultOf(facts: Partial<HostFacts>, id: string) {
-  return evaluateHostChecks({ ...passing, ...facts }).find((result) => result.id === id)
+/** The facts a case changes: `undefined` takes away what `passing` has. */
+type Changes = Partial<Omit<HostFacts, 'uploadProvider' | 'sanitiser'>> & {
+  uploadProvider?: string | undefined
+  sanitiser?: string | undefined
+}
+
+function resultOf(changes: Changes, id: string) {
+  const { uploadProvider, sanitiser, ...facts } = { ...passing, ...changes }
+  const optional = withoutUndefined({ uploadProvider, sanitiser })
+  return evaluateHostChecks({ ...facts, ...optional }).find((result) => result.id === id)
 }
 
 describe('evaluateHostChecks', () => {

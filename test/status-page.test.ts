@@ -7,6 +7,7 @@ import { EDITORIAL_STATES } from '../server/src/constants/editorial'
 import { evaluateHostChecks, type HostFacts } from '../server/src/host-check/checks'
 import { contractsOf, describeSiblings } from '../server/src/status/siblings'
 import type { HostCheckResult } from '../server/src/types/host-check'
+import { withoutUndefined } from '../server/src/utils/without-undefined'
 
 const FACTS: HostFacts = {
   environment: 'production',
@@ -53,7 +54,7 @@ describe('the status page strings', () => {
     }
     expect(checkText(result, 'title', isKnown)).toEqual({ text: 'A newer check' })
     expect(checkText(result, 'fix', isKnown)).toEqual({ text: 'Do this.' })
-    expect(checkText({ ...result, fix: undefined }, 'fix', isKnown)).toBeNull()
+    expect(checkText(withoutUndefined({ ...result, fix: undefined }), 'fix', isKnown)).toBeNull()
   })
 })
 

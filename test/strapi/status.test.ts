@@ -8,6 +8,7 @@ import type { HostCheckReport } from '../../server/src/types/host-check'
 import type { StatusReport } from '../../server/src/types/status'
 import { closedOrigin, startFrontend, type FrontendStub } from './frontend'
 import { cleanupStrapi, setupStrapi } from './harness'
+import { elementAt } from '../element'
 
 const PASSWORD = 'Password1234'
 
@@ -188,7 +189,7 @@ describe('the status route', () => {
     const reports = await Promise.all(
       answers.map(async (answer) => ((await answer.json()) as { data: HostCheckReport }).data)
     )
-    expect(reports[1].checkedAt).toBe(reports[0].checkedAt)
+    expect(elementAt(reports, 1).checkedAt).toBe(elementAt(reports, 0).checkedAt)
     // One run asks each origin once; blog and shop share this one.
     expect(frontend.healthRequests - requestsBefore).toBe(1)
   })
