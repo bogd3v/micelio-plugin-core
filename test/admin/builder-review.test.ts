@@ -6,6 +6,8 @@ import { chromium, type Browser, type BrowserContext, type Locator, type Page } 
 import { SITE_UID } from '../../server/src/constants/site'
 import { cleanupStrapi, setupStrapi } from '../strapi/harness'
 import { startPreviewSite, type PreviewSite } from '../strapi/preview-site'
+import type { TransitionsService } from '../../server/src/services/transitions'
+import type { AdminApiTokens, AdminUsers } from './admin-services'
 
 // A site-scoped, editorial page type with page settings, measured at publish (issue #57).
 // The browser's own window, typed here: the root tsconfig has no DOM types.
@@ -70,7 +72,7 @@ describe('the review flow in the builder', () => {
   async function open(documentId: string, options: { timezoneId?: string } = {}): Promise<Page> {
     admins += 1
     const email = `review-${admins}@example.com`
-    await strapi.service('admin::user').create({
+    await (strapi.service('admin::user') as AdminUsers).create({
       email,
       firstname: 'Review',
       lastname: 'Test',
@@ -117,12 +119,12 @@ describe('the review flow in the builder', () => {
     const sites = strapi.documents(SITE_UID)
     siteDocumentId = ((await sites.findFirst()) as { documentId: string }).documentId
     await sites.update({ documentId: siteDocumentId, data: { url: site.origin } as never })
-    const apiToken = (await strapi.service('admin::api-token').create({
+    const apiToken = await (strapi.service('admin::api-token') as AdminApiTokens).create({
       name: 'review-test',
       type: 'custom',
       lifespan: null,
       permissions: ['plugin::micelio.preview.exchange', 'plugin::micelio.preview.draft'],
-    })) as { accessKey: string }
+    })
     site.connect({ base, apiToken: apiToken.accessKey, adminOrigin: base })
     superAdminId = (
       (await strapi.db.query('admin::role').findOne({
@@ -301,7 +303,7 @@ describe('the review flow in the builder', () => {
     for (const documentId of [approve, back]) {
       const response = await strapi
         .plugin('micelio')
-        .service('transitions')
+        .service<TransitionsService>('transitions')
         .perform({
           uid: BROCHURE,
           documentId,

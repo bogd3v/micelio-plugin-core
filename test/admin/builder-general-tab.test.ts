@@ -9,6 +9,7 @@ import { SITE_UID } from '../../server/src/constants/site'
 import type { TransitionsService } from '../../server/src/services/transitions'
 import { cleanupStrapi, setupStrapi } from '../strapi/harness'
 import { startPreviewSite, type PreviewSite } from '../strapi/preview-site'
+import type { AdminApiTokens, AdminRoles, AdminUsers } from './admin-services'
 
 // An editorial page with sections made with `withPageSettings` (test/strapi/app/src/api/guide/).
 const GUIDE_UID = 'api::guide.guide' as UID.ContentType
@@ -91,7 +92,7 @@ describe('the General tab of the page settings in the builder', () => {
   async function open(path: string): Promise<Page> {
     admins += 1
     const email = `general-tab-${admins}@example.com`
-    await strapi.service('admin::user').create({
+    await (strapi.service('admin::user') as AdminUsers).create({
       email,
       firstname: 'Admin',
       lastname: 'Test',
@@ -148,18 +149,18 @@ describe('the General tab of the page settings in the builder', () => {
     const defaultSite = (await sites.findFirst()) as { documentId: string }
     siteDocumentId = defaultSite.documentId
     await sites.update({ documentId: siteDocumentId, data: { url: site.origin } as never })
-    const apiToken = (await strapi.service('admin::api-token').create({
+    const apiToken = await (strapi.service('admin::api-token') as AdminApiTokens).create({
       name: 'general-tab-test',
       type: 'custom',
       lifespan: null,
       permissions: ['plugin::micelio.preview.exchange', 'plugin::micelio.preview.draft'],
-    })) as { accessKey: string }
+    })
     site.connect({ base, apiToken: apiToken.accessKey, adminOrigin: base })
     const superAdmin = (await strapi.db.query('admin::role').findOne({
       where: { code: 'strapi-super-admin' },
     })) as { id: number }
     superAdminId = superAdmin.id
-    const user = await strapi.service('admin::user').create({
+    const user = await (strapi.service('admin::user') as AdminUsers).create({
       email: 'general-tab-suite@example.com',
       firstname: 'Suite',
       lastname: 'Admin',
@@ -167,7 +168,7 @@ describe('the General tab of the page settings in the builder', () => {
       roles: [superAdmin.id],
       isActive: true,
     })
-    actor = { kind: 'user', id: user.id as number, roles: ['strapi-super-admin'] }
+    actor = { kind: 'user', id: user.id, roles: ['strapi-super-admin'] }
     browser = await chromium.launch()
   })
 
@@ -412,9 +413,7 @@ describe('the General tab of the page settings in the builder', () => {
     options: { canUpdate: boolean; canReadRedirects: boolean },
     work: () => Promise<void>
   ): Promise<void> {
-    const role = (await strapi.service('admin::role').create({ name: code, code })) as {
-      id: number
-    }
+    const role = await (strapi.service('admin::role') as AdminRoles).create({ name: code, code })
     const fields = ['title', 'slug', 'pageType', 'visibility', 'sections', 'site']
     const permission = (action: string, subject: string | null, fieldList?: string[]) => ({
       action,
@@ -422,31 +421,29 @@ describe('the General tab of the page settings in the builder', () => {
       conditions: [],
       properties: fieldList ? { fields: fieldList, locales: ['en'] } : {},
     })
-    await strapi
-      .service('admin::role')
-      .addPermissions(role.id, [
-        permission('plugin::micelio.preview', null),
-        permission('plugin::content-manager.explorer.read', GUIDE_UID, fields),
-        permission(
-          'plugin::content-manager.explorer.read',
-          SITE_UID,
-          Object.keys(strapi.contentType(SITE_UID).attributes)
-        ),
-        ...(options.canUpdate
-          ? [permission('plugin::content-manager.explorer.update', GUIDE_UID, fields)]
-          : []),
-        ...(options.canReadRedirects
-          ? [
-              permission('plugin::content-manager.explorer.read', REDIRECT_UID, [
-                'from',
-                'to',
-                'entryLocale',
-                'rule',
-                'site',
-              ]),
-            ]
-          : []),
-      ])
+    await (strapi.service('admin::role') as AdminRoles).addPermissions(role.id, [
+      permission('plugin::micelio.preview', null),
+      permission('plugin::content-manager.explorer.read', GUIDE_UID, fields),
+      permission(
+        'plugin::content-manager.explorer.read',
+        SITE_UID,
+        Object.keys(strapi.contentType(SITE_UID).attributes)
+      ),
+      ...(options.canUpdate
+        ? [permission('plugin::content-manager.explorer.update', GUIDE_UID, fields)]
+        : []),
+      ...(options.canReadRedirects
+        ? [
+            permission('plugin::content-manager.explorer.read', REDIRECT_UID, [
+              'from',
+              'to',
+              'entryLocale',
+              'rule',
+              'site',
+            ]),
+          ]
+        : []),
+    ])
     const previous = superAdminId
     superAdminId = role.id
     try {

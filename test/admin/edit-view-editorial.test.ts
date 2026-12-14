@@ -6,6 +6,8 @@ import { chromium, type Browser, type BrowserContext, type Locator, type Page } 
 import en from '../../admin/src/translations/en.json'
 import { SITE_UID } from '../../server/src/constants/site'
 import { cleanupStrapi, setupStrapi } from '../strapi/harness'
+import type { TransitionsService } from '../../server/src/services/transitions'
+import type { AdminRoles, AdminUsers } from './admin-services'
 
 // Fixture types (test/strapi/app/src/api/): `memo` is site-scoped and editorial with no dynamic
 // zone, so the builder does not open it and the panel is the only place to move it; `landing` is
@@ -67,14 +69,14 @@ describe('the editorial panel in the edit view', () => {
   ): Promise<Page> {
     admins += 1
     const email = `editorial-${admins}@example.com`
-    const user = (await strapi.service('admin::user').create({
+    const user = await (strapi.service('admin::user') as AdminUsers).create({
       email,
       firstname: 'Editorial',
       lastname: 'Test',
       password: PASSWORD,
       roles: [superAdminId],
       isActive: true,
-    })) as { id: number }
+    })
     adminId = user.id
     const context = await browser.newContext({
       viewport: { width: 1600, height: 1000 },
@@ -258,10 +260,10 @@ describe('the editorial panel in the edit view', () => {
   it('does not show the panel on the published version', async () => {
     const documentId = await seeded('Live memo')
     const page = await open(MEMO_UID, documentId)
-    for (const to of ['in_review', 'published']) {
+    for (const to of ['in_review', 'published'] as const) {
       await strapi
         .plugin('micelio')
-        .service('transitions')
+        .service<TransitionsService>('transitions')
         .perform({
           uid: MEMO_UID,
           documentId,
@@ -340,11 +342,9 @@ describe('the editorial panel in the edit view', () => {
 
   it("schedules in the browser's time zone, and says so, for a role that may not read the Site", async () => {
     const code = 'panel-without-site'
-    const role = (await strapi.service('admin::role').create({ name: code, code })) as {
-      id: number
-    }
+    const role = await (strapi.service('admin::role') as AdminRoles).create({ name: code, code })
     const fields = Object.keys(strapi.contentType(MEMO_UID).attributes)
-    await strapi.service('admin::role').addPermissions(
+    await (strapi.service('admin::role') as AdminRoles).addPermissions(
       role.id,
       ['read', 'update'].map((action) => ({
         action: `plugin::content-manager.explorer.${action}`,

@@ -6,6 +6,8 @@ import { chromium, type Browser, type BrowserContext, type Page } from 'playwrig
 import { SITE_UID } from '../../server/src/constants/site'
 import { cleanupStrapi, setupStrapi } from '../strapi/harness'
 import { startPreviewSite, type PreviewSite } from '../strapi/preview-site'
+import type { AdminApiTokens, AdminRoles, AdminUsers } from './admin-services'
+import type { PageElement } from './page-dom'
 
 // An editorial page with the scene and the playground, so the builder's zone accepts both islands.
 const SHOWCASE_UID = 'api::showcase.showcase'
@@ -46,7 +48,7 @@ describe('the islands in the builder', () => {
   ): Promise<Page> {
     admins += 1
     const email = `islands-${admins}@example.com`
-    await strapi.service('admin::user').create({
+    await (strapi.service('admin::user') as AdminUsers).create({
       email,
       firstname: 'Admin',
       lastname: 'Test',
@@ -155,12 +157,12 @@ describe('the islands in the builder', () => {
     const sites = strapi.documents(SITE_UID)
     siteDocumentId = ((await sites.findFirst()) as { documentId: string }).documentId
     await sites.update({ documentId: siteDocumentId, data: { url: site.origin } as never })
-    const apiToken = (await strapi.service('admin::api-token').create({
+    const apiToken = await (strapi.service('admin::api-token') as AdminApiTokens).create({
       name: 'islands-test',
       type: 'custom',
       lifespan: null,
       permissions: ['plugin::micelio.preview.exchange', 'plugin::micelio.preview.draft'],
-    })) as { accessKey: string }
+    })
     site.connect({ base, apiToken: apiToken.accessKey, adminOrigin: base })
     superAdminId = (
       (await strapi.db.query('admin::role').findOne({
@@ -212,7 +214,9 @@ describe('the islands in the builder', () => {
       await page
         .getByRole('region', { name: /Page blocks/ })
         .locator('[data-testid="island-badge"]')
-        .evaluateAll((badges) => badges.map((badge) => badge.getAttribute('data-kind')))
+        .evaluateAll((badges: PageElement[]) =>
+          badges.map((badge) => badge.getAttribute('data-kind'))
+        )
     ).toEqual(['3d', 'runtime'])
 
     // The preview: the Scene carries the icon in its corner while nobody points at it.
@@ -303,7 +307,7 @@ describe('the islands in the builder', () => {
     await eventually(() => toggle.getAttribute('aria-pressed')).toBe('true')
     await eventually(received).toEqual([
       {
-        address: expect.objectContaining({ zone: 'sections', index: 1, block: 'scene' }),
+        address: expect.objectContaining({ zone: 'sections', index: 1, block: 'scene' }) as unknown,
         mode: 'static',
       },
     ])
@@ -333,7 +337,7 @@ describe('the islands in the builder', () => {
         .evaluate(() => (globalThis as unknown as { __before?: boolean }).__before === undefined)
     ).toBe(true)
     await eventually(received).toEqual([
-      { address: expect.objectContaining({ index: 1, block: 'scene' }), mode: 'static' },
+      { address: expect.objectContaining({ index: 1, block: 'scene' }) as unknown, mode: 'static' },
     ])
     await eventually(() =>
       frameOf(page).locator('[data-myc-block="scene"]').getAttribute('data-myc-mode')
@@ -397,7 +401,7 @@ describe('the islands in the builder', () => {
       zone: 'sections',
       index: 2,
       block: 'playground',
-      version: expect.any(String),
+      version: expect.any(String) as unknown,
     })
 
     // The output is an edit like any other: the autosave saves it, and the field stays editable.
@@ -464,10 +468,11 @@ describe('the islands in the builder', () => {
       site.isSilent = false
 
       // A role that may read the page and not change it cannot fill the field: no run either.
-      const role = (await strapi
-        .service('admin::role')
-        .create({ name: 'Showcase reader', code: 'showcase-reader' })) as { id: number }
-      await strapi.service('admin::role').addPermissions(role.id, [
+      const role = await (strapi.service('admin::role') as AdminRoles).create({
+        name: 'Showcase reader',
+        code: 'showcase-reader',
+      })
+      await (strapi.service('admin::role') as AdminRoles).addPermissions(role.id, [
         { action: 'plugin::micelio.preview', subject: null, conditions: [], properties: {} },
         {
           action: 'plugin::content-manager.explorer.read',

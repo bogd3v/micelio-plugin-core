@@ -21,6 +21,8 @@ import {
   wheelOver,
 } from './scroll-layout'
 import { entryOf } from '../element'
+import type { AdminApiTokens, AdminRoles, AdminUsers, LocalesService } from './admin-services'
+import type { PageElement } from './page-dom'
 
 const PAGE_UID = 'api::page.page'
 const PASSWORD = 'Password1234'
@@ -85,7 +87,7 @@ describe('the customizer in the admin', () => {
   async function login(roleId = superAdminId): Promise<{ page: Page; tokens: TokenBody[] }> {
     admins += 1
     const email = `customizer-${admins}@example.com`
-    await strapi.service('admin::user').create({
+    await (strapi.service('admin::user') as AdminUsers).create({
       email,
       firstname: 'Admin',
       lastname: 'Test',
@@ -139,12 +141,15 @@ describe('the customizer in the admin', () => {
 
   /** The `src` of every live frame in the page: a new token loads in a frame stacked on the old one. */
   const frameSources = (page: Page) =>
-    liveFrame(page).evaluateAll((frames) => frames.map((frame) => frame.getAttribute('src')))
+    liveFrame(page).evaluateAll((frames: PageElement[]) =>
+      frames.map((frame) => frame.getAttribute('src'))
+    )
 
   /** Presses Tab (or Shift+Tab) until `target` has the focus; fails after `limit` presses. */
   async function tabTo(page: Page, target: Locator, backwards = false, limit = 60): Promise<void> {
     for (let press = 0; press < limit; press += 1) {
-      if (await target.evaluate((node) => node === node.ownerDocument.activeElement)) return
+      if (await target.evaluate((node: PageElement) => node === node.ownerDocument.activeElement))
+        return
       await page.keyboard.press(backwards ? 'Shift+Tab' : 'Tab')
     }
     throw new Error(`The focus never reached ${target.toString()}`)
@@ -204,12 +209,12 @@ describe('the customizer in the admin', () => {
     }
     siteId = defaultSite.documentId
     await setStored({ url: site.origin, tagline: 'Notes in English', theme: PIN })
-    const apiToken = (await strapi.service('admin::api-token').create({
+    const apiToken = await (strapi.service('admin::api-token') as AdminApiTokens).create({
       name: 'customizer-page-test',
       type: 'custom',
       lifespan: null,
       permissions: ['plugin::micelio.preview.exchange', 'plugin::micelio.preview.draft'],
-    })) as { accessKey: string }
+    })
     site.connect({ base, apiToken: apiToken.accessKey, adminOrigin: base })
     // The page the customizer previews and checks the contrast against (decision D2 of #60).
     await strapi.documents(PAGE_UID as UID.ContentType).create({
@@ -267,7 +272,10 @@ describe('the customizer in the admin', () => {
       locale: 'en',
       data: { name: 'Second site', slug: 'second-site', modules: { support: true } } as never,
     })
-    await strapi.plugin('i18n').service('locales').create({ code: 'es', name: 'Spanish (es)' })
+    await strapi
+      .plugin('i18n')
+      .service<LocalesService>('locales')
+      .create({ code: 'es', name: 'Spanish (es)' })
     await strapi.documents(SITE_UID as UID.ContentType).update({
       documentId: other.documentId,
       locale: 'es',
@@ -434,7 +442,7 @@ describe('the customizer in the admin', () => {
     await expect(page.getByTestId('customizer-live').innerText()).resolves.toMatch(
       /the saved accents$/
     )
-    await expect((await stored()).theme?.accentOverrides).toEqual([
+    expect((await stored()).theme?.accentOverrides).toEqual([
       expect.objectContaining({ mode: 'light', color: '#276a3f' }),
     ])
   })
@@ -450,7 +458,7 @@ describe('the customizer in the admin', () => {
     await tabTo(page, close)
     await page.keyboard.press('Tab')
     await expect(
-      tab(page, 'light').evaluate((node) => node === node.ownerDocument.activeElement)
+      tab(page, 'light').evaluate((node: PageElement) => node === node.ownerDocument.activeElement)
     ).resolves.toBe(true)
     await page.keyboard.press('ArrowRight')
     await eventually(() => tab(page, 'dark').getAttribute('aria-selected')).toBe('true')
@@ -463,7 +471,9 @@ describe('the customizer in the admin', () => {
     await eventually(() => accent(page, 'dark').inputValue()).toBe('#1f5a34')
     // The button is gone with the failure: the focus is back on the field, not lost.
     await expect(
-      accent(page, 'dark').evaluate((node) => node === node.ownerDocument.activeElement)
+      accent(page, 'dark').evaluate(
+        (node: PageElement) => node === node.ownerDocument.activeElement
+      )
     ).resolves.toBe(true)
     await eventually(() => save(page).isEnabled()).toBe(true)
 
@@ -536,7 +546,7 @@ describe('the customizer in the admin', () => {
     for (const size of WIDE) {
       await page.setViewportSize(size)
       await expectNoPageScroll(page)
-      await accentPanel(page).evaluate((node) => node.scrollTo(0, 0))
+      await accentPanel(page).evaluate((node: PageElement) => node.scrollTo(0, 0))
       await wheelOver(page, accentPanel(page), 5000)
       await eventually(() => scrollTopOf(accentPanel(page))).toBeGreaterThan(0)
       // A second turn, with the panel already at its end, must not go on to the page.
@@ -581,10 +591,10 @@ describe('the customizer in the admin', () => {
 
     // The keyboard scrolls it too: the pane takes the focus, shows it, and axe asks no more of it.
     const pane = previewPane(page)
-    await pane.evaluate((node) => node.scrollTo(0, 0))
+    await pane.evaluate((node: PageElement) => node.scrollTo(0, 0))
     await tabTo(page, pane)
     await expect(
-      pane.evaluate((node) => {
+      pane.evaluate((node: PageElement) => {
         const style = node.ownerDocument.defaultView!.getComputedStyle(node)
         return [style.outlineStyle, style.outlineOffset]
       })
@@ -611,17 +621,17 @@ describe('the customizer in the admin', () => {
     // Back over the tab panel of the mode, which takes the focus too, to the panel.
     await page.keyboard.press('Shift+Tab')
     await page.keyboard.press('Shift+Tab')
-    await expect(panel.evaluate((node) => node === node.ownerDocument.activeElement)).resolves.toBe(
-      true
-    )
+    await expect(
+      panel.evaluate((node: PageElement) => node === node.ownerDocument.activeElement)
+    ).resolves.toBe(true)
     // And shows it: the outline is drawn inside the panel, whose edges nothing then cuts.
     await expect(
-      panel.evaluate((node) => {
+      panel.evaluate((node: PageElement) => {
         const style = node.ownerDocument.defaultView!.getComputedStyle(node)
         return [style.outlineStyle, style.outlineOffset]
       })
     ).resolves.toEqual(['solid', '-2px'])
-    await panel.evaluate((node) => node.scrollTo(0, 0))
+    await panel.evaluate((node: PageElement) => node.scrollTo(0, 0))
     await page.keyboard.press('PageDown')
     await eventually(() => scrollTopOf(panel)).toBeGreaterThan(0)
     await expect(inWindow(page, lastRow(page))).resolves.toBe(false)
@@ -661,10 +671,8 @@ describe('the customizer in the admin', () => {
   })
 
   it('says why there is no frame to a role that may read the site and its page but not preview', async () => {
-    const roles = strapi.service('admin::role')
-    const role = (await roles.create({ name: 'Site editor', code: 'site-editor-no-preview' })) as {
-      id: number
-    }
+    const roles = strapi.service('admin::role') as AdminRoles
+    const role = await roles.create({ name: 'Site editor', code: 'site-editor-no-preview' })
     await roles.assignPermissions(role.id, [
       {
         action: 'plugin::content-manager.explorer.read',

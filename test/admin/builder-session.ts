@@ -9,6 +9,8 @@ import { chromium, type Browser, type BrowserContext, type Page } from 'playwrig
 import { SITE_UID } from '../../server/src/constants/site'
 import { cleanupStrapi, setupStrapi } from '../strapi/harness'
 import { startPreviewSite, type PreviewSite } from '../strapi/preview-site'
+import type { AdminApiTokens, AdminUsers } from './admin-services'
+import type { PageElement } from './page-dom'
 
 /** An editorial page made of sections, measured at publish. */
 export const LANDING_UID = 'api::landing.landing'
@@ -74,12 +76,12 @@ export function useBuilderSession(): BuilderSession {
     const sites = strapi.documents(SITE_UID)
     siteDocumentId = ((await sites.findFirst()) as { documentId: string }).documentId
     await sites.update({ documentId: siteDocumentId, data: { url: site.origin } as never })
-    const apiToken = (await strapi.service('admin::api-token').create({
+    const apiToken = await (strapi.service('admin::api-token') as AdminApiTokens).create({
       name: 'keyboard-test',
       type: 'custom',
       lifespan: null,
       permissions: ['plugin::micelio.preview.exchange', 'plugin::micelio.preview.draft'],
-    })) as { accessKey: string }
+    })
     site.connect({ base, apiToken: apiToken.accessKey, adminOrigin: base })
     superAdminId = (
       (await strapi.db.query('admin::role').findOne({
@@ -120,7 +122,7 @@ export function useBuilderSession(): BuilderSession {
     async open(uid, documentId, options = {}) {
       admins += 1
       const email = `keys-${admins}@example.com`
-      await strapi.service('admin::user').create({
+      await (strapi.service('admin::user') as AdminUsers).create({
         email,
         firstname: 'Admin',
         lastname: 'Keys',
@@ -164,7 +166,7 @@ export const shown = (page: Page) =>
   page
     .frameLocator('main iframe >> nth=-1')
     .locator('[data-myc-block]')
-    .evaluateAll((els) => els.map((el) => el.getAttribute('data-myc-block')))
+    .evaluateAll((els: PageElement[]) => els.map((el) => el.getAttribute('data-myc-block')))
 
 /** The text of each row of the block list, in order. */
 export const listed = (page: Page) =>

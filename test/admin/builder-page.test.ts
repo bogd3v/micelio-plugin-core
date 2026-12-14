@@ -18,6 +18,8 @@ import {
   WIDE,
   wheelOver,
 } from './scroll-layout'
+import type { AdminApiTokens, AdminRoles, AdminUsers } from './admin-services'
+import type { PageElement } from './page-dom'
 
 // An editorial page with sections, so the builder's zone accepts the blocks of the test app.
 const LANDING_UID = 'api::landing.landing'
@@ -99,7 +101,7 @@ describe('the builder page in the admin', () => {
   ): Promise<Page> {
     admins += 1
     const email = `builder-${admins}@example.com`
-    await strapi.service('admin::user').create({
+    await (strapi.service('admin::user') as AdminUsers).create({
       email,
       firstname: 'Admin',
       lastname: 'Test',
@@ -135,7 +137,7 @@ describe('the builder page in the admin', () => {
     page
       .frameLocator('main iframe >> nth=-1')
       .locator('[data-myc-block]')
-      .evaluateAll((els) => els.map((el) => el.getAttribute('data-myc-block')))
+      .evaluateAll((els: PageElement[]) => els.map((el) => el.getAttribute('data-myc-block')))
   const frameOf = (page: Page) => page.frameLocator('main iframe >> nth=-1')
   const listed = (page: Page) =>
     page
@@ -164,18 +166,18 @@ describe('the builder page in the admin', () => {
     const defaultSite = (await sites.findFirst()) as { documentId: string }
     siteDocumentId = defaultSite.documentId
     await sites.update({ documentId: siteDocumentId, data: { url: site.origin } as never })
-    const apiToken = (await strapi.service('admin::api-token').create({
+    const apiToken = await (strapi.service('admin::api-token') as AdminApiTokens).create({
       name: 'builder-test',
       type: 'custom',
       lifespan: null,
       permissions: ['plugin::micelio.preview.exchange', 'plugin::micelio.preview.draft'],
-    })) as { accessKey: string }
+    })
     site.connect({ base, apiToken: apiToken.accessKey, adminOrigin: base })
     const superAdmin = (await strapi.db.query('admin::role').findOne({
       where: { code: 'strapi-super-admin' },
     })) as { id: number }
     superAdminId = superAdmin.id
-    await strapi.service('admin::user').create({
+    await (strapi.service('admin::user') as AdminUsers).create({
       email: SUITE_ADMIN,
       firstname: 'Suite',
       lastname: 'Admin',
@@ -250,8 +252,8 @@ describe('the builder page in the admin', () => {
       .click()
     await page.keyboard.press('Alt+ArrowUp')
     await eventually(() => listed(page)).toEqual(
-      ['Prose1', 'Logo cloud2', 'Feature grid3'].map((text) =>
-        expect.stringContaining(text.slice(0, -1))
+      ['Prose1', 'Logo cloud2', 'Feature grid3'].map(
+        (text) => expect.stringContaining(text.slice(0, -1)) as unknown
       )
     )
     await eventually(() => shown(page)).toEqual(['prose', 'logo-cloud', 'feature-grid'])
@@ -420,7 +422,7 @@ describe('the builder page in the admin', () => {
     await palette.getByRole('region', { name: 'Recently used' }).waitFor()
     const listedIds = await palette
       .locator('[data-block]')
-      .evaluateAll((rows) => rows.map((row) => row.getAttribute('data-block')))
+      .evaluateAll((rows: PageElement[]) => rows.map((row) => row.getAttribute('data-block')))
     const different = new Set(listedIds).size
     expect(listedIds.length).toBeGreaterThan(different)
     expect(await page.getByLabel('Search blocks').getAttribute('placeholder')).toBe(
@@ -995,7 +997,7 @@ describe('the builder page in the admin', () => {
     await eventually(() => shown(page)).toEqual(['prose', 'feature-grid'])
     const panel = page.getByRole('complementary', { name: 'Selected block' })
     const colours = (locator: ReturnType<Page['locator']>) =>
-      locator.evaluate((el) => {
+      locator.evaluate((el: PageElement) => {
         const style = el.ownerDocument.defaultView!.getComputedStyle(el)
         return { text: style.color, background: style.backgroundColor }
       })
@@ -1079,8 +1081,9 @@ describe('the builder page in the admin', () => {
     const panel = page.getByRole('complementary', { name: 'Selected block' })
     await page.locator('[data-block-key]').first().click()
     await panel.getByRole('heading', { level: 2 }).waitFor()
-    for (const target of [column, panel]) await target.evaluate((node) => node.scrollTo(0, 0))
-    await mainArea(page).evaluate((node) => node.scrollTo(0, 0))
+    for (const target of [column, panel])
+      await target.evaluate((node: PageElement) => node.scrollTo(0, 0))
+    await mainArea(page).evaluate((node: PageElement) => node.scrollTo(0, 0))
     return { page, palette, column, panel, frame: page.locator('main iframe >> nth=-1') }
   }
 
@@ -1258,10 +1261,11 @@ describe('the builder page in the admin', () => {
   })
 
   it('is read-only for a role that may read the page and not change it', async () => {
-    const role = (await strapi
-      .service('admin::role')
-      .create({ name: 'Builder reader', code: 'builder-reader' })) as { id: number }
-    await strapi.service('admin::role').addPermissions(role.id, [
+    const role = await (strapi.service('admin::role') as AdminRoles).create({
+      name: 'Builder reader',
+      code: 'builder-reader',
+    })
+    await (strapi.service('admin::role') as AdminRoles).addPermissions(role.id, [
       { action: 'plugin::micelio.preview', subject: null, conditions: [], properties: {} },
       {
         action: 'plugin::content-manager.explorer.read',

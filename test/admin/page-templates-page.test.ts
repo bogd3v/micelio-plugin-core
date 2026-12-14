@@ -17,6 +17,8 @@ import {
   wheelOver,
 } from './scroll-layout'
 import { elementAt } from '../element'
+import type { AdminApiTokens, AdminRoles, AdminUsers } from './admin-services'
+import type { PageElement } from './page-dom'
 
 // An editorial page with sections made with `withPageSettings` (test/strapi/app/src/api/guide/).
 const GUIDE_UID = 'api::guide.guide' as UID.ContentType
@@ -67,7 +69,7 @@ describe('page templates page and Template tab', () => {
   async function open(path: string, roleId = superAdminId): Promise<Page> {
     admins += 1
     const email = `manage-${admins}@example.com`
-    await strapi.service('admin::user').create({
+    await (strapi.service('admin::user') as AdminUsers).create({
       email,
       firstname: 'Admin',
       lastname: 'Test',
@@ -107,12 +109,12 @@ describe('page templates page and Template tab', () => {
     const defaultSite = (await sites.findFirst()) as { documentId: string }
     siteDocumentId = defaultSite.documentId
     await sites.update({ documentId: siteDocumentId, data: { url: site.origin } as never })
-    const apiToken = (await strapi.service('admin::api-token').create({
+    const apiToken = await (strapi.service('admin::api-token') as AdminApiTokens).create({
       name: 'page-templates-page-test',
       type: 'custom',
       lifespan: null,
       permissions: ['plugin::micelio.preview.exchange', 'plugin::micelio.preview.draft'],
-    })) as { accessKey: string }
+    })
     site.connect({ base, apiToken: apiToken.accessKey, adminOrigin: base })
     const superAdmin = (await strapi.db.query('admin::role').findOne({
       where: { code: 'strapi-super-admin' },
@@ -300,7 +302,7 @@ describe('page templates page and Template tab', () => {
     await palette.locator('[data-block="prose"]').waitFor()
     const listedIds = await palette
       .locator('[data-block]')
-      .evaluateAll((rows) => rows.map((row) => row.getAttribute('data-block')))
+      .evaluateAll((rows: PageElement[]) => rows.map((row) => row.getAttribute('data-block')))
     const different = new Set(listedIds).size
     expect(await page.getByLabel('Search blocks').getAttribute('placeholder')).toBe(
       `Search ${different} blocks`
@@ -315,7 +317,9 @@ describe('page templates page and Template tab', () => {
     await page.getByRole('heading', { name: 'Keyed' }).waitFor()
     const rows = page.getByRole('region', { name: /Page blocks/ }).locator('[data-block-key]')
     const names = async () =>
-      rows.evaluateAll((all) => all.map((row) => (row.textContent ?? '').replace(/\d+$/, '')))
+      rows.evaluateAll((all: PageElement[]) =>
+        all.map((row) => (row.textContent ?? '').replace(/\d+$/, ''))
+      )
     const before = await names()
     expect(before).toHaveLength(2)
 
@@ -412,7 +416,8 @@ describe('page templates page and Template tab', () => {
       .first()
       .click()
     await panel.getByRole('heading', { level: 2 }).waitFor()
-    for (const target of [column, panel]) await target.evaluate((node) => node.scrollTo(0, 0))
+    for (const target of [column, panel])
+      await target.evaluate((node: PageElement) => node.scrollTo(0, 0))
     await expectNoPageScroll(page)
     const title = page.getByRole('heading', { level: 1, name: 'Long template' })
     const stage = await page.getByRole('region', { name: 'Template stage' }).boundingBox()
@@ -583,12 +588,12 @@ describe('page templates page and Template tab', () => {
   })
 
   it('shows the Page templates item only to a role that may manage templates', async () => {
-    const roles = strapi.service('admin::role')
+    const roles = strapi.service('admin::role') as AdminRoles
     const role = await roles.create({ name: 'No templates', description: 'Reads status only' })
     await roles.assignPermissions(role.id, [
       { action: 'plugin::micelio.status.read', subject: null, properties: {}, conditions: [] },
     ])
-    const page = await open(`${base}/admin/plugins/micelio`, role.id as number)
+    const page = await open(`${base}/admin/plugins/micelio`, role.id)
     await page.getByRole('link', { name: 'Status' }).waitFor()
     expect(await page.getByRole('link', { name: 'Page templates' }).count()).toBe(0)
     const own = await open(`${base}/admin/plugins/micelio`)

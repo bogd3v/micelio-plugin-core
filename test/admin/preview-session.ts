@@ -14,6 +14,13 @@ import { PREVIEW_PERMISSION } from '../../server/src/constants/preview'
 import { SITE_UID } from '../../server/src/constants/site'
 import { cleanupStrapi, setupStrapi } from '../strapi/harness'
 import { startPreviewSite, type PreviewSite } from '../strapi/preview-site'
+import type {
+  AdminApiTokens,
+  AdminRoles,
+  AdminUsers,
+  LocalesService,
+  UploadService,
+} from './admin-services'
 
 /** The fixture page type the preview page opens by default. */
 export const PAGE_UID = 'api::page.page'
@@ -158,7 +165,7 @@ export function usePreviewSession(): PreviewSession {
     fs.writeFileSync(filepath, bytes)
     const [file] = (await strapi
       .plugin('upload')
-      .service('upload')
+      .service<UploadService>('upload')
       .upload({
         data: { fileInfo: { name, alternativeText: `Alt of ${name}` } },
         files: { filepath, originalFilename: name, mimetype, size: bytes.length },
@@ -167,7 +174,7 @@ export function usePreviewSession(): PreviewSession {
   }
 
   async function createUser(email: string, roleId: number, preferedLanguage: string | null) {
-    await strapi.service('admin::user').create({
+    await (strapi.service('admin::user') as AdminUsers).create({
       email,
       firstname: 'Admin',
       lastname: 'Test',
@@ -201,17 +208,20 @@ export function usePreviewSession(): PreviewSession {
     const sites = strapi.documents(SITE_UID)
     const defaultSite = (await sites.findFirst()) as { documentId: string }
     await sites.update({ documentId: defaultSite.documentId, data: { url: site.origin } as never })
-    const apiToken = (await strapi.service('admin::api-token').create({
+    const apiToken = await (strapi.service('admin::api-token') as AdminApiTokens).create({
       name: 'preview-pane-test',
       type: 'custom',
       lifespan: null,
       permissions: ['plugin::micelio.preview.exchange', 'plugin::micelio.preview.draft'],
-    })) as { accessKey: string }
+    })
     site.connect({ base, apiToken: apiToken.accessKey, adminOrigin: base })
 
     // The "landing": a page with a text section and a scene, a heavy island whose poster is its
     // static alternative (the dev stack of compose.dev.yml seeds the same).
-    await strapi.plugin('i18n').service('locales').create({ code: 'es', name: 'Spanish (es)' })
+    await strapi
+      .plugin('i18n')
+      .service<LocalesService>('locales')
+      .create({ code: 'es', name: 'Spanish (es)' })
     const pages = strapi.documents(PAGE_UID)
     const created = await pages.create({
       locale: 'en',
@@ -269,10 +279,11 @@ export function usePreviewSession(): PreviewSession {
     await createUser(EMAIL, superAdmin.id, null)
     await createUser(SPANISH_EMAIL, superAdmin.id, 'es')
     // A role that may preview and read pages, and not edit them.
-    const reader = (await strapi
-      .service('admin::role')
-      .create({ name: 'Reader', code: 'reader' })) as { id: number }
-    await strapi.service('admin::role').addPermissions(reader.id, [
+    const reader = await (strapi.service('admin::role') as AdminRoles).create({
+      name: 'Reader',
+      code: 'reader',
+    })
+    await (strapi.service('admin::role') as AdminRoles).addPermissions(reader.id, [
       { action: PREVIEW_PERMISSION, subject: null, conditions: [], properties: {} },
       {
         action: 'plugin::content-manager.explorer.read',

@@ -9,6 +9,8 @@ import { chromium, type Browser, type Page } from 'playwright'
 import packageJson from '../../package.json'
 import { cleanupStrapi, setupStrapi } from '../strapi/harness'
 import { ADMIN_EMAIL, buildFixtureSite } from '../strapi/site-archive'
+import type { AdminUsers } from './admin-services'
+import type { PageElement } from './page-dom'
 
 const PASSWORD = 'Password1234'
 const SPANISH_EMAIL = 'admin-es@example.com'
@@ -59,7 +61,7 @@ describe('the Export and import and About pages in the admin', () => {
     const role = (await strapi.db.query('admin::role').findOne({
       where: { code: 'strapi-super-admin' },
     })) as { id: number }
-    await strapi.service('admin::user').create({
+    await (strapi.service('admin::user') as AdminUsers).create({
       email: SPANISH_EMAIL,
       firstname: 'Admin',
       lastname: 'Test',
@@ -145,7 +147,9 @@ describe('the Export and import and About pages in the admin', () => {
     const [firstOption] = await first
       .getByLabel('Site', { exact: true })
       .locator('option')
-      .evaluateAll((options) => options.map((option) => option.getAttribute('value')))
+      .evaluateAll((options: PageElement[]) =>
+        options.map((option) => option.getAttribute('value'))
+      )
     await expect(first.getByLabel('Site', { exact: true }).inputValue()).resolves.toBe(firstOption)
     await first.close()
     const unknown = await open(ADMIN_EMAIL, '_export-import?site=nope')

@@ -7,6 +7,8 @@ import en from '../../admin/src/translations/en.json'
 import es from '../../admin/src/translations/es.json'
 import { SITE_UID } from '../../server/src/constants/site'
 import { cleanupStrapi, setupStrapi } from '../strapi/harness'
+import type { AdminRoles, AdminUsers } from './admin-services'
+import type { PageElement } from './page-dom'
 
 // Fixture types (test/strapi/app/src/api/): `page` is site-scoped with a dynamic zone of sections,
 // `note` is site-scoped without one, the case of a type whose entries have no blocks to preview, and
@@ -32,7 +34,7 @@ describe('the preview action in the edit view', () => {
     `${base}/admin/content-manager/collection-types/${uid}/${documentId}?plugins[i18n][locale]=en`
 
   async function createUser(email: string, roleId: number, preferedLanguage: string | null) {
-    await strapi.service('admin::user').create({
+    await (strapi.service('admin::user') as AdminUsers).create({
       email,
       firstname: 'Admin',
       lastname: 'Test',
@@ -170,12 +172,11 @@ describe('the preview action in the edit view', () => {
   })
 
   it('does not show it to a role without the permission to preview', async () => {
-    const role = (await strapi
-      .service('admin::role')
-      .create({ name: 'Writer', code: 'writer' })) as {
-      id: number
-    }
-    await strapi.service('admin::role').addPermissions(role.id, [
+    const role = await (strapi.service('admin::role') as AdminRoles).create({
+      name: 'Writer',
+      code: 'writer',
+    })
+    await (strapi.service('admin::role') as AdminRoles).addPermissions(role.id, [
       {
         action: 'plugin::content-manager.explorer.read',
         subject: PAGE_UID,
@@ -219,7 +220,7 @@ describe('the preview action in the edit view', () => {
     const action = actionOf(page, es['action.preview'])
     await action.waitFor()
     // Strapi's own header has findings of its own: the run covers the action only.
-    await action.evaluate((element) => element.setAttribute('data-axe-target', ''))
+    await action.evaluate((element: PageElement) => element.setAttribute('data-axe-target', ''))
     const results = await new AxeBuilder({ page })
       .include('[data-axe-target]')
       .withTags(WCAG_TAGS)

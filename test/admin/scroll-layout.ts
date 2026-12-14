@@ -3,6 +3,7 @@
 
 import { expect } from 'vitest'
 import type { Locator, Page } from 'playwright'
+import type { PageElement } from './page-dom'
 
 /** The viewport sizes the editors are measured at. */
 export const WIDE = [
@@ -16,11 +17,12 @@ export const NARROW = { width: 800, height: 600 }
 export const mainArea = (page: Page) => page.locator('[data-strapi-main-content]')
 
 /** How far `target` itself has scrolled. */
-export const scrollTopOf = (target: Locator) => target.evaluate((node) => node.scrollTop)
+export const scrollTopOf = (target: Locator) =>
+  target.evaluate((node: PageElement) => node.scrollTop)
 
 /** Whether `target` holds more than it shows. */
 export const overflows = (target: Locator) =>
-  target.evaluate((node) => node.scrollHeight > node.clientHeight + 1)
+  target.evaluate((node: PageElement) => node.scrollHeight > node.clientHeight + 1)
 
 /** Fails when the document or the admin's main area has anything to scroll, or has scrolled. */
 export async function expectNoPageScroll(page: Page): Promise<void> {
@@ -29,7 +31,7 @@ export async function expectNoPageScroll(page: Page): Promise<void> {
   )
   expect(document.height).toBeLessThanOrEqual(document.window)
   expect(document.y).toBe(0)
-  const main = await mainArea(page).evaluate((node) => ({
+  const main = await mainArea(page).evaluate((node: PageElement) => ({
     scrolled: node.scrollTop,
     over: node.scrollHeight - node.clientHeight,
   }))
@@ -67,7 +69,7 @@ const controlsOf = (column: Locator) =>
 
 /** Whether the element with the focus is inside both `column` and the window. */
 async function focusInView(page: Page, column: Locator): Promise<boolean> {
-  return column.evaluate((node) => {
+  return column.evaluate((node: PageElement) => {
     const focused = node.ownerDocument.activeElement
     if (!focused || !node.contains(focused)) return false
     const inner = focused.getBoundingClientRect()
@@ -92,7 +94,10 @@ export async function tabThrough(page: Page, column: Locator): Promise<number> {
     if (index > 0) await page.keyboard.press('Tab')
     const control = controls.nth(index)
     expect
-      .soft(await control.evaluate((node) => node === node.ownerDocument.activeElement), `${index}`)
+      .soft(
+        await control.evaluate((node: PageElement) => node === node.ownerDocument.activeElement),
+        `${index}`
+      )
       .toBe(true)
     await expect.poll(() => focusInView(page, column), { message: `control ${index}` }).toBe(true)
   }
@@ -107,7 +112,7 @@ export async function expectNothingClipped(column: Locator): Promise<void> {
   for (let index = 0; index < count; index += 1) {
     const control = controls.nth(index)
     await control.scrollIntoViewIfNeeded()
-    const reached = await control.evaluate((node) => {
+    const reached = await control.evaluate((node: PageElement) => {
       const box = node.getBoundingClientRect()
       const x = box.left + box.width / 2
       // The first and the last pixel row of the control: a box that cut it would show another there.

@@ -9,6 +9,8 @@ import { PREVIEW_PERMISSION } from '../../server/src/constants/preview'
 import { SITE_UID } from '../../server/src/constants/site'
 import { cleanupStrapi, setupStrapi } from '../strapi/harness'
 import { newContrastBehaviour, startPreviewSite, type PreviewSite } from '../strapi/preview-site'
+import type { AdminApiTokens, AdminRoles, AdminUsers, LocalesService } from './admin-services'
+import type { PageElement } from './page-dom'
 
 const PAGE_UID = 'api::page.page'
 const PASSWORD = 'Password1234'
@@ -77,7 +79,7 @@ describe('the Customize page in the admin', () => {
   async function createUser(roleId: number): Promise<string> {
     admins += 1
     const email = `customize-${admins}@example.com`
-    await strapi.service('admin::user').create({
+    await (strapi.service('admin::user') as AdminUsers).create({
       email,
       firstname: 'Admin',
       lastname: 'Test',
@@ -146,7 +148,7 @@ describe('the Customize page in the admin', () => {
   }
 
   const optionsOf = (select: Locator) =>
-    select.locator('option').evaluateAll((options) =>
+    select.locator('option').evaluateAll((options: PageElement[]) =>
       options.map((option) => ({
         value: option.getAttribute('value') ?? '',
         text: option.textContent,
@@ -160,7 +162,10 @@ describe('the Customize page in the admin', () => {
     strapi = await setupStrapi()
     base = `http://127.0.0.1:${(strapi.server.httpServer.address() as AddressInfo).port}`
     site = await startPreviewSite()
-    await strapi.plugin('i18n').service('locales').create({ code: 'es', name: 'Spanish (es)' })
+    await strapi
+      .plugin('i18n')
+      .service<LocalesService>('locales')
+      .create({ code: 'es', name: 'Spanish (es)' })
     const sites = strapi.documents(SITE_UID)
     const defaultSite = (await sites.findFirst({ filters: { isDefault: true } })) as {
       documentId: string
@@ -183,12 +188,12 @@ describe('the Customize page in the admin', () => {
       locale: 'es',
       data: { name: 'Micelio', tagline: 'Notas en español' } as never,
     })
-    const apiToken = (await strapi.service('admin::api-token').create({
+    const apiToken = await (strapi.service('admin::api-token') as AdminApiTokens).create({
       name: 'customize-page-test',
       type: 'custom',
       lifespan: null,
       permissions: ['plugin::micelio.preview.exchange', 'plugin::micelio.preview.draft'],
-    })) as { accessKey: string }
+    })
     site.connect({ base, apiToken: apiToken.accessKey, adminOrigin: base })
     // The page the grant of the contrast check is for (decision D2 of #60).
     await strapi.documents(PAGE_UID as UID.ContentType).create({
@@ -205,10 +210,8 @@ describe('the Customize page in the admin', () => {
       .findOne({ where: { code: 'strapi-super-admin' } })) as { id: number }
     superAdminId = superAdmin.id
     // Reads the Site type and may preview; may not update it.
-    const roles = strapi.service('admin::role')
-    const reader = (await roles.create({ name: 'Site reader', code: 'site-reader' })) as {
-      id: number
-    }
+    const roles = strapi.service('admin::role') as AdminRoles
+    const reader = await roles.create({ name: 'Site reader', code: 'site-reader' })
     await roles.assignPermissions(reader.id, [
       {
         action: 'plugin::content-manager.explorer.read',
