@@ -1,5 +1,6 @@
 import type { Core } from '@strapi/strapi'
 import type { Context } from 'koa'
+import { z } from 'zod'
 import { BlockOptionError, BLOCK_OPTION_INVALID } from '../block-options/error'
 import {
   CREATE_PERMISSION,
@@ -7,6 +8,7 @@ import {
   TEMPLATES_MANAGE_PERMISSION,
 } from '../constants/page-templates'
 import { TemplateError } from '../page-templates/error'
+import { isContentTypeUid } from '../page-templates/read'
 import type {
   PageRequest,
   PageTarget,
@@ -14,8 +16,10 @@ import type {
   TemplateRequest,
   TemplateSite,
 } from '../services/page-templates'
+import type { BlockChoice } from '../types/page-templates'
 import { readSites } from '../status/read'
 import { sendProblem } from '../utils/problem'
+import { readAs, withMethods } from '../utils/shape'
 import { withoutUndefined } from '../utils/without-undefined'
 
 interface UserAbility {
@@ -30,6 +34,30 @@ interface PermissionChecker {
   }
   sanitizeCreateInput(data: Record<string, unknown>): Promise<Record<string, unknown>>
 }
+
+// What Strapi puts on a request and what its services answer is typed `any`: checked here.
+const abilitySchema = withMethods<UserAbility>('can').nullish()
+
+const checkerServiceSchema = withMethods<{
+  create(options: { userAbility: unknown; model: string }): unknown
+}>('create')
+
+const checkerSchema: z.ZodType<PermissionChecker> = z.looseObject({
+  cannot: withMethods<PermissionChecker['cannot']>('create', 'read', 'update'),
+  sanitizeCreateInput: z.custom<PermissionChecker['sanitizeCreateInput']>(
+    (value) => typeof value === 'function'
+  ),
+})
+
+const userSchema = z
+  .looseObject({
+    firstname: z.string().nullish(),
+    lastname: z.string().nullish(),
+    email: z.string().nullish(),
+  })
+  .nullish()
+
+const paramsSchema = z.looseObject({ id: z.string() })
 
 type Handler = (ctx: Context) => Promise<void>
 
@@ -98,7 +126,7 @@ export default ({ strapi }: { strapi: Core.Strapi }): Record<Action, Handler> =>
   }
 
   function mayManage(ctx: Context): boolean {
-    const ability = ctx.state.userAbility as UserAbility | undefined
+    const ability = readAs(abilitySchema, ctx.state.userAbility, 'the ability of the request')
     if (ability?.can(TEMPLATES_MANAGE_PERMISSION) === true) return true
     refuse(
       ctx,
@@ -110,13 +138,18 @@ export default ({ strapi }: { strapi: Core.Strapi }): Record<Action, Handler> =>
   }
 
   function checkerOf(ctx: Context, uid: string): PermissionChecker | undefined {
-    const model = strapi.contentTypes[uid as keyof typeof strapi.contentTypes]
-    return model
-      ? (strapi
-          .plugin('content-manager')
-          .service('permission-checker')
-          .create({ userAbility: ctx.state.userAbility, model: uid }) as PermissionChecker)
-      : undefined
+    if (!isContentTypeUid(strapi, uid)) return undefined
+    const service = readAs(
+      checkerServiceSchema,
+      strapi.plugin('content-manager').service('permission-checker'),
+      'the permission checker service'
+    )
+    const userAbility: unknown = ctx.state.userAbility
+    return readAs(
+      checkerSchema,
+      service.create({ userAbility, model: uid }),
+      'the permission checker'
+    )
   }
 
   function mayCreate(ctx: Context, uid: string): boolean {
@@ -138,21 +171,22 @@ export default ({ strapi }: { strapi: Core.Strapi }): Record<Action, Handler> =>
   async function mayCreateIn(ctx: Context, uid: string, locale: string | undefined) {
     const checker = checkerOf(ctx, uid)
     const i18n = strapi.plugin('i18n')
-    const resolved =
+    const resolved: unknown =
       locale ??
       (i18n
-        ? ((await i18n.service('locales').getDefaultLocale()) as string | undefined)
+        ? await i18n.service<{ getDefaultLocale(): Promise<unknown> }>('locales').getDefaultLocale()
         : undefined)
     if (
       checker &&
       !checker.cannot.create(resolved === undefined ? undefined : { locale: resolved })
     )
       return true
+    const named: unknown = resolved ?? '(none)'
     refuse(
       ctx,
       403,
       TEMPLATE_CODES.forbidden,
-      `This needs the permission ${CREATE_PERMISSION} on ${uid} in the locale ${resolved ?? '(none)'}.`
+      `This needs the permission ${CREATE_PERMISSION} on ${uid} in the locale ${String(named)}.`
     )
     return false
   }
@@ -171,17 +205,19 @@ export default ({ strapi }: { strapi: Core.Strapi }): Record<Action, Handler> =>
   }
 
   const bodyOf = (ctx: Context): Record<string, unknown> => {
-    const body = ctx.request.body as unknown
+    const body: unknown = ctx.request.body
     return isRecord(body) ? body : {}
   }
 
   /** The name of the admin user who makes the request, for a template's history. */
   const byOf = (ctx: Context): string | undefined => {
-    const user = ctx.state.user as
-      { firstname?: string; lastname?: string; email?: string } | undefined
+    const user = readAs(userSchema, ctx.state.user, 'the admin user')
     const name = [user?.firstname, user?.lastname].filter(Boolean).join(' ')
-    return name || user?.email
+    return name || (user?.email ?? undefined)
   }
+
+  /** The `:id` of the route. */
+  const idOf = (ctx: Context): string => readAs(paramsSchema, ctx.params, 'the route parameters').id
 
   /** The page the Template tab acts on, read from the query or the body, with what the caller may do. */
   function targetOf(ctx: Context, source: Record<string, unknown>): PageTarget | undefined {
@@ -209,7 +245,7 @@ export default ({ strapi }: { strapi: Core.Strapi }): Record<Action, Handler> =>
     const body = bodyOf(ctx)
     const { uid, documentId, locale, name, description, pageTypes, scope, blocks } = body
     const choices = Array.isArray(blocks)
-      ? blocks.map((block) =>
+      ? blocks.map((block): BlockChoice | undefined =>
           isRecord(block) && (block.content === 'sample' || block.content === 'clear')
             ? { content: block.content, fixed: block.fixed === true }
             : undefined
@@ -223,8 +259,10 @@ export default ({ strapi }: { strapi: Core.Strapi }): Record<Action, Handler> =>
       (description === undefined || typeof description === 'string') &&
       (locale === undefined || locale === null || typeof locale === 'string') &&
       (pageTypes === undefined ||
-        (Array.isArray(pageTypes) && pageTypes.every((type) => typeof type === 'string'))) &&
-      (choices === undefined || choices.every((choice) => choice !== undefined))
+        (Array.isArray(pageTypes) &&
+          pageTypes.every((type): type is string => typeof type === 'string'))) &&
+      (choices === undefined ||
+        choices.every((choice): choice is BlockChoice => choice !== undefined))
     if (!isValid) {
       refuse(
         ctx,
@@ -244,7 +282,7 @@ export default ({ strapi }: { strapi: Core.Strapi }): Record<Action, Handler> =>
       description: description,
       pageTypes: pageTypes,
       scope,
-      blocks: choices as TemplateRequest['blocks'],
+      blocks: choices,
       by: byOf(ctx),
     })
   }
@@ -297,7 +335,7 @@ export default ({ strapi }: { strapi: Core.Strapi }): Record<Action, Handler> =>
     async detail(ctx) {
       if (!mayManage(ctx)) return
       await failing(ctx, async () => {
-        const found = await templates().detail(String(ctx.params.id))
+        const found = await templates().detail(idOf(ctx))
         if (!found) {
           refuse(ctx, 404, TEMPLATE_CODES.notFound, 'There is no such template')
           return
@@ -310,7 +348,7 @@ export default ({ strapi }: { strapi: Core.Strapi }): Record<Action, Handler> =>
     async update(ctx) {
       if (!mayManage(ctx)) return
       const { expectedVersion, blocks } = bodyOf(ctx)
-      if (!Number.isInteger(expectedVersion)) {
+      if (typeof expectedVersion !== 'number' || !Number.isInteger(expectedVersion)) {
         refuse(ctx, 400, TEMPLATE_CODES.invalid, 'The body takes expectedVersion and blocks', {
           field: 'expectedVersion',
         })
@@ -318,11 +356,7 @@ export default ({ strapi }: { strapi: Core.Strapi }): Record<Action, Handler> =>
       }
       await failing(ctx, async () => {
         ctx.body = {
-          data: await templates().update(
-            String(ctx.params.id),
-            { expectedVersion: expectedVersion as number, blocks },
-            byOf(ctx)
-          ),
+          data: await templates().update(idOf(ctx), { expectedVersion, blocks }, byOf(ctx)),
         }
       })
     },
@@ -337,7 +371,7 @@ export default ({ strapi }: { strapi: Core.Strapi }): Record<Action, Handler> =>
         return
       }
       await failing(ctx, async () => {
-        ctx.body = { data: await templates().retire(String(ctx.params.id), retired) }
+        ctx.body = { data: await templates().retire(idOf(ctx), retired) }
       })
     },
 
@@ -348,7 +382,7 @@ export default ({ strapi }: { strapi: Core.Strapi }): Record<Action, Handler> =>
       await failing(ctx, async () => {
         ctx.status = 201
         ctx.body = {
-          data: await templates().duplicate(String(ctx.params.id), site, byOf(ctx)),
+          data: await templates().duplicate(idOf(ctx), site, byOf(ctx)),
         }
       })
     },
@@ -374,16 +408,13 @@ export default ({ strapi }: { strapi: Core.Strapi }): Record<Action, Handler> =>
       const body = bodyOf(ctx)
       const target = targetOf(ctx, body)
       if (!target) return
-      if (
-        typeof body.to !== 'string' ||
-        (body.dryRun !== undefined && typeof body.dryRun !== 'boolean')
-      ) {
+      const { to, dryRun } = body
+      if (typeof to !== 'string' || (dryRun !== undefined && typeof dryRun !== 'boolean')) {
         refuse(ctx, 400, TEMPLATE_CODES.invalid, 'The body takes to (a template id) and dryRun', {
           field: 'to',
         })
         return
       }
-      const { to, dryRun } = body as { to: string; dryRun?: boolean }
       await failing(ctx, async () => {
         ctx.body = { data: await templates().switchTo(target, to, dryRun !== false) }
       })
@@ -436,7 +467,7 @@ export default ({ strapi }: { strapi: Core.Strapi }): Record<Action, Handler> =>
       if (!mayManage(ctx)) return
       await failing(ctx, async () => {
         ctx.set('Cache-Control', 'private, no-store')
-        ctx.body = { data: await templates().export(String(ctx.params.id)) }
+        ctx.body = { data: await templates().export(idOf(ctx)) }
       })
     },
 
@@ -484,7 +515,7 @@ export default ({ strapi }: { strapi: Core.Strapi }): Record<Action, Handler> =>
       }
       await failing(ctx, async () => {
         ctx.status = 201
-        ctx.body = { data: await templates().createPage(String(ctx.params.id), request) }
+        ctx.body = { data: await templates().createPage(idOf(ctx), request) }
       })
     },
   }

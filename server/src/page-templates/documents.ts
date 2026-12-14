@@ -2,9 +2,10 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import type { Core, Modules } from '@strapi/strapi'
 import { TEMPLATE_FIXED_ATTRIBUTE } from '../constants/page-settings'
 import { hasPageSettings } from '../page-settings'
-import type { FixedMark } from '../types/page-templates'
-import { findFixedViolation, followFixed } from './changes'
+import { withoutUndefined } from '../utils/without-undefined'
+import { findFixedViolation, followFixed, storedMarksOf } from './changes'
 import { FixedBlockError } from './error'
+import { writtenEntries, zoneEntries } from './schemas'
 
 const own = new AsyncLocalStorage<true>()
 
@@ -45,27 +46,23 @@ export function templateFixedDocuments(
       .filter(([name, attribute]) => attribute.type === 'dynamiczone' && Array.isArray(data[name]))
       .map(([name]) => name)
     if (zones.length === 0) return next()
-    const stored = (await strapi.documents(context.uid).findOne({
-      documentId,
-      locale: params.locale as string | undefined,
-      status: 'draft',
-      populate: Object.fromEntries(zones.map((name) => [name, true])),
-    } as never)) as Record<string, unknown> | null
-    const marks = stored?.[TEMPLATE_FIXED_ATTRIBUTE]
-    if (!Array.isArray(marks) || marks.length === 0) return next()
-    let followed = marks as FixedMark[]
+    const stored: Record<string, unknown> | null = await strapi.documents(context.uid).findOne(
+      withoutUndefined({
+        documentId,
+        locale: context.params.locale,
+        status: 'draft',
+        populate: Object.fromEntries(zones.map((name) => [name, true])),
+      })
+    )
+    const marks = storedMarksOf(stored)
+    if (marks.length === 0) return next()
+    let followed = marks
     for (const name of zones) {
-      const violation = findFixedViolation(
-        (stored?.[name] as Record<string, unknown>[] | undefined) ?? [],
-        data[name] as Record<string, unknown>[],
-        marks as FixedMark[]
-      )
+      const before = zoneEntries(stored?.[name])
+      const edited = writtenEntries(data[name])
+      const violation = findFixedViolation(before, edited, marks)
       if (violation) throw new FixedBlockError(violation)
-      followed = followFixed(
-        (stored?.[name] as Record<string, unknown>[] | undefined) ?? [],
-        data[name] as Record<string, unknown>[],
-        followed
-      )
+      followed = followFixed(before, edited, followed)
     }
     // A mark names the nth block of its type: when the edit shifts that, the mark moves with its block.
     if (JSON.stringify(followed) !== JSON.stringify(marks)) {

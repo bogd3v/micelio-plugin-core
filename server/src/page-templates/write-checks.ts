@@ -1,4 +1,5 @@
 import type { Core } from '@strapi/strapi'
+import { z } from 'zod'
 import { BLOCKS } from '../../../contract/blocks'
 import { BlockOptionError } from '../block-options/error'
 import { findBlockOptionViolation } from '../block-options/rules'
@@ -15,8 +16,10 @@ import { SITE_UID } from '../constants/site'
 import type { TemplateRequest, TemplateSite } from '../services/page-templates'
 import type { TemplateCheck, TemplateDocument } from '../types/page-templates'
 import { TemplateError } from './error'
-import { budgetsOf, templateQuery, type Row } from './read'
+import { budgetsOf, templateQuery } from './read'
 import { costKbOf } from './rules'
+import type { TemplateRow } from './schemas'
+import { readAs } from '../utils/shape'
 import { withoutUndefined } from '../utils/without-undefined'
 
 /** The refusal of a malformed request, naming its `field`. */
@@ -93,13 +96,7 @@ export async function evaluate(
         : `${islands.map((block) => block.block).join(', ')}: a page made from it fills in the static alternative before review`,
   })
 
-  const sites =
-    template.scope === 'cms'
-      ? ((await strapi.db.query(SITE_UID).findMany({
-          select: ['documentId', 'slug'],
-          orderBy: { slug: 'asc' },
-        })) as TemplateSite[])
-      : [site]
+  const sites = template.scope === 'cms' ? await everySite(strapi) : [site]
   let scopeCheck: TemplateCheck = {
     id: 'scope',
     ok: true,
@@ -111,6 +108,8 @@ export async function evaluate(
   scan: for (const other of sites) {
     const settings = await settingsOf(strapi, other)
     const modules = await modulesOf(strapi, other.documentId)
+    // The column of the slug can hold `null`: the refusal still names the site.
+    const slug = String(other.slug)
     for (const type of types) {
       const found = findBlockNotAllowed(
         template.blocks.map((block) => block.block),
@@ -122,10 +121,10 @@ export async function evaluate(
       if (!found) continue
       const reason =
         found.reason === 'moduleOff'
-          ? `needs the ${found.module} module, which is off on ${other.slug}`
+          ? `needs the ${found.module} module, which is off on ${slug}`
           : found.reason === 'disabled'
-            ? `is disabled on ${other.slug}`
-            : `is not allowed on ${type} pages of ${other.slug}`
+            ? `is disabled on ${slug}`
+            : `is not allowed on ${type} pages of ${slug}`
       scopeCheck = { id: 'scope', ok: false, detail: `The ${found.block} block ${reason}` }
       refuse(
         new TemplateError(400, TEMPLATE_CODES.blockNotAllowed, scopeCheck.detail, {
@@ -204,7 +203,7 @@ export function validated(
  *
  * @throws {@link TemplateError} 409 `readOnly`.
  */
-export function mustBeEditable(row: Row): void {
+export function mustBeEditable(row: TemplateRow): void {
   if (row.origin === 'theme') {
     throw new TemplateError(
       409,
@@ -214,10 +213,22 @@ export function mustBeEditable(row: Row): void {
   }
 }
 
+/** Every site of the CMS, by slug. */
+async function everySite(strapi: Core.Strapi) {
+  const found: unknown = await strapi.db.query(SITE_UID).findMany({
+    select: ['documentId', 'slug'],
+    orderBy: { slug: 'asc' },
+  })
+  const site = z.looseObject({ documentId: z.string(), slug: z.string().nullable() })
+  return readAs(z.array(site), found, 'the sites')
+}
+
 /** The block settings of a site by block. */
-async function settingsOf(strapi: Core.Strapi, site: TemplateSite) {
-  const rows = (await strapi.db.query(BLOCK_SETTING_UID).findMany({
+async function settingsOf(strapi: Core.Strapi, site: Pick<TemplateSite, 'documentId'>) {
+  const found: unknown = await strapi.db.query(BLOCK_SETTING_UID).findMany({
     where: { site: { documentId: site.documentId } },
-  })) as Row[]
+  })
+  const setting = z.looseObject({ block: z.string().nullish() })
+  const rows = readAs(z.array(setting), found, 'the block settings')
   return new Map(rows.map((row) => [String(row.block), settingOf(String(row.block), row)] as const))
 }

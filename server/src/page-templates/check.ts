@@ -2,7 +2,9 @@ import type { Core, UID } from '@strapi/strapi'
 import { populateOf } from '../block-settings/populate'
 import { TEMPLATE_SAMPLES_ATTRIBUTE } from '../constants/page-settings'
 import { hasPageSettings } from '../page-settings'
-import { findSampleText, type AttributesOf, type SampleTextFound } from './rules'
+import { withoutUndefined } from '../utils/without-undefined'
+import { attributesOfHost } from './read'
+import { findSampleText, type SampleTextFound } from './rules'
 
 /**
  * The blocks of an entry's draft that still hold a sample text of the template it was created from.
@@ -18,16 +20,15 @@ export async function findSampleTextIn(
 ): Promise<(SampleTextFound & { zone: string })[]> {
   const model = strapi.contentType(target.uid)
   if (!hasPageSettings(model)) return []
-  const attributesOf: AttributesOf = (uid) => strapi.components[uid as UID.Component]?.attributes
-  const draft = (await strapi.documents(target.uid).findOne({
-    documentId: target.documentId,
-    locale: target.locale ?? undefined,
-    status: 'draft',
-    populate: populateOf(
-      model.attributes,
-      (component) => attributesOf(component) as Record<string, unknown> | undefined
-    ),
-  } as never)) as Record<string, unknown> | null
+  const attributesOf = attributesOfHost(strapi)
+  const draft: Record<string, unknown> | null = await strapi.documents(target.uid).findOne(
+    withoutUndefined({
+      documentId: target.documentId,
+      locale: target.locale ?? undefined,
+      status: 'draft',
+      populate: populateOf(model.attributes, attributesOf),
+    })
+  )
   const samples = draft?.[TEMPLATE_SAMPLES_ATTRIBUTE]
   if (!Array.isArray(samples) || samples.length === 0) return []
   const texts = samples.filter((sample): sample is string => typeof sample === 'string')

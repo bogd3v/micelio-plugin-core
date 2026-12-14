@@ -98,11 +98,10 @@ export function shapeContent(
       attribute.component &&
       !isLinkComponent(attribute.component)
     ) {
+      const { component: part } = attribute
       if (attribute.repeatable) {
         if (Array.isArray(value) && value.length > 0) {
-          kept[name] = value.map((item) =>
-            shapeContent(attributesOf, attribute.component as string, item, content)
-          )
+          kept[name] = value.map((item) => shapeContent(attributesOf, part, item, content))
         }
       } else {
         const nested = shapeContent(attributesOf, attribute.component, value, content)
@@ -135,10 +134,11 @@ function textsOf(attributesOf: AttributesOf, component: string, stored: unknown)
     if (TEXT_TYPES.has(attribute.type ?? '')) {
       return typeof value === 'string' && value.trim() !== '' ? [value.trim()] : []
     }
-    if (attribute.type === 'component' && attribute.component) {
+    const { component: part } = attribute
+    if (attribute.type === 'component' && part) {
       const nested = attribute.repeatable ? value : [value]
       return Array.isArray(nested)
-        ? nested.flatMap((item) => textsOf(attributesOf, attribute.component as string, item))
+        ? nested.flatMap((item) => textsOf(attributesOf, part, item))
         : []
     }
     return []
@@ -184,12 +184,13 @@ export function findSampleText(
       if (TEXT_TYPES.has(attribute.type ?? '')) {
         return typeof value === 'string' && wanted.has(value.trim()) ? [`${prefix}${name}`] : []
       }
-      if (attribute.type === 'component' && attribute.component) {
+      const { component: part } = attribute
+      if (attribute.type === 'component' && part) {
         const items = attribute.repeatable ? value : [value]
         return Array.isArray(items)
           ? items.flatMap((item, index) =>
               fieldsIn(
-                attribute.component as string,
+                part,
                 item,
                 `${prefix}${name}${attribute.repeatable ? `[${index + 1}]` : ''}.`
               )
@@ -299,13 +300,13 @@ export function parseTemplateDocument(
   }
   if (
     !Array.isArray(pageTypes) ||
-    !pageTypes.every((type) => typeof type === 'string' && type !== '')
+    !pageTypes.every((type): type is string => typeof type === 'string' && type !== '')
   ) {
     return fail('pageTypes', 'pageTypes is a list of page types')
   }
   if (scope !== 'site' && scope !== 'cms') return fail('scope', 'scope is "site" or "cms"')
   if (origin !== 'site') return fail('origin', 'Only a template made on a site is read')
-  if (!Number.isInteger(version) || (version as number) < 1) {
+  if (typeof version !== 'number' || !Number.isInteger(version) || version < 1) {
     return fail('version', 'version is a whole number from 1')
   }
   const read = parseTemplateBlocks(blocks, attributesOf)
@@ -314,10 +315,10 @@ export function parseTemplateDocument(
     format,
     name: name.trim(),
     description,
-    pageTypes: pageTypes as string[],
+    pageTypes,
     scope,
     origin,
-    version: version as number,
+    version,
     blocks: read,
   }
 }
