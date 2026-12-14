@@ -1,4 +1,4 @@
-import type { Core, UID } from '@strapi/strapi'
+import type { Core } from '@strapi/strapi'
 import {
   TEMPLATE_FIXED_ATTRIBUTE,
   TEMPLATE_ID_ATTRIBUTE,
@@ -9,11 +9,11 @@ import { TEMPLATE_CODES } from '../constants/page-templates'
 import { hasPageSettings } from '../page-settings'
 import type { PageRequest, PageTemplatesService } from '../services/page-templates'
 import { SITE_ATTRIBUTE } from '../site-scope'
-import type { TemplateBlock } from '../types/page-templates'
 import { fixedMarksOf } from './changes'
 import { TemplateError } from './error'
-import { attributesOfHost, read, type Row } from './read'
+import { attributesOfHost, contentTypeOfHost, read } from './read'
 import { samplesOf, slugOf } from './rules'
+import { blocksOf, pageTypesOf } from './schemas'
 import { invalid } from './write-checks'
 
 /** Creates a draft page from a template: {@link PageTemplatesService.createPage}. */
@@ -23,7 +23,7 @@ export async function createPage(
   request: PageRequest
 ): ReturnType<PageTemplatesService['createPage']> {
   const row = await read(strapi, templateId)
-  const ownerId = (row?.site as { documentId?: string } | null | undefined)?.documentId
+  const ownerId = row?.site?.documentId
   if (!row || (row.scope !== 'cms' && ownerId !== request.site.documentId)) {
     throw new TemplateError(404, TEMPLATE_CODES.notFound, 'There is no such template on this site')
   }
@@ -34,12 +34,12 @@ export async function createPage(
       `The template "${String(row.name)}" is retired: no new page starts from it`
     )
   }
-  const uid = request.uid as UID.ContentType
-  const model = strapi.contentType(uid)
+  const model = contentTypeOfHost(strapi, request.uid)
   if (!model || !hasPageSettings(model)) {
     throw invalid('uid', `${request.uid} is not a page type with page settings`)
   }
-  const blocks = row.blocks as TemplateBlock[]
+  const { uid } = model
+  const blocks = blocksOf(row)
   const attributes = model.attributes as Record<string, { type?: string; components?: string[] }>
   const zone = Object.entries(attributes).find(
     ([, attribute]) =>
@@ -49,7 +49,7 @@ export async function createPage(
   if (!zone)
     throw invalid('uid', `${request.uid} has no zone that accepts every block of the template`)
 
-  const types = Array.isArray(row.pageTypes) ? (row.pageTypes as string[]) : []
+  const types = pageTypesOf(row)
   const title = (request.title ?? '').trim() || String(row.name)
   const data: Record<string, unknown> = {
     [SITE_ATTRIBUTE]: request.site.documentId,
@@ -85,9 +85,8 @@ export async function createPage(
       )
     }
   }
-  const created = (await strapi.documents(uid).create({
-    data: data as never,
-    ...(request.locale ? { locale: request.locale } : {}),
-  })) as unknown as Row & { locale?: string | null }
+  const created: { documentId: string; locale?: string | null } = await strapi
+    .documents(uid)
+    .create({ data, ...(request.locale ? { locale: request.locale } : {}) })
   return { uid: request.uid, documentId: created.documentId, locale: created.locale ?? null }
 }

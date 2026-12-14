@@ -7,27 +7,24 @@ import {
 } from '../constants/page-templates'
 import type { PageTemplatesService, TemplateSite } from '../services/page-templates'
 import { SITE_ATTRIBUTE } from '../site-scope'
-import type {
-  TemplateBlock,
-  TemplateCause,
-  TemplateDocument,
-  TemplateSummary,
-} from '../types/page-templates'
+import type { TemplateCause, TemplateDocument, TemplateSummary } from '../types/page-templates'
 import { diffTemplates } from './changes'
 import { TemplateError } from './error'
 import {
   attributesOfHost,
   mustRead,
-  read,
   revisionsOf,
   siteOfRow,
   summaryOf,
   templateQuery,
-  type Row,
 } from './read'
 import { parseTemplateBlocks, thumbnailOf } from './rules'
+import { blocksOf, pageTypesOf } from './schemas'
 import { evaluate, invalid, mustBeEditable } from './write-checks'
 import { withoutUndefined } from '../utils/without-undefined'
+
+/** The documents of the page templates, typed as any content type: the plugin's has no generated types. */
+const documentsOf = (strapi: Core.Strapi) => strapi.documents<UID.ContentType>(PAGE_TEMPLATE_UID)
 
 /** Creates the row of a template that passed its checks, with the first entry of its history. */
 export async function store(
@@ -36,7 +33,7 @@ export async function store(
   template: TemplateDocument,
   made: { cause: TemplateCause; source?: string; by?: string }
 ): Promise<TemplateSummary> {
-  const created = (await strapi.documents(PAGE_TEMPLATE_UID as UID.ContentType).create({
+  const created = await documentsOf(strapi).create({
     data: {
       name: template.name,
       description: template.description,
@@ -58,9 +55,9 @@ export async function store(
         },
       ],
       [SITE_ATTRIBUTE]: site.documentId,
-    } as never,
-  })) as unknown as Row
-  return summaryOf((await read(strapi, created.documentId))!)
+    },
+  })
+  return summaryOf(await mustRead(strapi, created.documentId))
 }
 
 /** Saves the builder's blocks as the next version: {@link PageTemplatesService.update}. */
@@ -81,9 +78,9 @@ export async function updateTemplate(
   }
   const blocks = parseTemplateBlocks(edit.blocks, attributesOfHost(strapi))
   if ('field' in blocks) throw invalid(blocks.field, blocks.detail)
-  const before = row.blocks as TemplateBlock[]
+  const before = blocksOf(row)
   if (JSON.stringify(before) === JSON.stringify(blocks)) return summaryOf(row)
-  const pageTypes = Array.isArray(row.pageTypes) ? (row.pageTypes as string[]) : []
+  const pageTypes = pageTypesOf(row)
   const { failure } = await evaluate(
     strapi,
     siteOfRow(row),
@@ -97,7 +94,7 @@ export async function updateTemplate(
   )
   if (failure) throw failure
   const version = Number(row.version) + 1
-  await strapi.documents(PAGE_TEMPLATE_UID as UID.ContentType).update({
+  await documentsOf(strapi).update({
     documentId,
     data: {
       blocks,
@@ -114,9 +111,9 @@ export async function updateTemplate(
           blocks,
         },
       ],
-    } as never,
+    },
   })
-  return summaryOf((await read(strapi, documentId))!)
+  return summaryOf(await mustRead(strapi, documentId))
 }
 
 /** Hides a template from New page, or shows it again: {@link PageTemplatesService.retire}. */
@@ -127,10 +124,8 @@ export async function retireTemplate(
 ): Promise<TemplateSummary> {
   const row = await mustRead(strapi, documentId)
   mustBeEditable(row)
-  await strapi
-    .documents(PAGE_TEMPLATE_UID as UID.ContentType)
-    .update({ documentId, data: { retired } as never })
-  return summaryOf((await read(strapi, documentId))!)
+  await documentsOf(strapi).update({ documentId, data: { retired } })
+  return summaryOf(await mustRead(strapi, documentId))
 }
 
 /** Copies a template to `site` under a free name: {@link PageTemplatesService.duplicate}. */
@@ -155,11 +150,11 @@ export async function duplicateTemplate(
     format: TEMPLATE_FORMAT,
     name,
     description: typeof row.description === 'string' ? row.description : '',
-    pageTypes: Array.isArray(row.pageTypes) ? (row.pageTypes as string[]) : [],
+    pageTypes: pageTypesOf(row),
     scope: 'site',
     origin: 'site',
     version: 1,
-    blocks: structuredClone(row.blocks as TemplateBlock[]),
+    blocks: structuredClone(blocksOf(row)),
   }
   const { failure } = await evaluate(strapi, site, template)
   if (failure) throw failure

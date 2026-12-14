@@ -1,4 +1,5 @@
 import { BLOCKS } from '../../../contract/blocks'
+import { TEMPLATE_FIXED_ATTRIBUTE } from '../constants/page-settings'
 import type {
   FixedMark,
   TemplateBlock,
@@ -209,6 +210,25 @@ export function planSwitch(
   return { zone: next, fixed: fixedMarksOf(target), added, plan }
 }
 
+/**
+ * The fixed marks a page stores, as they are; none when it stores no list.
+ *
+ * @remarks
+ * The entries are not checked: a hand-edited site archive restores the JSON as it is, and such a
+ * page must still be saved.
+ */
+export function storedMarksOf(page: Readonly<Row> | null | undefined): FixedMark[] {
+  const marks = page?.[TEMPLATE_FIXED_ATTRIBUTE]
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- a hand-edited site archive can hold marks of another shape, and its page must still be saved
+  return Array.isArray(marks) ? (marks as FixedMark[]) : []
+}
+
+/** What tells a stored row from a new block: its component and `id`; `undefined` without one. */
+const rowOf = (entry: Row): string | undefined => {
+  const row = `${String(entry.__component)}:${String(entry.id)}`
+  return entry.id === undefined || entry.id === null ? undefined : row
+}
+
 /** A fixed block an edit would remove, or move past another fixed block. */
 export interface FixedViolation {
   block: string
@@ -232,10 +252,6 @@ export function findFixedViolation(
   marks: readonly FixedMark[]
 ): FixedViolation | null {
   const before = new Map(ofPage(stored).map((entry) => [entry.key, entry]))
-  const rowOf = (entry: Row): string | undefined =>
-    entry.id === undefined || entry.id === null
-      ? undefined
-      : `${String(entry.__component)}:${String(entry.id)}`
   const after = new Map<string, number>()
   edited.forEach((entry, index) => {
     const row = rowOf(entry)
@@ -272,16 +288,15 @@ export function followFixed(
   marks: readonly FixedMark[]
 ): FixedMark[] {
   const before = new Map(ofPage(stored).map((entry) => [entry.key, entry.item]))
-  const rowOf = (entry: Row): string => `${String(entry.__component)}:${String(entry.id)}`
   const now = new Map(
-    ofPage(edited).flatMap((entry) =>
-      entry.item.id === undefined || entry.item.id === null
-        ? []
-        : [[rowOf(entry.item), { block: entry.block, nth: entry.nth }] as const]
-    )
+    ofPage(edited).flatMap((entry) => {
+      const row = rowOf(entry.item)
+      return row === undefined ? [] : [[row, { block: entry.block, nth: entry.nth }] as const]
+    })
   )
   return marks.map((mark) => {
     const was = before.get(`${mark.block}#${mark.nth}`)
-    return (was && now.get(rowOf(was))) || mark
+    const row = was && rowOf(was)
+    return (row === undefined ? undefined : now.get(row)) ?? mark
   })
 }

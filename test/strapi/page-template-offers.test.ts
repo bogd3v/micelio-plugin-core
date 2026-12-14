@@ -50,6 +50,7 @@ describe('page template offers', () => {
   let site: string
   const admins: Record<string, string> = {}
   const guides = () => strapi.documents(GUIDE)
+  let isVanishing = false
 
   async function createUser(email: string, actions: Grant[] | 'super'): Promise<void> {
     const roles = strapi.service('admin::role')
@@ -226,6 +227,19 @@ describe('page template offers', () => {
     await createUser('reader@example.com', [read])
     await createUser('plain@example.com', [])
     await createUser('blind@example.com', ['plugin::micelio.templates.manage'])
+    // Deletes a template as soon as it is written, while a test asks for it.
+    strapi.documents.use(async (context, next) => {
+      const result = await next()
+      if (
+        isVanishing &&
+        context.uid === TEMPLATE &&
+        ['create', 'update'].includes(context.action)
+      ) {
+        const { documentId } = result as { documentId: string }
+        await strapi.db.query(TEMPLATE).delete({ where: { documentId } })
+      }
+      return result
+    })
   })
 
   afterAll(async () => {
@@ -722,6 +736,103 @@ describe('page template offers', () => {
       (await micelio(`/templates/${id}/duplicate?site=default`, { method: 'POST' })).status
     ).toBe(201)
   })
+
+  it('saves a page whose fixed marks have another shape, as a hand-edited archive leaves them', async () => {
+    const documentId = await pageFrom(await template())
+    const marks = [{ block: 'feature-grid', nth: '1' }]
+    await strapi.db.query(GUIDE).update({
+      where: { documentId, locale: 'en', publishedAt: null },
+      data: { templateFixed: marks },
+    })
+    expect((await offerOf(documentId)).fixed).toEqual(marks)
+    const { sections } = await read(documentId)
+
+    await guides().update({
+      documentId,
+      locale: 'en',
+      data: { sections: clean(sections) } as never,
+    })
+
+    // The save rewrites the mark to where its block is now, as it did before.
+    expect((await offerOf(documentId)).fixed).toEqual([{ block: 'feature-grid', nth: 1 }])
+    const without = clean((await read(documentId)).sections.slice(1))
+    await expect(
+      guides().update({ documentId, locale: 'en', data: { sections: without } as never })
+    ).rejects.toMatchObject({ details: { code: 'templateBlockFixed', block: 'feature-grid' } })
+  })
+
+  it('fails a write with a null block as before, naming no value', async () => {
+    const documentId = await pageFrom(await template())
+    const write = (sections: unknown[]) =>
+      guides().update({ documentId, locale: 'en', data: { sections } as never })
+
+    await expect(write([null])).rejects.toThrow(
+      new TypeError('[micelio] unexpected shape of the blocks of a write: 0')
+    )
+    // Any other value is read as before: the fixed blocks are gone.
+    await expect(write([5])).rejects.toMatchObject({ details: { code: 'templateBlockFixed' } })
+  })
+
+  it.each([
+    ['blocks', [{ block: 'hero', component: 'section.hero', content: 'clear', data: {} }]],
+    ['pageTypes', ['landing', 31337]],
+    ['history', [{ version: 31337 }]],
+  ])('answers 500 for a template whose stored %s do not have the shape', async (column, value) => {
+    const id = await template()
+    await strapi.db.query(TEMPLATE).update({ where: { documentId: id }, data: { [column]: value } })
+    try {
+      const response = await micelio('/templates/manage?site=default')
+
+      expect(response.status).toBe(500)
+      expect(await response.text()).not.toMatch(/31337|section\.hero/)
+    } finally {
+      await strapi.db.query(TEMPLATE).delete({ where: { documentId: id } })
+    }
+  })
+
+  it('keeps the fallbacks of a template whose page types and history are null', async () => {
+    const id = await template()
+    await strapi.db
+      .query(TEMPLATE)
+      .update({ where: { documentId: id }, data: { pageTypes: null, history: null } })
+
+    const managed = await data<{ id: string; pageTypes: string[]; history: object[] }[]>(
+      await micelio('/templates/manage?site=default')
+    )
+
+    expect(managed.find((entry) => entry.id === id)).toMatchObject({
+      pageTypes: [],
+      history: [{ version: 1, by: null, cause: 'save', changes: [] }],
+    })
+  })
+
+  it.each(['edited', 'retired', 'duplicated'])(
+    'answers 404 when the template is deleted while it is %s',
+    async (action) => {
+      const id = await template()
+      const { version, blocks } = await data<{ version: number; blocks: Block[] }>(
+        await micelio(`/templates/${id}`)
+      )
+      const requests: Record<string, () => Promise<Response>> = {
+        edited: () =>
+          micelio(`/templates/${id}`, {
+            method: 'PUT',
+            json: { expectedVersion: version, blocks: blocks.slice(1) },
+          }),
+        retired: () =>
+          micelio(`/templates/${id}/retire`, { method: 'POST', json: { retired: true } }),
+        duplicated: () => micelio(`/templates/${id}/duplicate?site=default`, { method: 'POST' }),
+      }
+      isVanishing = true
+      try {
+        expect(await problem(await requests[action]!(), 404)).toMatchObject({
+          code: 'templateNotFound',
+        })
+      } finally {
+        isVanishing = false
+      }
+    }
+  )
 
   it('gives each action to the role that may do it and to no other', async () => {
     const id = await template([true, false, false])

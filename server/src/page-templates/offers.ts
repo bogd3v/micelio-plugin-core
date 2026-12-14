@@ -1,4 +1,4 @@
-import type { Core, UID } from '@strapi/strapi'
+import type { Core, Schema, UID } from '@strapi/strapi'
 import { populateOf } from '../block-settings/populate'
 import {
   TEMPLATE_FIXED_ATTRIBUTE,
@@ -10,17 +10,13 @@ import { TEMPLATE_CODES } from '../constants/page-templates'
 import { hasPageSettings } from '../page-settings'
 import type { PageTarget } from '../services/page-templates'
 import { SITE_ATTRIBUTE } from '../site-scope'
-import type {
-  FixedMark,
-  TemplateBlock,
-  TemplateOffer,
-  TemplateSwitchPlan,
-} from '../types/page-templates'
-import { applyOffer, diffTemplates, planSwitch } from './changes'
+import type { TemplateBlock, TemplateOffer, TemplateSwitchPlan } from '../types/page-templates'
+import { applyOffer, diffTemplates, planSwitch, storedMarksOf } from './changes'
 import { asTemplateWrite } from './documents'
 import { TemplateError } from './error'
-import { attributesOfHost, read, revisionsOf, type Row } from './read'
+import { attributesOfHost, contentTypeOfHost, read, revisionsOf, type Row } from './read'
 import { samplesOf, thumbnailOf } from './rules'
+import { blocksOf, siteIdOf, zoneEntries, type TemplateRow } from './schemas'
 import { invalid } from './write-checks'
 import { withoutUndefined } from '../utils/without-undefined'
 
@@ -42,20 +38,13 @@ export async function applyToPage(strapi: Core.Strapi, target: PageTarget): Prom
   if (!row || offer.version === null) {
     throw new TemplateError(404, TEMPLATE_CODES.notFound, 'The page has no template to apply')
   }
-  const current = row.blocks as TemplateBlock[]
+  const current = blocksOf(row)
   const base =
     revisionsOf(row).find((revision) => revision.version === offer.version)?.blocks ?? current
   const zone = zoneFor(model, target.uid, [...base, ...current])
   mayUpdate(target, draft, zone)
-  const result = applyOffer(
-    Array.isArray(draft[zone]) ? (draft[zone] as Row[]) : [],
-    marksOf(draft),
-    base,
-    current
-  )
-  const samples = Array.isArray(draft[TEMPLATE_SAMPLES_ATTRIBUTE])
-    ? (draft[TEMPLATE_SAMPLES_ATTRIBUTE] as string[])
-    : []
+  const result = applyOffer(zoneEntries(draft[zone]), storedMarksOf(draft), base, current)
+  const samples = samplesStoredIn(draft)
   await writePage(strapi, uid, target, {
     [zone]: result.zone,
     [TEMPLATE_VERSION_ATTRIBUTE]: Number(row.version),
@@ -82,8 +71,8 @@ export async function switchPage(
 ): Promise<{ plan: TemplateSwitchPlan; offer: TemplateOffer }> {
   const { uid, model, draft } = await pageOf(strapi, target)
   const row = await read(strapi, templateId)
-  const pageSite = (draft[SITE_ATTRIBUTE] as { documentId?: string } | null | undefined)?.documentId
-  const ownerId = (row?.site as { documentId?: string } | null | undefined)?.documentId
+  const pageSite = siteIdOf(draft[SITE_ATTRIBUTE])
+  const ownerId = row?.site?.documentId
   if (!row || (row.scope !== 'cms' && ownerId !== pageSite)) {
     throw new TemplateError(
       404,
@@ -98,14 +87,12 @@ export async function switchPage(
       `The template "${String(row.name)}" is retired: no page switches to it`
     )
   }
-  const blocks = row.blocks as TemplateBlock[]
+  const blocks = blocksOf(row)
   const zone = zoneFor(model, target.uid, blocks)
-  const planned = planSwitch(Array.isArray(draft[zone]) ? (draft[zone] as Row[]) : [], blocks)
+  const planned = planSwitch(zoneEntries(draft[zone]), blocks)
   if (!isDryRun) {
     mayUpdate(target, draft, zone)
-    const samples = Array.isArray(draft[TEMPLATE_SAMPLES_ATTRIBUTE])
-      ? (draft[TEMPLATE_SAMPLES_ATTRIBUTE] as string[])
-      : []
+    const samples = samplesStoredIn(draft)
     await writePage(strapi, uid, target, {
       [zone]: planned.zone,
       [TEMPLATE_ID_ATTRIBUTE]: templateId,
@@ -146,24 +133,24 @@ export async function detachPage(strapi: Core.Strapi, target: PageTarget): Promi
 
 /** The draft of the page the Template tab acts on, with its blocks and the site it belongs to. */
 async function pageOf(strapi: Core.Strapi, target: PageTarget) {
-  const uid = target.uid as UID.ContentType
-  const model = strapi.contentType(uid)
+  const model = contentTypeOfHost(strapi, target.uid)
   if (!model || !hasPageSettings(model)) {
     throw invalid('uid', `${target.uid} is not a page type with page settings`)
   }
-  const attributesOf = attributesOfHost(strapi)
-  const draft = (await strapi.documents(uid).findOne({
-    documentId: target.documentId,
-    locale: target.locale ?? undefined,
-    status: 'draft',
-    populate: {
-      ...populateOf(
-        model.attributes,
-        (component) => attributesOf(component) as Record<string, unknown> | undefined
-      ),
-      [SITE_ATTRIBUTE]: { fields: ['documentId'] },
-    },
-  } as never)) as Row | null
+  const { uid } = model
+  const site: { fields: string[] } = { fields: ['documentId'] }
+  const populate = {
+    ...populateOf(model.attributes, attributesOfHost(strapi)),
+    [SITE_ATTRIBUTE]: site,
+  }
+  const draft: Row | null = await strapi.documents(uid).findOne(
+    withoutUndefined({
+      documentId: target.documentId,
+      locale: target.locale ?? undefined,
+      status: 'draft',
+      populate,
+    })
+  )
   if (!draft) throw new TemplateError(404, TEMPLATE_CODES.notFound, 'There is no such page')
   if (target.mayRead && !target.mayRead(draft)) {
     throw new TemplateError(
@@ -177,7 +164,7 @@ async function pageOf(strapi: Core.Strapi, target: PageTarget) {
 
 /** The dynamic zone of a page type that accepts every component of `blocks`. */
 function zoneFor(
-  model: { attributes: unknown },
+  model: Pick<Schema.ContentType, 'attributes'>,
   uid: string,
   blocks: readonly Pick<TemplateBlock, 'component'>[]
 ): string {
@@ -192,10 +179,11 @@ function zoneFor(
   return zone
 }
 
-const marksOf = (draft: Row): FixedMark[] =>
-  Array.isArray(draft[TEMPLATE_FIXED_ATTRIBUTE])
-    ? (draft[TEMPLATE_FIXED_ATTRIBUTE] as FixedMark[])
-    : []
+// Only spread into the next list: what the page stores goes back as it is.
+const samplesStoredIn = (draft: Row): unknown[] => {
+  const samples = draft[TEMPLATE_SAMPLES_ATTRIBUTE]
+  return Array.isArray(samples) ? samples : []
+}
 
 const mayUpdate = (target: PageTarget, draft: Row, zone: string) => {
   if (target.mayUpdate && !target.mayUpdate(draft, zone)) {
@@ -210,10 +198,10 @@ const mayUpdate = (target: PageTarget, draft: Row, zone: string) => {
 async function offerOf(
   strapi: Core.Strapi,
   draft: Row
-): Promise<{ offer: TemplateOffer; row: Row | null }> {
+): Promise<{ offer: TemplateOffer; row: TemplateRow | null }> {
   const templateId = draft[TEMPLATE_ID_ATTRIBUTE]
   const version = Number(draft[TEMPLATE_VERSION_ATTRIBUTE]) || null
-  const fixed = marksOf(draft)
+  const fixed = storedMarksOf(draft)
   const startedAt = typeof draft.createdAt === 'string' ? draft.createdAt : null
   if (typeof templateId !== 'string' || templateId === '') {
     return {
@@ -238,9 +226,7 @@ async function offerOf(
   const current = Number(row.version)
   const base = revisionsOf(row).find((revision) => revision.version === version)?.blocks
   const changes =
-    version !== null && version < current && base
-      ? diffTemplates(base, row.blocks as TemplateBlock[])
-      : []
+    version !== null && version < current && base ? diffTemplates(base, blocksOf(row)) : []
   return {
     row,
     offer: {
@@ -250,7 +236,7 @@ async function offerOf(
         name: String(row.name),
         version: current,
         retired: row.retired === true,
-        thumbnail: thumbnailOf(row.blocks as TemplateBlock[]),
+        thumbnail: thumbnailOf(blocksOf(row)),
       },
       version,
       startedAt,
@@ -271,7 +257,7 @@ async function writePage(
       withoutUndefined({
         documentId: target.documentId,
         locale: target.locale ?? undefined,
-        data: data as never,
+        data,
       })
     )
   )

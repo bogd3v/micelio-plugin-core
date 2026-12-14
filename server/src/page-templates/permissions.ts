@@ -1,4 +1,6 @@
 import type { Core } from '@strapi/strapi'
+import { z } from 'zod'
+import { readAs, withMethods } from '../utils/shape'
 
 /**
  * Registers the permission to manage page templates, so a role can be given it in Settings → Roles.
@@ -8,7 +10,11 @@ import type { Core } from '@strapi/strapi'
  * templates: what every editor of the site may start a page from, so it is a grant of its own.
  */
 export async function registerTemplatesPermission(strapi: Core.Strapi): Promise<void> {
-  await strapi.service('admin::permission').actionProvider.registerMany([
+  const schema = z.looseObject({
+    actionProvider: withMethods<{ registerMany(actions: object[]): Promise<void> }>('registerMany'),
+  })
+  const permissions = readAs(schema, strapi.service('admin::permission'), 'the permission service')
+  await permissions.actionProvider.registerMany([
     {
       section: 'plugins',
       displayName: 'Manage the page templates of a site',

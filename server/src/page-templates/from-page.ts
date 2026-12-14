@@ -1,5 +1,5 @@
-import type { Core, UID } from '@strapi/strapi'
-import { BLOCKS } from '../../../contract/blocks'
+import type { Core } from '@strapi/strapi'
+import { BLOCKS, type Block } from '../../../contract/blocks'
 import { populateOf } from '../block-settings/populate'
 import { knownPageTypes } from '../block-settings/rules'
 import { TEMPLATE_CODES, TEMPLATE_FORMAT } from '../constants/page-templates'
@@ -13,8 +13,9 @@ import type {
   TemplateSummary,
 } from '../types/page-templates'
 import { TemplateError } from './error'
-import { attributesOfHost, budgetsOf, type Row } from './read'
+import { attributesOfHost, budgetsOf, contentTypeOfHost, type Row } from './read'
 import { blockOfComponent, optionsSummary, shapeContent } from './rules'
+import { siteIdOf, zoneEntries } from './schemas'
 import { store } from './store'
 import { evaluate, invalid, validated } from './write-checks'
 import { withoutUndefined } from '../utils/without-undefined'
@@ -44,13 +45,19 @@ export async function inspectPage(
       options: optionsSummary(block),
       items: entries
         .slice(index, index + 1)
-        .flatMap((entry) => Object.values(entry))
+        .flatMap(({ entry }) => Object.values(entry))
         .reduce<number>((count, value) => count + (Array.isArray(value) ? value.length : 0), 0),
-      isIsland: BLOCKS.find((entry) => entry.id === block.block)?.cost.island != null,
+      isIsland: isIsland(block.block),
     })),
     kb,
     checks,
   }
+}
+
+/** Whether the catalogue gives the block an island: it says `null` for a block without one. */
+function isIsland(id: string): boolean {
+  const island = BLOCKS.find((entry) => entry.id === id)?.cost.island
+  return island !== null && island !== undefined
 }
 
 /** Saves a page's blocks as a template at version 1: {@link PageTemplatesService.save}. */
@@ -91,22 +98,22 @@ async function source(
   strapi: Core.Strapi,
   request: Pick<TemplateRequest, 'uid' | 'documentId' | 'locale' | 'site' | 'mayRead'>
 ) {
-  const uid = request.uid as UID.ContentType
-  const model = strapi.contentType(uid)
+  const model = contentTypeOfHost(strapi, request.uid)
   if (!model) throw invalid('uid', `There is no content type ${request.uid}`)
-  const attributesOf = attributesOfHost(strapi)
+  const site: { fields: string[] } = { fields: ['documentId'] }
   const populate = {
-    ...populateOf(model.attributes, (component) => attributesOf(component)),
-    [SITE_ATTRIBUTE]: { fields: ['documentId'] },
+    ...populateOf(model.attributes, attributesOfHost(strapi)),
+    [SITE_ATTRIBUTE]: site,
   }
-  const draft = (await strapi.documents(uid).findOne({
-    documentId: request.documentId,
-    locale: request.locale ?? undefined,
-    status: 'draft',
-    populate,
-  } as never)) as Row | null
-  const owner = draft?.[SITE_ATTRIBUTE] as { documentId?: string } | null | undefined
-  if (!draft || owner?.documentId !== request.site.documentId) {
+  const draft: Row | null = await strapi.documents(model.uid).findOne(
+    withoutUndefined({
+      documentId: request.documentId,
+      locale: request.locale ?? undefined,
+      status: 'draft',
+      populate,
+    })
+  )
+  if (!draft || siteIdOf(draft[SITE_ATTRIBUTE]) !== request.site.documentId) {
     throw new TemplateError(404, TEMPLATE_CODES.notFound, 'There is no such page on this site')
   }
   if (request.mayRead && !request.mayRead(draft)) {
@@ -120,9 +127,10 @@ async function source(
     .filter(([, attribute]) => attribute.type === 'dynamiczone')
     .map(([name]) => ({
       name,
-      entries: (Array.isArray(draft[name]) ? (draft[name] as Row[]) : []).filter(
-        (entry) => blockOfComponent(String(entry.__component)) !== undefined
-      ),
+      entries: zoneEntries(draft[name]).flatMap((entry) => {
+        const block = blockOfComponent(String(entry.__component))
+        return block ? [{ entry, block }] : []
+      }),
     }))
   // A zone the template takes blocks from is copied whole (options and text): the role must read it.
   const unread = zones.find(
@@ -155,7 +163,7 @@ function pageTypeOf(draft: Row, request: Pick<TemplateRequest, 'mayRead'>): stri
 
 function structureOf(
   strapi: Core.Strapi,
-  entries: Row[],
+  entries: { entry: Record<string, unknown>; block: Block }[],
   choices: BlockChoice[] | undefined
 ): TemplateBlock[] {
   if (choices && choices.length !== entries.length) {
@@ -164,8 +172,7 @@ function structureOf(
       `The page holds ${entries.length} blocks and ${choices.length} choices came`
     )
   }
-  return entries.map((entry, index) => {
-    const block = blockOfComponent(String(entry.__component))!
+  return entries.map(({ entry, block }, index) => {
     const choice = choices?.[index] ?? { content: 'sample', fixed: false }
     return {
       block: block.id,

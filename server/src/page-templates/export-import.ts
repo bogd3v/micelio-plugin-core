@@ -1,10 +1,11 @@
 import type { Core } from '@strapi/strapi'
 import { TEMPLATE_CODES, TEMPLATE_FORMAT } from '../constants/page-templates'
 import type { TemplateSite } from '../services/page-templates'
-import type { TemplateBlock, TemplateDocument, TemplateSummary } from '../types/page-templates'
+import type { TemplateDocument, TemplateSummary } from '../types/page-templates'
 import { TemplateError } from './error'
 import { attributesOfHost, read } from './read'
 import { parseTemplateDocument } from './rules'
+import { blocksOf, pageTypesOf } from './schemas'
 import { store } from './store'
 import { evaluate, invalid, validated } from './write-checks'
 import { withoutUndefined } from '../utils/without-undefined'
@@ -24,11 +25,11 @@ export async function exportTemplate(
     format: TEMPLATE_FORMAT,
     name: String(row.name),
     description: typeof row.description === 'string' ? row.description : '',
-    pageTypes: Array.isArray(row.pageTypes) ? (row.pageTypes as string[]) : [],
+    pageTypes: pageTypesOf(row),
     scope: row.scope === 'cms' ? 'cms' : 'site',
     origin: row.origin === 'theme' ? 'theme' : 'site',
     version: Number(row.version),
-    blocks: row.blocks as TemplateBlock[],
+    blocks: blocksOf(row),
   }
 }
 

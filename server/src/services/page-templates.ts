@@ -26,8 +26,8 @@ import type {
 export interface TemplateSite {
   documentId: string
   slug: string
-  /** Its name, when the site was read for a dialog. */
-  name?: string
+  /** Its name, when the site was read for a dialog; `null` for a site stored without one. */
+  name?: string | null
 }
 
 /** What the dialog sends to save a page as a template, or to look at what that would do. */

@@ -89,6 +89,12 @@ name; `validated` and `mustBeEditable`); `from-page.ts` inspects a page and save
 duplicate); `create-page.ts` makes a page from one; `export-import.ts` is the JSON document; and
 `offers.ts` is the Template tab (`offer`, `apply`, `switchTo`, `detach`).
 `controllers/page-templates.ts` checks the permissions and answers the problem details.
+What comes from outside the code is checked with `readAs` (`utils/shape.ts`), and `schemas.ts`
+holds the shapes of a template row. A stored `blocks`, `history` or `pageTypes` that does not have
+its shape, which only a database edit or another plugin can leave, answers 500 and is logged with
+the template's `documentId` and the failing path; an empty `history` or `pageTypes` column keeps
+its fallback. A page's `templateFixed` marks are not checked (`storedMarksOf` of `changes.ts`): a
+hand-edited site archive can restore another shape, and the page is still saved.
 `permissions.ts` registers `plugin::micelio.templates.manage`. A CMS-wide template is a row of the
 site that saved it with `scope: cms`, so the type keeps `withSiteScope`. `withPageSettings` adds
 `templateId`, `templateVersion` and the private `templateSamples` and `templateFixed` to a page
