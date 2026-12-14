@@ -8,6 +8,8 @@ import { chromium, type Browser, type BrowserContext, type Locator, type Page } 
 import { SITE_UID } from '../../server/src/constants/site'
 import { cleanupStrapi, setupStrapi } from '../strapi/harness'
 import { startPreviewSite, type PreviewSite } from '../strapi/preview-site'
+import type { AdminApiTokens, AdminUsers } from './admin-services'
+import type { PageElement } from './page-dom'
 
 // The theme preview laid out as the artboard `ThemePreview.dc.html` (issue #289), at its 1280 × 980.
 // `test/admin/themes-page.test.ts` covers what #59 built: the tokens, their order and the notices.
@@ -44,7 +46,7 @@ describe('the theme preview in the admin', () => {
   async function newSuperAdmin(): Promise<string> {
     admins += 1
     const email = `theme-preview-${admins}@example.com`
-    await strapi.service('admin::user').create({
+    await (strapi.service('admin::user') as AdminUsers).create({
       email,
       firstname: 'Admin',
       lastname: 'Test',
@@ -103,7 +105,7 @@ describe('the theme preview in the admin', () => {
   }
 
   const styleOf = (target: Locator, properties: string[]) =>
-    target.evaluate((node, names) => {
+    target.evaluate((node: PageElement, names) => {
       const style = node.ownerDocument.defaultView!.getComputedStyle(node)
       return Object.fromEntries(names.map((name) => [name, style.getPropertyValue(name)]))
     }, properties)
@@ -152,12 +154,12 @@ describe('the theme preview in the admin', () => {
     siteName = seeded.name
     await sites.update({ documentId: seeded.documentId, data: { url: site.origin } as never })
     await setOverrides([])
-    const apiToken = (await strapi.service('admin::api-token').create({
+    const apiToken = await (strapi.service('admin::api-token') as AdminApiTokens).create({
       name: 'theme-preview-test',
       type: 'custom',
       lifespan: null,
       permissions: ['plugin::micelio.preview.exchange', 'plugin::micelio.preview.draft'],
-    })) as { accessKey: string }
+    })
     site.connect({ base, apiToken: apiToken.accessKey, adminOrigin: base })
     // Two drafts of the page type `standard`, the newer one last, and one of `landing`.
     const guides = strapi.documents(GUIDE_UID)
@@ -379,7 +381,7 @@ describe('the theme preview in the admin', () => {
     const pressed = () =>
       view
         .getByRole('button')
-        .evaluateAll((all) =>
+        .evaluateAll((all: PageElement[]) =>
           all.map((node) => `${node.textContent}:${node.getAttribute('aria-pressed')}`)
         )
     await expect(pressed()).resolves.toEqual([

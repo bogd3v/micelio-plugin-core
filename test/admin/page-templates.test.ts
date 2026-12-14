@@ -9,6 +9,7 @@ import type { PageTemplatesService } from '../../server/src/services/page-templa
 import { cleanupStrapi, setupStrapi } from '../strapi/harness'
 import { startPreviewSite, type PreviewSite } from '../strapi/preview-site'
 import { elementAt } from '../element'
+import type { AdminApiTokens, AdminRoles, AdminUsers } from './admin-services'
 
 // An editorial page with sections made with `withPageSettings` (test/strapi/app/src/api/guide/).
 const GUIDE_UID = 'api::guide.guide' as UID.ContentType
@@ -58,7 +59,7 @@ describe('page templates in the admin', () => {
   async function open(path: string, roleId = superAdminId): Promise<Page> {
     admins += 1
     const email = `templates-${admins}@example.com`
-    await strapi.service('admin::user').create({
+    await (strapi.service('admin::user') as AdminUsers).create({
       email,
       firstname: 'Admin',
       lastname: 'Test',
@@ -98,12 +99,12 @@ describe('page templates in the admin', () => {
     const defaultSite = (await sites.findFirst()) as { documentId: string }
     siteDocumentId = defaultSite.documentId
     await sites.update({ documentId: siteDocumentId, data: { url: site.origin } as never })
-    const apiToken = (await strapi.service('admin::api-token').create({
+    const apiToken = await (strapi.service('admin::api-token') as AdminApiTokens).create({
       name: 'page-templates-test',
       type: 'custom',
       lifespan: null,
       permissions: ['plugin::micelio.preview.exchange', 'plugin::micelio.preview.draft'],
-    })) as { accessKey: string }
+    })
     site.connect({ base, apiToken: apiToken.accessKey, adminOrigin: base })
     const superAdmin = (await strapi.db.query('admin::role').findOne({
       where: { code: 'strapi-super-admin' },
@@ -335,7 +336,7 @@ describe('page templates in the admin', () => {
       name: 'For creators',
       scope: 'site',
     })
-    const roles = strapi.service('admin::role')
+    const roles = strapi.service('admin::role') as AdminRoles
     const role = await roles.create({ name: 'Creators', description: 'Creates guides' })
     const fields = ['title', 'slug', 'sections', 'pageType', 'visibility', 'site']
     await roles.assignPermissions(role.id, [
@@ -355,7 +356,7 @@ describe('page templates in the admin', () => {
     ])
     const page = await open(
       `${base}/admin/plugins/micelio/new/${encodeURIComponent(GUIDE_UID)}`,
-      role.id as number
+      role.id
     )
     await page.getByRole('radio', { name: /For creators/ }).waitFor()
     expect(await page.getByRole('button', { name: /Export JSON/ }).count()).toBe(0)

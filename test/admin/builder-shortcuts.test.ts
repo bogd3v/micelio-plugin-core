@@ -12,11 +12,12 @@ import {
   useBuilderSession,
 } from './builder-session'
 import { elementAt, entryOf } from '../element'
+import type { PageElement } from './page-dom'
 
 const messages = (locale: string): Record<string, string> =>
   JSON.parse(
     readFileSync(new URL(`../../admin/src/translations/${locale}.json`, import.meta.url), 'utf8')
-  )
+  ) as Record<string, string>
 
 // Three blocks that differ in name, so the list says which is which.
 const SECTIONS = [
@@ -42,7 +43,7 @@ describe('the keyboard of the builder', () => {
   const rows = async (page: Page) => (await listed(page)).map((text) => text.replace(/\d$/, ''))
   const sheet = (page: Page) => page.getByRole('dialog', { name: 'Keyboard shortcuts' })
   const isFocused = (page: Page, locator: ReturnType<Page['locator']>) =>
-    locator.evaluate((el) => el.ownerDocument.activeElement === el)
+    locator.evaluate((el: PageElement) => el.ownerDocument.activeElement === el)
 
   it('the sheet lists exactly the actions of the table', async () => {
     const page = await openSeeded()
@@ -52,11 +53,11 @@ describe('the keyboard of the builder', () => {
     const rowsOf = (group: string) =>
       sheet(page)
         .locator(`section[aria-labelledby="shortcuts-${group}"] [data-shortcut]`)
-        .evaluateAll((els) => els.map((el) => el.getAttribute('data-shortcut')))
+        .evaluateAll((els: PageElement[]) => els.map((el) => el.getAttribute('data-shortcut')))
     // Every action of the table, once, under the heading of its group.
     const listedIds = await sheet(page)
       .locator('[data-shortcut]')
-      .evaluateAll((els) => els.map((el) => el.getAttribute('data-shortcut')))
+      .evaluateAll((els: PageElement[]) => els.map((el) => el.getAttribute('data-shortcut')))
     expect([...listedIds].sort()).toEqual(SHORTCUTS.map(({ id }) => id).sort())
     for (const group of GROUPS) {
       expect(await rowsOf(group), group).toEqual(
@@ -132,7 +133,9 @@ describe('the keyboard of the builder', () => {
     await page.keyboard.press('Shift+Tab')
     await page.keyboard.press('Tab')
     expect(
-      await link.evaluate((el) => el.ownerDocument.defaultView!.getComputedStyle(el).outlineStyle)
+      await link.evaluate(
+        (el: PageElement) => el.ownerDocument.defaultView!.getComputedStyle(el).outlineStyle
+      )
     ).toBe('solid')
   })
 

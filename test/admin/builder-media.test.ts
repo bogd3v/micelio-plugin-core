@@ -6,6 +6,8 @@ import { chromium, type Browser, type BrowserContext, type Page } from 'playwrig
 import { SITE_UID } from '../../server/src/constants/site'
 import { cleanupStrapi, setupStrapi } from '../strapi/harness'
 import { startPreviewSite, type PreviewSite } from '../strapi/preview-site'
+import type { AdminApiTokens, AdminUsers } from './admin-services'
+import type { PageElement } from './page-dom'
 
 const PAGE_UID = 'api::page.page'
 const PASSWORD = 'Password1234'
@@ -106,7 +108,7 @@ describe('the media fields of the builder panel', () => {
   async function open(path: string): Promise<Page> {
     admins += 1
     const email = `media-${admins}@example.com`
-    await strapi.service('admin::user').create({
+    await (strapi.service('admin::user') as AdminUsers).create({
       email,
       firstname: 'Admin',
       lastname: 'Test',
@@ -133,7 +135,7 @@ describe('the media fields of the builder panel', () => {
   const shown = (page: Page) =>
     frameOf(page)
       .locator('[data-myc-block]')
-      .evaluateAll((els) => els.map((el) => el.getAttribute('data-myc-block')))
+      .evaluateAll((els: PageElement[]) => els.map((el) => el.getAttribute('data-myc-block')))
   const panel = (page: Page) => page.getByRole('complementary', { name: 'Selected block' })
 
   /** Picks files in Strapi's own dialog, by name, and closes it with Finish. */
@@ -176,18 +178,18 @@ describe('the media fields of the builder panel', () => {
     const defaultSite = (await sites.findFirst()) as { documentId: string }
     siteDocumentId = defaultSite.documentId
     await sites.update({ documentId: siteDocumentId, data: { url: site.origin } as never })
-    const apiToken = (await strapi.service('admin::api-token').create({
+    const apiToken = await (strapi.service('admin::api-token') as AdminApiTokens).create({
       name: 'builder-media-test',
       type: 'custom',
       lifespan: null,
       permissions: ['plugin::micelio.preview.exchange', 'plugin::micelio.preview.draft'],
-    })) as { accessKey: string }
+    })
     site.connect({ base, apiToken: apiToken.accessKey, adminOrigin: base })
     const superAdmin = (await strapi.db.query('admin::role').findOne({
       where: { code: 'strapi-super-admin' },
     })) as { id: number }
     superAdminId = superAdmin.id
-    await strapi.service('admin::user').create({
+    await (strapi.service('admin::user') as AdminUsers).create({
       email: SUITE_ADMIN,
       firstname: 'Suite',
       lastname: 'Admin',

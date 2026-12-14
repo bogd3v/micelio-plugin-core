@@ -4,6 +4,7 @@ import AxeBuilder from '@axe-core/playwright'
 import type { Core } from '@strapi/strapi'
 import { chromium, type Browser, type Page } from 'playwright'
 import { cleanupStrapi, setupStrapi } from '../strapi/harness'
+import type { AdminRole, AdminRoles, AdminUsers } from './admin-services'
 
 const PASSWORD = 'Password1234'
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa']
@@ -17,13 +18,15 @@ describe('the extension points in the admin', () => {
   let browser: Browser
 
   async function createUser(email: string, language: string | null, actions: string[] | 'super') {
-    const roles = strapi.service('admin::role')
+    const roles = strapi.service('admin::role') as AdminRoles
     const role =
       actions === 'super'
-        ? await strapi.db.query('admin::role').findOne({ where: { code: 'strapi-super-admin' } })
+        ? ((await strapi.db
+            .query('admin::role')
+            .findOne({ where: { code: 'strapi-super-admin' } })) as AdminRole)
         : await roles.create({ name: email, description: email })
     if (actions !== 'super') await roles.assignPermissions(role.id, actions.map(action))
-    await strapi.service('admin::user').create({
+    await (strapi.service('admin::user') as AdminUsers).create({
       email,
       firstname: 'Admin',
       lastname: 'Test',

@@ -8,6 +8,8 @@
 interface PageRect {
   readonly x: number
   readonly y: number
+  readonly top: number
+  readonly bottom: number
   readonly left: number
   readonly right: number
   readonly width: number
@@ -26,16 +28,20 @@ interface PageStyle {
   readonly color: string
   readonly content: string
   readonly fill: string
+  readonly fontFamily: string
   readonly fontSize: string
   readonly fontWeight: string
   readonly height: string
   readonly letterSpacing: string
   readonly lineHeight: string
+  readonly outlineOffset: string
   readonly outlineStyle: string
   readonly position: string
   readonly right: string
+  readonly textAlign: string
   readonly textTransform: string
   readonly width: string
+  getPropertyValue(name: string): string
 }
 
 /** What `querySelectorAll` answers: a list to spread or count, not an array. */
@@ -51,7 +57,14 @@ export interface PageElement {
   readonly firstElementChild: PageElement | null
   readonly previousElementSibling: PageElement | null
   readonly nextElementSibling: PageElement | null
+  readonly children: { readonly length: number }
+  readonly scrollTop: number
+  readonly scrollHeight: number
+  readonly clientHeight: number
+  contains(other: PageElement): boolean
+  scrollTo(x: number, y: number): void
   getAttribute(name: string): string | null
+  setAttribute(name: string, value: string): void
   closest(selector: string): PageElement | null
   querySelector(selector: string): PageElement | null
   querySelectorAll(selector: string): PageList
@@ -62,6 +75,7 @@ export interface PageElement {
 interface PageDocument {
   readonly defaultView: PageView | null
   readonly activeElement: PageElement | null
+  elementFromPoint(x: number, y: number): PageElement | null
   createTreeWalker(
     root: PageElement,
     whatToShow: number
@@ -70,5 +84,6 @@ interface PageDocument {
 
 /** The window of a document. */
 interface PageView {
+  readonly innerHeight: number
   getComputedStyle(element: PageElement, pseudoElement?: string): PageStyle
 }

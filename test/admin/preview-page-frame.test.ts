@@ -15,6 +15,7 @@ import {
   text,
   usePreviewSession,
 } from './preview-session'
+import type { PageElement } from './page-dom'
 
 // What the admin sandbox attribute of the frame must be (ADR-0019, section 5).
 const SANDBOX = 'allow-scripts allow-same-origin allow-forms'
@@ -149,7 +150,7 @@ describe('the preview page in the admin', () => {
       const widthOf = () =>
         page
           .locator('iframe[title^="Preview of"]')
-          .evaluate((element) => element.getBoundingClientRect().width)
+          .evaluate((element: PageElement) => element.getBoundingClientRect().width)
       await page.getByRole('button', { name: 'Phone' }).click()
       await eventually(widthOf).toBe(320)
       await page.getByRole('button', { name: 'Tablet' }).click()

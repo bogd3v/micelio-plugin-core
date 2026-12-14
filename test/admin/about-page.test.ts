@@ -6,6 +6,8 @@ import { chromium, type Browser, type Page } from 'playwright'
 import { SITE_UID } from '../../server/src/constants/site'
 import { cleanupStrapi, setupStrapi } from '../strapi/harness'
 import { elementAt } from '../element'
+import type { AdminUsers } from './admin-services'
+import type { PageElement } from './page-dom'
 
 const EMAIL = 'admin@example.com'
 // A second super admin whose interface language is Spanish (see test/admin/status-page.test.ts).
@@ -62,8 +64,8 @@ describe('the theme row of the About page', () => {
       [EMAIL, null],
       [SPANISH_EMAIL, 'es'],
       [DESIGN_EMAIL, null],
-    ]) {
-      await strapi.service('admin::user').create({
+    ] as const) {
+      await (strapi.service('admin::user') as AdminUsers).create({
         email,
         firstname: 'Admin',
         lastname: 'Test',
@@ -138,7 +140,7 @@ describe('the theme row of the About page', () => {
       .locator('dt', { hasText: 'Micelio Core plugin' })
       .locator('xpath=following-sibling::dd[1]')
     await expect(
-      value.evaluate((element) => {
+      value.evaluate((element: PageElement): [string, string] => {
         const style = element.ownerDocument.defaultView!.getComputedStyle(element)
         return [style.textAlign, style.fontFamily]
       })
@@ -177,7 +179,7 @@ describe('the theme row of the About page', () => {
     const page = await openAbout(browser, base, DESIGN_EMAIL)
     await page.getByRole('heading', { name: 'Versions and compatibility' }).waitFor()
     const rules = (selector: string) =>
-      page.locator(selector).evaluateAll((items) =>
+      page.locator(selector).evaluateAll((items: PageElement[]) =>
         items.map((item) => {
           const style = item.ownerDocument.defaultView!.getComputedStyle(item)
           return [style.borderTopWidth, style.borderTopStyle]
@@ -200,7 +202,7 @@ describe('the theme row of the About page', () => {
       page
         .locator(selector)
         .first()
-        .evaluate((row) => {
+        .evaluate((row: PageElement) => {
           const rule = row.closest('section')!.querySelector('h2')!.parentElement!
           return row.getBoundingClientRect().top - rule.getBoundingClientRect().bottom
         })
@@ -213,7 +215,7 @@ describe('the theme row of the About page', () => {
     const page = await openAbout(browser, base, DESIGN_EMAIL)
     await page.getByRole('heading', { name: 'Licence and credits' }).waitFor()
     const weightOf = (selector: string) =>
-      page.locator(selector).evaluateAll((items) =>
+      page.locator(selector).evaluateAll((items: PageElement[]) =>
         items.map((item) => {
           const view = item.ownerDocument.defaultView!
           const text = [...item.querySelectorAll('*')].find(
@@ -248,9 +250,9 @@ describe('the theme row of the About page', () => {
       expect(await row.textContent()).toContain('Release 0.8.0')
       const dot = row.locator('[data-testid="update-dot"]')
       expect(await dot.getAttribute('aria-hidden')).toBe('true')
-      const colours = await row.evaluate((element) => {
+      const colours = await row.evaluate((element: PageElement): [string, string] => {
         const view = element.ownerDocument.defaultView!
-        const dotStyle = view.getComputedStyle(element.querySelector('[data-testid="update-dot"]'))
+        const dotStyle = view.getComputedStyle(element.querySelector('[data-testid="update-dot"]')!)
         return [dotStyle.backgroundColor, view.getComputedStyle(element).color]
       })
       const channels = (rgb: string) => (rgb.match(/\d+/g) ?? []).slice(0, 3).map(Number)
@@ -287,10 +289,12 @@ describe('the theme row of the About page', () => {
       )
     }
     const colours = (page: Page) =>
-      page.locator('pre', { has: page.locator('code') }).evaluate((block) => {
-        const style = block.ownerDocument.defaultView!.getComputedStyle(block)
-        return [style.backgroundColor, style.color]
-      })
+      page
+        .locator('pre', { has: page.locator('code') })
+        .evaluate((block: PageElement): [string, string] => {
+          const style = block.ownerDocument.defaultView!.getComputedStyle(block)
+          return [style.backgroundColor, style.color]
+        })
     for (const theme of ['light', 'dark']) {
       const context = await browser.newContext()
       // Strapi keeps the theme in its local storage.

@@ -6,6 +6,8 @@ import { chromium, type Browser, type BrowserContext, type Page } from 'playwrig
 import schema from '../../server/src/content-types/site/schema.json'
 import { SITE_UID } from '../../server/src/constants/site'
 import { cleanupStrapi, setupStrapi } from '../strapi/harness'
+import type { AdminRoles, AdminUsers } from './admin-services'
+import type { PageElement } from './page-dom'
 
 const PASSWORD = 'Password1234'
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa']
@@ -38,11 +40,15 @@ describe('the Sites page in the admin', () => {
   let base: string
   let browser: Browser
 
-  async function createUser(email: string, language: string | null, grants: object[]) {
-    const roles = strapi.service('admin::role')
+  async function createUser(
+    email: string,
+    language: string | null,
+    grants: Parameters<AdminRoles['assignPermissions']>[1]
+  ) {
+    const roles = strapi.service('admin::role') as AdminRoles
     const role = await roles.create({ name: email, description: email })
     await roles.assignPermissions(role.id, grants)
-    await strapi.service('admin::user').create({
+    await (strapi.service('admin::user') as AdminUsers).create({
       email,
       firstname: 'Admin',
       lastname: 'Test',
@@ -207,7 +213,9 @@ describe('the Sites page in the admin', () => {
       rows(page)
         .nth(1)
         .getByText('default', { exact: true })
-        .evaluate((node) => node.ownerDocument.defaultView!.getComputedStyle(node).fontFamily)
+        .evaluate(
+          (node: PageElement) => node.ownerDocument.defaultView!.getComputedStyle(node).fontFamily
+        )
     ).resolves.toMatch(/monospace/)
     const landing = await cells(2)
     expect(landing.slice(0, 4)).toEqual([
@@ -253,7 +261,7 @@ describe('the Sites page in the admin', () => {
     await card(page, 'Landing').waitFor()
     await expect(card(page, 'Micelio').count()).resolves.toBe(0)
     await expect(
-      page.locator(':focus').evaluate((node) => [node.tagName, node.textContent])
+      page.locator(':focus').evaluate((node: PageElement) => [node.tagName, node.textContent])
     ).resolves.toEqual(['H2', 'Landing'])
     await expect(card(page, 'Landing').getByLabel(/^Name/).inputValue()).resolves.toBe('Landing')
     await expect(card(page, 'Landing').getByLabel(/^Slug/).inputValue()).resolves.toBe('landing')
@@ -395,10 +403,14 @@ describe('the Sites page in the admin', () => {
       .getByRole('heading', { name: 'Fixture profile' })
       .locator('xpath=ancestor::section[1]')
     await expect(
-      box.evaluate((node) => node.ownerDocument.defaultView!.getComputedStyle(node).backgroundColor)
+      box.evaluate(
+        (node: PageElement) =>
+          node.ownerDocument.defaultView!.getComputedStyle(node).backgroundColor
+      )
     ).resolves.not.toBe(
       await micelio.evaluate(
-        (node) => node.ownerDocument.defaultView!.getComputedStyle(node).backgroundColor
+        (node: PageElement) =>
+          node.ownerDocument.defaultView!.getComputedStyle(node).backgroundColor
       )
     )
     // Nothing is outside a card: the panel is not a card of its own after the core's.

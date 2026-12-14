@@ -7,6 +7,8 @@ import { PREVIEW_PERMISSION } from '../../server/src/constants/preview'
 import { SITE_UID } from '../../server/src/constants/site'
 import { cleanupStrapi, setupStrapi } from '../strapi/harness'
 import { startPreviewSite, type PreviewSite } from '../strapi/preview-site'
+import type { AdminApiTokens, AdminRoles, AdminUsers } from './admin-services'
+import type { PageElement } from './page-dom'
 
 const LANDING = 'api::landing.landing'
 const SETTING = 'plugin::micelio.block-setting'
@@ -41,7 +43,7 @@ describe('the Block catalogue page in the admin', () => {
   const contexts: BrowserContext[] = []
 
   async function createUser(email: string, roleId: number, preferedLanguage: string | null) {
-    await strapi.service('admin::user').create({
+    await (strapi.service('admin::user') as AdminUsers).create({
       email,
       firstname: 'Admin',
       lastname: 'Test',
@@ -98,12 +100,12 @@ describe('the Block catalogue page in the admin', () => {
     const sites = strapi.documents(SITE_UID)
     const defaultSite = (await sites.findFirst()) as { documentId: string }
     await sites.update({ documentId: defaultSite.documentId, data: { url: site.origin } as never })
-    const apiToken = (await strapi.service('admin::api-token').create({
+    const apiToken = await (strapi.service('admin::api-token') as AdminApiTokens).create({
       name: 'blocks-page-test',
       type: 'custom',
       lifespan: null,
       permissions: ['plugin::micelio.preview.exchange', 'plugin::micelio.preview.draft'],
-    })) as { accessKey: string }
+    })
     site.connect({ base, apiToken: apiToken.accessKey, adminOrigin: base })
     await strapi.documents(LANDING as UID.ContentType).create({
       locale: 'en',
@@ -117,7 +119,7 @@ describe('the Block catalogue page in the admin', () => {
       } as never,
     })
 
-    const roles = strapi.service('admin::role')
+    const roles = strapi.service('admin::role') as AdminRoles
     const superAdmin = (await strapi.db
       .query('admin::role')
       .findOne({ where: { code: 'strapi-super-admin' } })) as { id: number }
@@ -127,14 +129,12 @@ describe('the Block catalogue page in the admin', () => {
     await createUser('admin-refusals@example.com', superAdmin.id, null)
     await createUser('admin-modules@example.com', superAdmin.id, null)
     await createUser('admin-modules-es@example.com', superAdmin.id, 'es')
-    const reader = (await roles.create({ name: 'Blocks reader', code: 'blocks-reader' })) as {
-      id: number
-    }
+    const reader = await roles.create({ name: 'Blocks reader', code: 'blocks-reader' })
     await roles.addPermissions(reader.id, [
       { action: 'plugin::micelio.blocks.read', subject: null, conditions: [], properties: {} },
     ])
     await createUser('reader@example.com', reader.id, null)
-    const measurer = (await roles.create({ name: 'Measurer', code: 'measurer' })) as { id: number }
+    const measurer = await roles.create({ name: 'Measurer', code: 'measurer' })
     await roles.addPermissions(measurer.id, [
       { action: 'plugin::micelio.blocks.read', subject: null, conditions: [], properties: {} },
       { action: PREVIEW_PERMISSION, subject: null, conditions: [], properties: {} },
@@ -182,7 +182,9 @@ describe('the Block catalogue page in the admin', () => {
       .getByRole('button', { name: 'Feature grid' })
       .click()
     await page.getByTestId('block-drawer').getByLabel('English').fill('Not saved yet')
-    await switchOf(page, 'hero').evaluate((element) => element.setAttribute('data-mark', 'same'))
+    await switchOf(page, 'hero').evaluate((element: PageElement) =>
+      element.setAttribute('data-mark', 'same')
+    )
     await switchOf(page, 'hero').focus()
     await page.keyboard.press('Space')
     await that(page.getByTestId('block-counts')).toHaveText('1 disabled on default · 19 enabled')

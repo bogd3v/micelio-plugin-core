@@ -3,6 +3,7 @@ import AxeBuilder from '@axe-core/playwright'
 import type { Locator, Page } from 'playwright'
 import { SITE_UID } from '../../server/src/constants/site'
 import { BROCHURE_UID, WCAG_TAGS, eventually, useBuilderSession } from './builder-session'
+import type { TransitionsService } from '../../server/src/services/transitions'
 
 // An editorial page with page settings, a `seo` component and a hero (test/strapi/app/src/api/leaflet/).
 const LEAFLET_UID = 'api::leaflet.leaflet'
@@ -93,7 +94,7 @@ describe('the SEO and social tab of the page settings in the builder', () => {
     const image = (await seoOf(documentId))?.metaImage
     expect(image).toMatchObject({ width: 1200, height: 630, alternativeText: TITLE })
     expect(session.site.cardRequests.slice(before)).toEqual([
-      { uid: LEAFLET_UID, documentId, grant: expect.any(String) },
+      { uid: LEAFLET_UID, documentId, grant: expect.any(String) as unknown },
     ])
     await textOf(drawer(page).getByTestId('seo-image-caption')).toContain('1200×630')
     await shown(drawer(page).getByText('Social image present, 1200×630'))
@@ -227,9 +228,9 @@ describe('the SEO and social tab of the page settings in the builder', () => {
       locale: 'en',
       data: { seo: { metaTitle: TITLE, metaDescription: BODY, metaImage: file.id } },
     } as never)
-    const scheduled = (await session.strapi
+    const scheduled = await session.strapi
       .plugin('micelio')
-      .service('transitions')
+      .service<TransitionsService>('transitions')
       .perform({
         uid: LEAFLET_UID,
         documentId,
@@ -237,7 +238,7 @@ describe('the SEO and social tab of the page settings in the builder', () => {
         to: 'scheduled',
         publishAt: new Date(Date.now() + 86_400_000).toISOString(),
         actor: { kind: 'user', id: 1, roles: ['strapi-super-admin'] },
-      })) as { to: string }
+      })
     expect(scheduled.to).toBe('scheduled')
     await session.strapi.db.query('shared.seo').update({
       where: { id: (await seoOf(documentId))?.id },
