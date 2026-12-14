@@ -12,6 +12,9 @@ import { STATUS_READ_PERMISSION } from '../../server/src/constants/status'
 import { startFrontend, type FrontendStub } from '../strapi/frontend'
 import { cleanupStrapi, setupStrapi } from '../strapi/harness'
 import { elementAt } from '../element'
+import type { HostCheckService } from '../../server/src/services/host-check'
+import type { AdminRoles, AdminUsers } from './admin-services'
+import type { PageElement } from './page-dom'
 
 const EMAIL = 'admin@example.com'
 // A second super admin whose interface language is Spanish: Strapi 5.59 switches the admin to the
@@ -45,7 +48,7 @@ async function openStatusPage(browser: Browser, base: string, email: string): Pr
  * `text-transform`.
  */
 async function textOf(page: Page): Promise<string> {
-  return page.getByRole('main').evaluate((main) => {
+  return page.getByRole('main').evaluate((main: PageElement) => {
     // 4 is `NodeFilter.SHOW_TEXT`; this file is type-checked without the DOM globals.
     const walker = main.ownerDocument.createTreeWalker(main, 4)
     const lines: string[] = []
@@ -81,6 +84,9 @@ type HostCheckBody = {
   results: { id: string; status: string; required: boolean; fix?: string }[]
 }
 
+/** What the suite changes of the answer of `GET /micelio/status`; the rest passes through. */
+type HostCheckAnswer = { data: { hostCheck: HostCheckBody } }
+
 /**
  * Opens the status page with the answer of `GET /micelio/status` changed by `change`.
  *
@@ -101,7 +107,7 @@ async function openChanged(
   const own = await context.newPage()
   await own.route('**/micelio/status', async (route) => {
     const response = await route.fetch()
-    const body = await response.json()
+    const body = (await response.json()) as HostCheckAnswer
     change(body.data.hostCheck)
     await route.fulfill({ response, json: body })
   })
@@ -163,7 +169,7 @@ describe('the status page in the admin', () => {
       })
     }
     // Again, now that the sites have a frontend: the boot's run saw none.
-    await strapi.plugin('micelio').service('hostCheck').run()
+    await strapi.plugin('micelio').service<HostCheckService>('hostCheck').run()
     frontend = await startFrontend(`${packageJson.micelio}.3`, Number(new URL(blogOrigin).port))
     const superAdmin = (await strapi.db.query('admin::role').findOne({
       where: { code: 'strapi-super-admin' },
@@ -171,8 +177,8 @@ describe('the status page in the admin', () => {
     for (const [email, preferedLanguage] of [
       [EMAIL, null],
       [SPANISH_EMAIL, 'es'],
-    ]) {
-      await strapi.service('admin::user').create({
+    ] as const) {
+      await (strapi.service('admin::user') as AdminUsers).create({
         email,
         firstname: 'Admin',
         lastname: 'Test',
@@ -183,17 +189,15 @@ describe('the status page in the admin', () => {
       })
     }
 
-    const roles = strapi.service('admin::role')
-    const statusOnly = (await roles.create({
+    const roles = strapi.service('admin::role') as AdminRoles
+    const statusOnly = await roles.create({
       name: 'Status only',
       description: 'Status only',
-    })) as {
-      id: number
-    }
+    })
     await roles.assignPermissions(statusOnly.id, [
       { action: STATUS_READ_PERMISSION, subject: null, properties: {}, conditions: [] },
     ])
-    await strapi.service('admin::user').create({
+    await (strapi.service('admin::user') as AdminUsers).create({
       email: STATUS_ONLY_EMAIL,
       firstname: 'Status',
       lastname: 'Only',
@@ -363,7 +367,7 @@ describe('the status page in the admin', () => {
       const own = await context.newPage()
       await own.route('**/micelio/status', async (route) => {
         const response = await route.fetch()
-        const body = await response.json()
+        const body = (await response.json()) as HostCheckAnswer
         change(body.data.hostCheck.results)
         await route.fulfill({ response, json: body })
       })
@@ -400,7 +404,8 @@ describe('the status page in the admin', () => {
         .filter({ hasText: 'Node version' })
         .getByText('Fail', { exact: true })
         .evaluate(
-          (element) => element.ownerDocument.defaultView!.getComputedStyle(element).textTransform
+          (element: PageElement) =>
+            element.ownerDocument.defaultView!.getComputedStyle(element).textTransform
         )
     ).resolves.toBe('none')
     const section = mixed.locator('section').filter({
@@ -468,7 +473,7 @@ describe('the status page in the admin', () => {
   it('colours the dot of each pill and of the count badge by its result, with bold text', async () => {
     /** The dot before the word `word` in `scope`, and the weight of the word. */
     const pillOf = (scope: Page | ReturnType<Page['getByRole']>, word: string) =>
-      scope.getByText(word, { exact: true }).evaluate((text) => {
+      scope.getByText(word, { exact: true }).evaluate((text: PageElement) => {
         const view = text.ownerDocument.defaultView!
         const dot = text.previousElementSibling!
         return {
@@ -530,7 +535,7 @@ describe('the status page in the admin', () => {
       const own = await openChanged(browser, base, await session(), () => {})
       const cards = own.getByRole('list', { name: 'Summary' }).getByRole('listitem')
       await expect(cards.count()).resolves.toBe(4)
-      const measures = await cards.evaluateAll((items) =>
+      const measures = await cards.evaluateAll((items: PageElement[]) =>
         items.map((item) => {
           const view = item.ownerDocument.defaultView!
           const lines = [...item.querySelectorAll('dd')].map((line) => {
@@ -585,7 +590,7 @@ describe('the status page in the admin', () => {
         .getByText(/^(healthy|not available)$/)
       const shown = {
         text: await health.textContent(),
-        ...(await health.evaluate((text) => {
+        ...(await health.evaluate((text: PageElement) => {
           const dot = text.previousElementSibling!
           return {
             colour: text.ownerDocument.defaultView!.getComputedStyle(dot).backgroundColor,
@@ -621,7 +626,7 @@ describe('the status page in the admin', () => {
     const weights = await page
       .getByRole('main')
       .getByRole('heading', { level: 2 })
-      .evaluateAll((titles) =>
+      .evaluateAll((titles: PageElement[]) =>
         titles.map((title) => ({
           title: title.textContent,
           weight: title.ownerDocument.defaultView!.getComputedStyle(title).fontWeight,
@@ -652,7 +657,7 @@ describe('the status page in the admin', () => {
     const section = own.locator('section').filter({
       has: own.getByRole('heading', { name: 'Host check' }),
     })
-    const edges = await section.evaluate((card) => {
+    const edges = await section.evaluate((card: PageElement) => {
       const left = (element: Box | null) => element!.getBoundingClientRect().left
       const right = (element: Box | null) => element!.getBoundingClientRect().right
       const rows = [...card.querySelectorAll('tr')]
@@ -766,7 +771,7 @@ describe('the status page in the admin', () => {
     const names = await section
       .getByRole('row')
       .locator('td:first-child > div > :first-child')
-      .evaluateAll((cells) =>
+      .evaluateAll((cells: PageElement[]) =>
         cells.map((cell) => ({
           name: cell.textContent,
           weight: cell.ownerDocument.defaultView!.getComputedStyle(cell).fontWeight,
@@ -781,7 +786,7 @@ describe('the status page in the admin', () => {
       has: page.getByRole('heading', { name: 'Host check' }),
     })
     const read = (locator: ReturnType<Page['locator']>) =>
-      locator.evaluateAll((labels) =>
+      locator.evaluateAll((labels: PageElement[]) =>
         labels.map((label) => {
           const style = label.ownerDocument.defaultView!.getComputedStyle(label)
           return {

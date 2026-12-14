@@ -6,6 +6,9 @@ import { chromium, type Browser, type Page } from 'playwright'
 import packageJson from '../../package.json'
 import { SITE_UID } from '../../server/src/constants/site'
 import { cleanupStrapi, setupStrapi } from '../strapi/harness'
+import type { TransitionsService } from '../../server/src/services/transitions'
+import type { AdminRole, AdminRoles, AdminUsers } from './admin-services'
+import type { PageElement } from './page-dom'
 
 const PLUGIN_VERSION = packageJson.version
 const PASSWORD = 'Password1234'
@@ -21,13 +24,15 @@ describe('the sub-navigation in the admin', () => {
   let browser: Browser
 
   async function createUser(email: string, language: string | null, actions: string[] | 'super') {
-    const roles = strapi.service('admin::role')
+    const roles = strapi.service('admin::role') as AdminRoles
     const role =
       actions === 'super'
-        ? await strapi.db.query('admin::role').findOne({ where: { code: 'strapi-super-admin' } })
+        ? ((await strapi.db
+            .query('admin::role')
+            .findOne({ where: { code: 'strapi-super-admin' } })) as AdminRole)
         : await roles.create({ name: email, description: email })
     if (actions !== 'super') await roles.assignPermissions(role.id, actions.map(action))
-    await strapi.service('admin::user').create({
+    await (strapi.service('admin::user') as AdminUsers).create({
       email,
       firstname: 'Admin',
       lastname: 'Test',
@@ -53,7 +58,7 @@ describe('the sub-navigation in the admin', () => {
     })
     await strapi
       .plugin('micelio')
-      .service('transitions')
+      .service<TransitionsService>('transitions')
       .perform({
         uid: BROCHURE,
         documentId: created.documentId,
@@ -146,12 +151,12 @@ describe('the sub-navigation in the admin', () => {
     expect(versionBox!.y).toBeGreaterThanOrEqual(titleBox!.y + titleBox!.height)
     // The rule under the header is neutral150 (rgb(234, 234, 239)), and ours alone.
     await expect(
-      title.evaluate((heading) => {
+      title.evaluate((heading: PageElement) => {
         const view = heading.ownerDocument.defaultView!
         const header = heading.parentElement!
         return {
           rule: view.getComputedStyle(header).borderBottom,
-          colour: view.getComputedStyle(heading.nextElementSibling).color,
+          colour: view.getComputedStyle(heading.nextElementSibling!).color,
         }
       })
     ).resolves.toEqual({ rule: '1px solid rgb(234, 234, 239)', colour: 'rgb(102, 102, 135)' })
@@ -188,7 +193,7 @@ describe('the sub-navigation in the admin', () => {
     const nav = page.getByRole('navigation', { name: 'Micelio sections' })
     await nav.getByRole('link', { name: 'Status' }).waitFor()
     const measure = (name: string) =>
-      nav.getByRole('link', { name }).evaluate((link) => {
+      nav.getByRole('link', { name }).evaluate((link: PageElement) => {
         const view = link.ownerDocument.defaultView!
         const navigation = link.closest('nav')!
         const inner = link.firstElementChild!
@@ -225,14 +230,16 @@ describe('the sub-navigation in the admin', () => {
       fills: true,
     })
     // The divider runs from the text's left edge to the same inset on the right.
-    const rule = await nav.getByRole('link', { name: 'About Micelio' }).evaluate((link) => {
-      let node = link.parentElement!
-      while (node.ownerDocument.defaultView!.getComputedStyle(node).borderTopWidth !== '1px')
-        node = node.parentElement!
-      const edge = link.closest('nav')!.getBoundingClientRect()
-      const box = node.getBoundingClientRect()
-      return { left: box.left - edge.left, right: edge.right - 1 - box.right }
-    })
+    const rule = await nav
+      .getByRole('link', { name: 'About Micelio' })
+      .evaluate((link: PageElement) => {
+        let node = link.parentElement!
+        while (node.ownerDocument.defaultView!.getComputedStyle(node).borderTopWidth !== '1px')
+          node = node.parentElement!
+        const edge = link.closest('nav')!.getBoundingClientRect()
+        const box = node.getBoundingClientRect()
+        return { left: box.left - edge.left, right: edge.right - 1 - box.right }
+      })
     expect(rule).toEqual({ left: 20, right: 20 })
   })
 
@@ -255,7 +262,7 @@ describe('the sub-navigation in the admin', () => {
     await nav.getByRole('link', { name: 'Sites' }).waitFor()
     // The links of the group Status is in: the first ancestor of the link that holds more than one.
     // Found by the group, not by its label, which #176 renamed.
-    const group = await nav.getByRole('link', { name: 'Status' }).evaluate((link) => {
+    const group = await nav.getByRole('link', { name: 'Status' }).evaluate((link: PageElement) => {
       let node = link.parentElement
       while (node && node.tagName !== 'NAV' && node.querySelectorAll('a').length < 2) {
         node = node.parentElement
@@ -279,7 +286,7 @@ describe('the sub-navigation in the admin', () => {
     // The About item sits under a rule that no other item has.
     const about = nav.getByRole('link', { name: 'About Micelio' })
     const ruleAbove = (name: string) =>
-      nav.getByRole('link', { name }).evaluate((link) => {
+      nav.getByRole('link', { name }).evaluate((link: PageElement) => {
         const view = link.ownerDocument.defaultView!
         for (
           let node = link.parentElement;
@@ -302,7 +309,7 @@ describe('the sub-navigation in the admin', () => {
     const nav = page.getByRole('navigation', { name: 'Micelio sections' })
     // The bar is drawn after the link's content: 3px wide, on its right edge, in the primary colour.
     const barOf = (name: string) =>
-      nav.getByRole('link', { name }).evaluate((link) => {
+      nav.getByRole('link', { name }).evaluate((link: PageElement) => {
         const style = link.ownerDocument.defaultView!.getComputedStyle(link, '::after')
         return style.content === 'none'
           ? null
@@ -336,7 +343,9 @@ describe('the sub-navigation in the admin', () => {
       .poll(() =>
         entry
           .locator('svg path')
-          .evaluate((path) => path.ownerDocument.defaultView!.getComputedStyle(path).fill)
+          .evaluate(
+            (path: PageElement) => path.ownerDocument.defaultView!.getComputedStyle(path).fill
+          )
       )
       .toBe('none')
   })
@@ -384,13 +393,14 @@ describe('the sub-navigation in the admin', () => {
       await page.keyboard.press('Tab')
       const link = nav.getByRole('link', { name })
       await expect(
-        link.evaluate((element) => element === element.ownerDocument.activeElement),
+        link.evaluate((element: PageElement) => element === element.ownerDocument.activeElement),
         name
       ).resolves.toBe(true)
       // The focus is visible: the design system outlines the focused item.
       await expect(
         link.evaluate(
-          (element) => element.ownerDocument.defaultView!.getComputedStyle(element).outlineStyle
+          (element: PageElement) =>
+            element.ownerDocument.defaultView!.getComputedStyle(element).outlineStyle
         ),
         name
       ).resolves.not.toBe('none')
