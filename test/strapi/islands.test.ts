@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { AddressInfo } from 'node:net'
 import type { Core, UID } from '@strapi/strapi'
 import { cleanupStrapi, setupStrapi } from './harness'
+import { adminService, micelioService } from './services'
 
 const SHOWCASE = 'api::showcase.showcase' as UID.ContentType
 const PASSWORD = 'Password1234'
@@ -35,7 +36,7 @@ describe('the islands, at save and at send to review', () => {
     const role = (await strapi.db.query('admin::role').findOne({
       where: { code: 'strapi-super-admin' },
     })) as { id: number }
-    await strapi.service('admin::user').create({
+    await adminService(strapi, 'admin::user').create({
       email: 'islands@example.com',
       firstname: 'Islands',
       lastname: 'Test',
@@ -50,14 +51,17 @@ describe('the islands, at save and at send to review', () => {
     })
     adminToken = ((await login.json()) as { data: { token: string } }).data.token
     apiToken = (
-      (await strapi.service('admin::api-token').create({
+      (await adminService(strapi, 'admin::api-token').create({
         name: 'islands',
         type: 'full-access',
         lifespan: null,
       })) as { accessKey: string }
     ).accessKey
-    siteDocumentId = (await strapi.db.query('plugin::micelio.site').findOne({ where: {} }))
-      .documentId as string
+    siteDocumentId = (
+      (await strapi.db.query('plugin::micelio.site').findOne({ where: {} })) as {
+        documentId: string
+      }
+    ).documentId
   })
 
   afterAll(async () => {
@@ -209,16 +213,13 @@ describe('the islands, at save and at send to review', () => {
       populate: { sections: { on: { [SCENE]: { populate: ['poster'] } } } },
     } as never)) as unknown as { sections: { poster: unknown }[] }
     expect(emptied.sections[0]!.poster).toBeNull()
-    await strapi
-      .plugin('micelio')
-      .service('transitions')
-      .perform({
-        uid: SHOWCASE,
-        documentId,
-        locale: 'en',
-        to: 'published',
-        actor: { kind: 'system' },
-      })
+    await micelioService(strapi, 'transitions').perform({
+      uid: SHOWCASE,
+      documentId,
+      locale: 'en',
+      to: 'published',
+      actor: { kind: 'system' },
+    })
     expect(await stateOf(documentId)).toBe('published')
   })
 

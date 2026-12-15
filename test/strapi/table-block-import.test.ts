@@ -4,6 +4,7 @@ import type { Core, UID } from '@strapi/strapi'
 import { SITE_UID } from '../../server/src/constants/site'
 import { cleanupStrapi, setupStrapi } from './harness'
 import { exportArchive, rewrite, tar, untar, type ContentFile } from './site-archive'
+import { micelioService } from './services'
 
 const SNIPPET = 'api::snippet.snippet' as UID.ContentType
 
@@ -13,7 +14,7 @@ describe('the rows of a table block, in an import', () => {
   let strapi: Core.Strapi
   let exported: Map<string, Buffer>
 
-  const service = () => strapi.plugin('micelio').service('siteExport')
+  const service = () => micelioService(strapi, 'siteExport')
 
   const withRows = (rows: unknown[]): Buffer => {
     const files = new Map(exported)

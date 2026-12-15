@@ -348,7 +348,9 @@ describe(
         uid: IMAGE,
         settings: { pageSize: 30 },
       })
-      const metadatas = JSON.parse((await stored(ARTICLE))!.value).metadatas
+      const metadatas = (
+        JSON.parse((await stored(ARTICLE))!.value) as { metadatas: Record<string, unknown> }
+      ).metadatas
       expect(
         Object.fromEntries(
           Object.entries(metadatas).map(([name, meta]) => [

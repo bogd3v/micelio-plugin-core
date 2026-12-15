@@ -12,6 +12,7 @@ import type {
 import { closedOrigin } from './frontend'
 import { cleanupStrapi, setupStrapi } from './harness'
 import { newThemeBehaviour, startThemeSite, type ThemeSite } from './theme-site'
+import { adminService } from './services'
 
 const PASSWORD = 'Password1234'
 
@@ -42,7 +43,7 @@ describe('the themes routes', () => {
     // The two write routes allow five changes a minute per admin user: a test starts with a new one.
     const email = role === 'strapi-editor' ? `${role}@example.com` : `admin-${admins}@example.com`
     if (role === 'strapi-super-admin') superAdminEmail = email
-    await strapi.service('admin::user').create({
+    await adminService(strapi, 'admin::user').create({
       email,
       firstname: role,
       lastname: 'Test',
@@ -356,7 +357,7 @@ describe('the themes routes', () => {
     expect(response.status).toBe(200)
     // One line of the log, with the user's id and no name or email.
     const lines = info.mock.calls
-      .map(([line]) => String(line))
+      .map(([line]) => String(line as unknown))
       .filter((line) => line.includes('theme'))
     info.mockRestore()
     expect(lines).toHaveLength(1)
@@ -534,7 +535,7 @@ describe('the themes routes', () => {
     expect(await pinOf('default')).toEqual({ themeId: null, themeVersion: null, themeDigest: null })
     expect(await logRows()).toEqual([])
     // The permission is registered, for a role to be given it in Settings → Roles; the super admin has it.
-    const actions = strapi.service('admin::permission').actionProvider.values() as {
+    const actions = adminService(strapi, 'admin::permission').actionProvider.values() as {
       actionId: string
     }[]
     expect(actions.map(({ actionId }) => actionId)).toContain(THEMES_MANAGE_PERMISSION)
@@ -595,7 +596,7 @@ describe('the themes routes', () => {
     const info = vi.spyOn(strapi.log, 'info')
     const response = await call('/micelio/themes/add', { id: 'sendero', version: '2.1.0' })
     const lines = info.mock.calls
-      .map(([line]) => String(line))
+      .map(([line]) => String(line as unknown))
       .filter((line) => line.includes('theme'))
     info.mockRestore()
     expect(response.status).toBe(200)
@@ -725,7 +726,7 @@ describe('the themes routes', () => {
     const sendero = registryPin('sendero')
     await setPin('default', { installed: [sendero] })
     const rows = (await logRows()).length
-    const { accessKey } = (await strapi.service('admin::api-token').create({
+    const { accessKey } = (await adminService(strapi, 'admin::api-token').create({
       name: 'full',
       type: 'full-access',
       lifespan: null,
@@ -800,7 +801,7 @@ describe('the themes routes', () => {
     const created: { id: number }[] = []
     for (const action of ['read', 'update']) {
       created.push(
-        await strapi.db.query('admin::permission').create({
+        (await strapi.db.query('admin::permission').create({
           data: {
             action: `plugin::content-manager.explorer.${action}`,
             subject: SITE_UID,
@@ -809,7 +810,7 @@ describe('the themes routes', () => {
             actionParameters: {},
             role: role.id,
           },
-        })
+        })) as { id: number }
       )
     }
     const save = (data: Record<string, unknown>) =>
@@ -981,7 +982,7 @@ describe('the themes routes', () => {
         ],
       })
     ).json()) as { data: { accessKey: string } }
-    const contentToken = (await strapi.service('admin::api-token').create({
+    const contentToken = (await adminService(strapi, 'admin::api-token').create({
       name: 'themes-full',
       type: 'full-access',
       lifespan: null,
@@ -1017,10 +1018,10 @@ describe('the themes routes', () => {
 
     // A Super Admin (who owns the admin token, and whose count its requests did not use), and a role that
     // was given the permission.
-    const role = (await strapi.service('admin::role').create({
+    const role = await adminService(strapi, 'admin::role').create({
       name: 'Theme keeper',
       description: 'Holds the themes permission alone',
-    })) as { id: number }
+    })
     await strapi.db.query('admin::permission').create({
       data: {
         action: THEMES_MANAGE_PERMISSION,
@@ -1032,7 +1033,7 @@ describe('the themes routes', () => {
       },
     })
     const keeper = { email: 'theme-keeper@example.com', password: PASSWORD }
-    await strapi.service('admin::user').create({
+    await adminService(strapi, 'admin::user').create({
       ...keeper,
       firstname: 'Theme',
       lastname: 'Keeper',

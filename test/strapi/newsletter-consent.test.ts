@@ -21,8 +21,11 @@ describe('the consent text of a newsletter, at save', () => {
 
   beforeAll(async () => {
     strapi = await setupStrapi()
-    siteDocumentId = (await strapi.db.query('plugin::micelio.site').findOne({ where: {} }))
-      .documentId as string
+    siteDocumentId = (
+      (await strapi.db.query('plugin::micelio.site').findOne({ where: {} })) as {
+        documentId: string
+      }
+    ).documentId
   })
 
   afterAll(async () => {

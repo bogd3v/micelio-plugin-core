@@ -52,7 +52,7 @@ function measure(): Record<string, { x: { css: number; js: number } }> {
     [SCRIPT, '--build', `x=${dir}`, '--islands', `x=${islands}`],
     { encoding: 'utf8' }
   )
-  return JSON.parse(out).byTheme
+  return (JSON.parse(out) as { byTheme: ReturnType<typeof measure> }).byTheme
 }
 
 describe('the measuring script of the block costs', () => {

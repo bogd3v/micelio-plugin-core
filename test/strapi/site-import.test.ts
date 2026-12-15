@@ -19,6 +19,7 @@ import {
   type FixtureSite,
   type Manifest,
 } from './site-archive'
+import { adminService, localesService, micelioService } from './services'
 
 const TYPES = [STORY, LABEL, NOTE, GUEST, SITE_UID as UID.ContentType, 'plugin::upload.file']
 
@@ -40,10 +41,7 @@ describe('the site importer', () => {
   let exported: Map<string, Buffer>
 
   function importArchive(body: Buffer, request: object = {}): Promise<ImportReport> {
-    return strapi
-      .plugin('micelio')
-      .service('siteExport')
-      .import(Readable.from([body]), request) as Promise<ImportReport>
+    return micelioService(strapi, 'siteExport').import(Readable.from([body]), request)
   }
 
   /** Every row of the types an import writes, with the time it was last written. */
@@ -91,7 +89,7 @@ describe('the site importer', () => {
         code: 'exportLocaleMissing',
       })
       expect(await snapshot()).toEqual(before)
-      await strapi.plugin('i18n').service('locales').create({ code: 'es', name: 'Spanish (es)' })
+      await localesService(strapi).create({ code: 'es', name: 'Spanish (es)' })
     })
 
     it("refuses an archive whose site's slug another site has", async () => {
@@ -233,7 +231,7 @@ describe('the site importer', () => {
 
     it('answers the same entries on the content API, with the same documentIds', async () => {
       const { port } = strapi.server.httpServer.address() as AddressInfo
-      const { accessKey } = (await strapi.service('admin::api-token').create({
+      const { accessKey } = (await adminService(strapi, 'admin::api-token').create({
         name: 'import-suite',
         type: 'read-only',
         lifespan: null,

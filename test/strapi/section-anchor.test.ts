@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { AddressInfo } from 'node:net'
 import type { Core, UID } from '@strapi/strapi'
 import { cleanupStrapi, setupStrapi } from './harness'
+import { adminService } from './services'
 
 const SHOWCASE = 'api::showcase.showcase' as UID.ContentType
 
@@ -30,14 +31,17 @@ describe('the anchor of a section, at save', () => {
     const { port } = strapi.server.httpServer.address() as AddressInfo
     base = `http://127.0.0.1:${port}`
     apiToken = (
-      (await strapi.service('admin::api-token').create({
+      (await adminService(strapi, 'admin::api-token').create({
         name: 'section-anchor',
         type: 'full-access',
         lifespan: null,
       })) as { accessKey: string }
     ).accessKey
-    siteDocumentId = (await strapi.db.query('plugin::micelio.site').findOne({ where: {} }))
-      .documentId as string
+    siteDocumentId = (
+      (await strapi.db.query('plugin::micelio.site').findOne({ where: {} })) as {
+        documentId: string
+      }
+    ).documentId
   })
 
   afterAll(async () => {

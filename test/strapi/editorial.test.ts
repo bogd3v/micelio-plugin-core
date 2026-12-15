@@ -4,6 +4,7 @@ import type { Core, UID } from '@strapi/strapi'
 import type { EditorialState } from '../../server/src/constants/editorial'
 import { SITE_UID } from '../../server/src/constants/site'
 import { cleanupStrapi, setupStrapi } from './harness'
+import { adminService, localesService } from './services'
 
 // A fixture type made with `withSiteScope` and `withEditorial` (test/strapi/app/src/api/article/).
 const ARTICLE_UID = 'api::article.article' as UID.ContentType
@@ -32,14 +33,14 @@ describe('editorial transitions', () => {
       id: number
     }
     const email = `${role}@example.com`
-    const user = (await strapi.service('admin::user').create({
+    const user = await adminService(strapi, 'admin::user').create({
       email,
       firstname: role,
       lastname: 'Test',
       password: PASSWORD,
       roles: [roleRow.id],
       isActive: true,
-    })) as { id: number }
+    })
     userIds[role] = user.id
     const response = await fetch(`${base}/admin/login`, {
       method: 'POST',
@@ -107,7 +108,7 @@ describe('editorial transitions', () => {
     // Before the first request: creating a locale rewrites the super admin's permissions and holds
     // the event loop, and under load a keep-alive connection opened before it is reset
     // (docs/architecture/structure.md, "Tests").
-    await strapi.plugin('i18n').service('locales').create({ code: 'es', name: 'Spanish (es)' })
+    await localesService(strapi).create({ code: 'es', name: 'Spanish (es)' })
     const { port } = strapi.server.httpServer.address() as AddressInfo
     base = `http://127.0.0.1:${port}`
     site = (await strapi.documents(SITE_UID as UID.ContentType).findFirst({}))!.documentId
@@ -263,7 +264,7 @@ describe('editorial transitions', () => {
     }
 
     async function readToken(): Promise<string> {
-      const created = (await strapi.service('admin::api-token').create({
+      const created = (await adminService(strapi, 'admin::api-token').create({
         name: `republish-${Date.now()}`,
         type: 'read-only',
         lifespan: null,
@@ -516,7 +517,7 @@ describe('editorial transitions', () => {
 
   it('keeps the admin users out of the content API', async () => {
     const documentId = await articleIn('published')
-    const token = (await strapi.service('admin::api-token').create({
+    const token = (await adminService(strapi, 'admin::api-token').create({
       name: 'editorial-test',
       type: 'read-only',
       lifespan: null,

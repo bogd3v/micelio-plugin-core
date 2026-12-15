@@ -4,6 +4,7 @@ import type { Core, UID } from '@strapi/strapi'
 import { REUSABLE_BLOCK_UID } from '../../server/src/constants/reusable-blocks'
 import { SITE_UID } from '../../server/src/constants/site'
 import { cleanupStrapi, setupStrapi } from './harness'
+import { adminService } from './services'
 
 // The page fixture (test/strapi/app/src/api/page/) references reusable blocks through its
 // `section.reusable` component; it is the one type of the test app that does.
@@ -28,10 +29,12 @@ describe('the pages that show a reusable block', () => {
   const tokens: Record<string, string> = {}
 
   async function createUser(email: string, subjects: string[] | 'super'): Promise<void> {
-    const roles = strapi.service('admin::role')
+    const roles = adminService(strapi, 'admin::role')
     const role =
       subjects === 'super'
-        ? await strapi.db.query('admin::role').findOne({ where: { code: 'strapi-super-admin' } })
+        ? ((await strapi.db
+            .query('admin::role')
+            .findOne({ where: { code: 'strapi-super-admin' } })) as { id: number })
         : await roles.create({ name: email, description: email })
     if (subjects !== 'super') {
       await roles.assignPermissions(
@@ -39,7 +42,7 @@ describe('the pages that show a reusable block', () => {
         subjects.map((subject) => ({ action: READ, subject, properties: {}, conditions: [] }))
       )
     }
-    await strapi.service('admin::user').create({
+    await adminService(strapi, 'admin::user').create({
       email,
       firstname: 'Editor',
       lastname: email.split('@')[0],

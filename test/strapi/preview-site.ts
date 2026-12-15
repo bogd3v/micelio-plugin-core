@@ -325,7 +325,7 @@ export async function startPreviewSite(): Promise<PreviewSite> {
       if (url.searchParams.get('mode') === 'static') query.set('mode', 'static')
       response.writeHead(303, {
         'Set-Cookie': `${GRANT_COOKIE}=${data.grant}; Path=/; HttpOnly`,
-        Location: `/drafts/pages/${data.documentId}?${query}`,
+        Location: `/drafts/pages/${data.documentId}?${query.toString()}`,
       })
       response.end()
       return
@@ -352,7 +352,7 @@ export async function startPreviewSite(): Promise<PreviewSite> {
     if (locale) query.set('locale', locale)
     const cmsBase = cms.base
     const read = (extra: URLSearchParams) =>
-      fetch(`${cmsBase}/api/micelio/preview/draft?${extra}`, {
+      fetch(`${cmsBase}/api/micelio/preview/draft?${extra.toString()}`, {
         headers: { ...auth, 'X-Micelio-Preview-Grant': grant },
       })
     // The sections of the builder's landing, then of the page type (the media fields); a type whose zone
@@ -433,7 +433,7 @@ export async function startPreviewSite(): Promise<PreviewSite> {
       return
     }
     const read = await fetch(
-      `${target.base}/api/micelio/preview/draft?${new URLSearchParams({ documentId })}`,
+      `${target.base}/api/micelio/preview/draft?${new URLSearchParams({ documentId }).toString()}`,
       {
         headers: {
           Authorization: `Bearer ${target.apiToken}`,
@@ -462,13 +462,16 @@ export async function startPreviewSite(): Promise<PreviewSite> {
     response.end(JSON.stringify({ data: { theme: 'stub-theme', modes } }))
   }
 
-  const server = http.createServer(async (request, response) => {
+  async function serve(request: http.IncomingMessage, response: http.ServerResponse) {
     try {
       await handle(request, response)
     } catch {
       // A failing stub answers 500 so a test fails on the page, not on a hung request.
       response.writeHead(500).end()
     }
+  }
+  const server = http.createServer((request, response) => {
+    void serve(request, response)
   })
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
   const { port } = server.address() as AddressInfo

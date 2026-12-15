@@ -10,6 +10,7 @@ import { gunzipSync, gzipSync } from 'node:zlib'
 import type { Core, UID } from '@strapi/strapi'
 import { SITE_UID } from '../../server/src/constants/site'
 import { startWeightSite } from './weight-site'
+import { adminService, localesService, micelioService, uploadService } from './services'
 
 // The fixture types of test/strapi/app/src/api/: `story` (localised, editorial, with media, blocks,
 // a private, a password and a personal attribute), `label` (the inverse side of `story.labels`),
@@ -149,10 +150,10 @@ export async function exportArchive(strapi: Core.Strapi, request: object = {}): 
       done()
     },
   })
-  await strapi
-    .plugin('micelio')
-    .service('siteExport')
-    .export({ site: 'default', now: NOW, ...request }, output)
+  await micelioService(strapi, 'siteExport').export(
+    { site: 'default', now: NOW, ...request },
+    output
+  )
   return Buffer.concat(chunks)
 }
 
@@ -163,11 +164,11 @@ export async function exportArchive(strapi: Core.Strapi, request: object = {}): 
  */
 async function withFrontend(strapi: Core.Strapi, site: string, work: () => Promise<void>) {
   const { port } = strapi.server.httpServer.address() as AddressInfo
-  const token = (await strapi.service('admin::api-token').create({
+  const token = await adminService(strapi, 'admin::api-token').create({
     name: 'export-suite-frontend',
     type: 'full-access',
     lifespan: null,
-  })) as { id: number; accessKey: string }
+  })
   const slug = (await strapi.documents(SITE_UID as UID.ContentType).findOne({ documentId: site }))!
     .slug as string
   const frontend = await startWeightSite({
@@ -176,14 +177,14 @@ async function withFrontend(strapi: Core.Strapi, site: string, work: () => Promi
     siteSlug: slug,
   })
   const sites = strapi.documents(SITE_UID)
-  const before = (await sites.findOne({ documentId: site }))!.url ?? null
+  const before = (await sites.findOne({ documentId: site }))!.url as string | null
   await sites.update({ documentId: site, data: { url: frontend.origin } as never })
   try {
     await work()
   } finally {
     await sites.update({ documentId: site, data: { url: before } as never })
     await frontend.close()
-    await strapi.service('admin::api-token').revoke(token.id)
+    await adminService(strapi, 'admin::api-token').revoke(token.id)
   }
 }
 
@@ -196,21 +197,21 @@ export async function buildFixtureSite(strapi: Core.Strapi): Promise<FixtureSite
   const other = await strapi
     .documents(SITE_UID as UID.ContentType)
     .create({ data: { name: 'Other', slug: 'other', modules: {} } as never })
-  await strapi.plugin('i18n').service('locales').create({ code: 'es', name: 'Spanish (es)' })
+  await localesService(strapi).create({ code: 'es', name: 'Spanish (es)' })
   const role = (await strapi.db.query('admin::role').findOne({
     where: { code: 'strapi-super-admin' },
   })) as { id: number }
   const adminId = (
-    (await strapi.service('admin::user').create({
+    await adminService(strapi, 'admin::user').create({
       email: ADMIN_EMAIL,
       firstname: 'Exporter',
       lastname: 'Test',
       password: 'Password1234',
       roles: [role.id],
       isActive: true,
-    })) as { id: number }
+    })
   ).id
-  await strapi.service('admin::api-token').create({
+  await adminService(strapi, 'admin::api-token').create({
     name: 'export-suite',
     type: 'read-only',
     lifespan: null,
@@ -260,17 +261,14 @@ export async function buildFixtureSite(strapi: Core.Strapi): Promise<FixtureSite
   })
   const story = created.documentId
   await withFrontend(strapi, site, async () => {
-    for (const to of ['in_review', 'published']) {
-      await strapi
-        .plugin('micelio')
-        .service('transitions')
-        .perform({
-          uid: STORY,
-          documentId: story,
-          locale: 'en',
-          to,
-          actor: { kind: 'user', id: adminId, roles: ['strapi-super-admin'] },
-        })
+    for (const to of ['in_review', 'published'] as const) {
+      await micelioService(strapi, 'transitions').perform({
+        uid: STORY,
+        documentId: story,
+        locale: 'en',
+        to,
+        actor: { kind: 'user', id: adminId, roles: ['strapi-super-admin'] },
+      })
     }
   })
   await strapi
@@ -291,12 +289,9 @@ export async function buildFixtureSite(strapi: Core.Strapi): Promise<FixtureSite
 async function upload(strapi: Core.Strapi, name: string, bytes: Buffer): Promise<number> {
   const filepath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'micelio-export-')), name)
   fs.writeFileSync(filepath, bytes)
-  const [file] = (await strapi
-    .plugin('upload')
-    .service('upload')
-    .upload({
-      data: { fileInfo: { name, alternativeText: `Alt of ${name}` } },
-      files: { filepath, originalFilename: name, mimetype: 'image/png', size: bytes.length },
-    })) as { id: number }[]
+  const [file] = (await uploadService(strapi).upload({
+    data: { fileInfo: { name, alternativeText: `Alt of ${name}` } },
+    files: { filepath, originalFilename: name, mimetype: 'image/png', size: bytes.length },
+  })) as { id: number }[]
   return file!.id
 }

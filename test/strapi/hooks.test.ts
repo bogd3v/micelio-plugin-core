@@ -7,6 +7,7 @@ import type { TransitionsService } from '../../server/src/services/transitions'
 import type { HookName, MicelioHooks } from '../../server/src/types/hooks'
 import { cleanupStrapi, setupStrapi } from './harness'
 import { withoutUndefined } from '../../server/src/utils/without-undefined'
+import { adminService } from './services'
 
 // A fixture type made with `withSiteScope` and `withEditorial` (test/strapi/app/src/api/article/).
 const ARTICLE_UID = 'api::article.article' as UID.ContentType
@@ -44,13 +45,13 @@ describe('the hooks API', () => {
     const roleRow = (await strapi.db.query('admin::role').findOne({ where: { code: role } })) as {
       id: number
     }
-    const user = (await strapi.service('admin::user').create({
+    const user = await adminService(strapi, 'admin::user').create({
       email: `${role}@example.com`,
       firstname: role,
       lastname: 'Test',
       roles: [roleRow.id],
       isActive: true,
-    })) as { id: number }
+    })
     return { kind: 'user', id: user.id, roles: [role] }
   }
 

@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { AddressInfo } from 'node:net'
 import type { Core } from '@strapi/strapi'
 import { cleanupStrapi, setupStrapi } from './harness'
+import { adminService } from './services'
 
 interface Place {
   zone: string
@@ -34,7 +35,7 @@ describe('the groups of a page, at save', () => {
     const { port } = strapi.server.httpServer.address() as AddressInfo
     base = `http://127.0.0.1:${port}`
     apiToken = (
-      (await strapi.service('admin::api-token').create({
+      (await adminService(strapi, 'admin::api-token').create({
         name: 'block-groups',
         type: 'full-access',
         lifespan: null,

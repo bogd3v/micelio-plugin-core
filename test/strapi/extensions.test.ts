@@ -10,6 +10,7 @@ import type { ExtensionRegistry } from '../../server/src/extensions'
 import type { StatusReport } from '../../server/src/types/status'
 import { cleanupStrapi, setupStrapi } from './harness'
 import { exportArchive, jsonOf, rewrite, sha256, tar, untar, type Manifest } from './site-archive'
+import { adminService, micelioService } from './services'
 
 const PASSWORD = 'Password1234'
 const READ = 'plugin::extension-fixture.read'
@@ -42,14 +43,16 @@ describe('the extension points', () => {
   const sites = () => strapi.documents(SITE_UID)
 
   async function createUser(role: Role, permissions: object[] | 'super'): Promise<void> {
-    const roles = strapi.service('admin::role')
+    const roles = adminService(strapi, 'admin::role')
     const found =
       permissions === 'super'
-        ? await strapi.db.query('admin::role').findOne({ where: { code: 'strapi-super-admin' } })
+        ? ((await strapi.db
+            .query('admin::role')
+            .findOne({ where: { code: 'strapi-super-admin' } })) as { id: number })
         : await roles.create({ name: role, description: role })
     if (permissions !== 'super') await roles.assignPermissions(found.id, permissions)
     const email = `${role}@example.com`
-    await strapi.service('admin::user').create({
+    await adminService(strapi, 'admin::user').create({
       email,
       firstname: role,
       lastname: 'Test',
@@ -313,7 +316,7 @@ describe('the extension points', () => {
     })
 
     it('keeps the section out of the content API, whatever the populate', async () => {
-      const { accessKey } = (await strapi.service('admin::api-token').create({
+      const { accessKey } = (await adminService(strapi, 'admin::api-token').create({
         name: 'extensions-suite',
         type: 'full-access',
         lifespan: null,
@@ -504,10 +507,10 @@ describe('the extension points', () => {
 
   describe('importing sections', () => {
     const importArchive = (body: Buffer, request: object = {}) =>
-      strapi
-        .plugin('micelio')
-        .service('siteExport')
-        .import(Readable.from([body]), request) as Promise<ImportResult>
+      micelioService(strapi, 'siteExport').import(
+        Readable.from([body]),
+        request
+      ) as Promise<ImportResult>
 
     it('hands the files of a registered section to its plugin', async () => {
       const archive = await exportArchive(strapi, { site: 'shop', include: ['fixture-members'] })

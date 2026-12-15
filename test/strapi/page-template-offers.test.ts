@@ -5,6 +5,7 @@ import { BLOCKS, optionsOf } from '../../contract/blocks'
 import { SITE_UID } from '../../server/src/constants/site'
 import { cleanupStrapi, setupStrapi } from './harness'
 import { elementAt } from '../element'
+import { adminService, localesService } from './services'
 
 // `guide` is site-scoped, editorial and made with `withPageSettings` (test/strapi/app/src/api/guide/).
 const GUIDE = 'api::guide.guide' as UID.ContentType
@@ -53,13 +54,15 @@ describe('page template offers', () => {
   let isVanishing = false
 
   async function createUser(email: string, actions: Grant[] | 'super'): Promise<void> {
-    const roles = strapi.service('admin::role')
+    const roles = adminService(strapi, 'admin::role')
     const role =
       actions === 'super'
-        ? await strapi.db.query('admin::role').findOne({ where: { code: 'strapi-super-admin' } })
+        ? ((await strapi.db
+            .query('admin::role')
+            .findOne({ where: { code: 'strapi-super-admin' } })) as { id: number })
         : await roles.create({ name: email, description: email })
     if (actions !== 'super') await roles.assignPermissions(role.id, actions.map(action))
-    await strapi.service('admin::user').create({
+    await adminService(strapi, 'admin::user').create({
       email,
       firstname: 'Pat',
       lastname: email.split('@')[0],
@@ -207,7 +210,7 @@ describe('page template offers', () => {
     site = (await siteService.findFirst({ filters: { slug: 'default' } }))!.documentId
     await siteService.create({ data: { name: 'Other', slug: 'other', modules: {} } as never })
     // A second locale, made before any request: creating one resets the connections already open.
-    await strapi.plugin('i18n').service('locales').create({ code: 'es', name: 'Spanish (es)' })
+    await localesService(strapi).create({ code: 'es', name: 'Spanish (es)' })
     await createUser(root, 'super')
     const fields = ['title', 'slug', 'sections', 'pageType']
     // The type is localised: a grant names the locales it covers.
@@ -423,7 +426,7 @@ describe('page template offers', () => {
     const documentId = await pageFrom(await template([true, false, true]))
     const { sections: held } = await read(documentId)
     const token = (
-      (await strapi.service('admin::api-token').create({
+      (await adminService(strapi, 'admin::api-token').create({
         name: 'fixed-blocks',
         type: 'full-access',
         lifespan: null,

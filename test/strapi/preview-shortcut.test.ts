@@ -4,6 +4,7 @@ import type { Core, UID } from '@strapi/strapi'
 import { SITE_UID } from '../../server/src/constants/site'
 import { previewPageUrl, registerPreviewShortcut } from '../../server/src/preview/shortcut'
 import { cleanupStrapi, setupStrapi } from './harness'
+import { adminService } from './services'
 
 // Fixture types (test/strapi/app/src/api/): `page` is site-scoped with a dynamic zone, `note` is
 // site-scoped without one, `sketch` has a dynamic zone and no site.
@@ -42,7 +43,7 @@ describe("Strapi's own Open preview button", () => {
     const role = (await strapi.db.query('admin::role').findOne({
       where: { code: 'strapi-super-admin' },
     })) as { id: number }
-    await strapi.service('admin::user').create({
+    await adminService(strapi, 'admin::user').create({
       email: 'admin@example.com',
       firstname: 'Admin',
       lastname: 'Test',

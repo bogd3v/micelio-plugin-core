@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net'
 import type { Core } from '@strapi/strapi'
 import { ICONS } from '../../contract/icons'
 import { cleanupStrapi, setupStrapi } from './harness'
+import { adminService } from './services'
 
 const EMBLEM = 'api::emblem.emblem'
 const PASSWORD = 'Password1234'
@@ -48,7 +49,7 @@ describe('the micelio.icon custom field', () => {
     const { port } = strapi.server.httpServer.address() as AddressInfo
     base = `http://127.0.0.1:${port}`
     apiToken = (
-      (await strapi.service('admin::api-token').create({
+      (await adminService(strapi, 'admin::api-token').create({
         name: 'icon-field',
         type: 'full-access',
         lifespan: null,
@@ -58,7 +59,7 @@ describe('the micelio.icon custom field', () => {
       where: { code: 'strapi-author' },
     })) as { id: number }
     const email = 'icons@example.com'
-    await strapi.service('admin::user').create({
+    await adminService(strapi, 'admin::user').create({
       email,
       firstname: 'Author',
       lastname: 'Test',

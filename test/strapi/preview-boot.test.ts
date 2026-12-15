@@ -4,6 +4,7 @@ import { PREVIEW_CREDENTIAL_UID } from '../../server/src/constants/preview'
 import { SITE_UID } from '../../server/src/constants/site'
 import type { PreviewService } from '../../server/src/services/preview'
 import { cleanupStrapi, setupStrapi } from './harness'
+import { adminService } from './services'
 
 const ARTICLE_UID = 'api::article.article'
 const TABLE = 'micelio_preview_credentials'
@@ -34,14 +35,14 @@ describe('the credential store on a boot over rows of the previous release', () 
     const role = (await strapi.db
       .query('admin::role')
       .findOne({ where: { code: 'strapi-super-admin' } })) as { id: number }
-    const user = (await strapi.service('admin::user').create({
+    const user = await adminService(strapi, 'admin::user').create({
       email: 'boot@example.com',
       firstname: 'Boot',
       lastname: 'Test',
       password: 'Password1234',
       roles: [role.id],
       isActive: true,
-    })) as { id: number }
+    })
     const article = await strapi
       .documents(ARTICLE_UID as UID.ContentType)
       .create({ data: { title: 'A draft', site: site.id } } as never)

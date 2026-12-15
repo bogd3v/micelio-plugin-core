@@ -5,7 +5,6 @@ import type { Core, UID } from '@strapi/strapi'
 import { REUSABLE_BLOCK_UID } from '../server/src/constants/reusable-blocks'
 import { SITE_UID } from '../server/src/constants/site'
 import type { Actor } from '../server/src/editorial/machine'
-import type { ImportReport } from '../server/src/site-export/importer'
 import type { TransitionsService } from '../server/src/services/transitions'
 import { cleanupStrapi, setupStrapi } from './strapi/harness'
 import {
@@ -17,6 +16,7 @@ import {
   type ContentFile,
   type Manifest,
 } from './strapi/site-archive'
+import { adminService, micelioService } from './strapi/services'
 
 // The content types of `micelio-cms` at `v0.4.0` (`git ls-tree v0.4.0` of its `src/api/` and
 // `src/plugins/`, and the plugins its `config/plugins.ts` installs), and the `site` type of this
@@ -84,10 +84,7 @@ describe('the reusable blocks in the site archive', () => {
   let archive: Map<string, Buffer>
 
   const importArchive = (files: Map<string, Buffer>, request: object = {}) =>
-    strapi
-      .plugin('micelio')
-      .service('siteExport')
-      .import(Readable.from([tar(files)]), request) as Promise<ImportReport>
+    micelioService(strapi, 'siteExport').import(Readable.from([tar(files)]), request)
 
   // The archive without one type, as a release before that type wrote it.
   function without(files: Map<string, Buffer>, name: string): Map<string, Buffer> {
@@ -107,13 +104,13 @@ describe('the reusable blocks in the site archive', () => {
     const role = (await strapi.db.query('admin::role').findOne({
       where: { code: 'strapi-super-admin' },
     })) as { id: number }
-    const user = (await strapi.service('admin::user').create({
+    const user = await adminService(strapi, 'admin::user').create({
       email: 'archivist@example.com',
       firstname: 'Archi',
       lastname: 'Vist',
       roles: [role.id],
       isActive: true,
-    })) as { id: number }
+    })
     const actor: Actor = { kind: 'user', id: user.id, roles: ['strapi-super-admin'] }
     block = (
       await strapi.documents(REUSABLE).create({

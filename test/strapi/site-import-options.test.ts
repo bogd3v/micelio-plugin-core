@@ -4,6 +4,7 @@ import type { Core, UID } from '@strapi/strapi'
 import { SITE_UID } from '../../server/src/constants/site'
 import { cleanupStrapi, setupStrapi } from './harness'
 import { exportArchive, rewrite, tar, untar, type ContentFile } from './site-archive'
+import { micelioService } from './services'
 
 const LANDING = 'api::landing.landing' as UID.ContentType
 
@@ -13,7 +14,7 @@ describe('the options of the blocks, in an import', () => {
   let strapi: Core.Strapi
   let exported: Map<string, Buffer>
 
-  const service = () => strapi.plugin('micelio').service('siteExport')
+  const service = () => micelioService(strapi, 'siteExport')
   const variant = (columns: string): Buffer => {
     const files = new Map(exported)
     rewrite<ContentFile>(files, 'content/landing.json', (content) => {

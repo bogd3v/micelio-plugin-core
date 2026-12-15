@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net'
 import type { Core } from '@strapi/strapi'
 import { cleanupStrapi, setupStrapi } from './harness'
 import { elementAt } from '../element'
+import { adminService } from './services'
 
 const LANDING = 'api::landing.landing'
 
@@ -29,7 +30,7 @@ describe('the options of the blocks, at save', () => {
     const { port } = strapi.server.httpServer.address() as AddressInfo
     base = `http://127.0.0.1:${port}`
     token = (
-      (await strapi.service('admin::api-token').create({
+      (await adminService(strapi, 'admin::api-token').create({
         name: 'block-options',
         type: 'full-access',
         lifespan: null,

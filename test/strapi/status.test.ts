@@ -9,6 +9,7 @@ import type { StatusReport } from '../../server/src/types/status'
 import { closedOrigin, startFrontend, type FrontendStub } from './frontend'
 import { cleanupStrapi, setupStrapi } from './harness'
 import { elementAt } from '../element'
+import { adminService } from './services'
 
 const PASSWORD = 'Password1234'
 
@@ -26,7 +27,7 @@ describe('the status route', () => {
       id: number
     }
     const email = `${role}@example.com`
-    await strapi.service('admin::user').create({
+    await adminService(strapi, 'admin::user').create({
       email,
       firstname: role,
       lastname: 'Test',
@@ -155,7 +156,7 @@ describe('the status route', () => {
   })
 
   it('registers the permission, so a role can be given it', () => {
-    const actions = strapi.service('admin::permission').actionProvider.values() as {
+    const actions = adminService(strapi, 'admin::permission').actionProvider.values() as {
       actionId: string
     }[]
     expect(actions.map(({ actionId }) => actionId)).toContain('plugin::micelio.status.read')

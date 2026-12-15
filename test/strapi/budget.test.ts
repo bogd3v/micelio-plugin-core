@@ -11,6 +11,7 @@ import { refusalNotice } from '../../admin/src/utils/refusal'
 import { closedOrigin } from './frontend'
 import { cleanupStrapi, setupStrapi } from './harness'
 import { startWeightSite, type WeightSite } from './weight-site'
+import { adminService } from './services'
 
 // `story` is site-scoped, editorial and has a dynamic zone: the kind of type that is measured at
 // publish (test/strapi/app/src/api/story/). `article` is editorial without one: it is not measured.
@@ -95,7 +96,7 @@ describe('the budget of a page at publish', () => {
       id: number
     }
     const email = `admin-${counter}@example.com`
-    await strapi.service('admin::user').create({
+    await adminService(strapi, 'admin::user').create({
       email,
       firstname: 'Admin',
       lastname: String(counter),
@@ -169,7 +170,7 @@ describe('the budget of a page at publish', () => {
     site = row.documentId
     siteSlug = row.slug as string
     apiToken = (
-      (await strapi.service('admin::api-token').create({
+      (await adminService(strapi, 'admin::api-token').create({
         name: 'budget-suite',
         type: 'full-access',
         lifespan: null,
@@ -510,7 +511,9 @@ describe('the budget of a page at publish', () => {
         expect(problem.code).toBe('previewUnavailable')
         expect(problem.detail).toMatch(detail)
         if (logged) {
-          expect(logs.mock.calls.map(([message]) => String(message)).join('\n')).toMatch(logged)
+          expect(logs.mock.calls.map(([message]) => String(message as unknown)).join('\n')).toMatch(
+            logged
+          )
         }
       } finally {
         logs.mockRestore()
@@ -699,15 +702,14 @@ describe('the budget of a page at publish', () => {
 
     it('refuses a user who may preview and may not read the draft', async () => {
       counter += 1
-      const role = (await strapi
-        .service('admin::role')
-        .create({ name: `Previewer ${counter}`, code: `previewer-${counter}` })) as { id: number }
-      await strapi
-        .service('admin::role')
-        .addPermissions(role.id, [
-          { action: PREVIEW_PERMISSION, subject: null, conditions: [], properties: {} },
-        ])
-      await strapi.service('admin::user').create({
+      const role = await adminService(strapi, 'admin::role').create({
+        name: `Previewer ${counter}`,
+        code: `previewer-${counter}`,
+      })
+      await adminService(strapi, 'admin::role').addPermissions(role.id, [
+        { action: PREVIEW_PERMISSION, subject: null, conditions: [], properties: {} },
+      ])
+      await adminService(strapi, 'admin::user').create({
         email: `previewer-${counter}@example.com`,
         firstname: 'Previewer',
         lastname: 'Test',

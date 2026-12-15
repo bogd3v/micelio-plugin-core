@@ -4,6 +4,7 @@ import type { Core, UID } from '@strapi/strapi'
 import { SITE_UID } from '../../server/src/constants/site'
 import { cleanupStrapi, setupStrapi } from './harness'
 import { elementAt } from '../element'
+import { adminService, localesService } from './services'
 
 // `guide` is site-scoped, editorial and made with `withPageSettings` (test/strapi/app/src/api/guide/).
 // The budgets do not list it here, so its publish is not measured and needs no frontend.
@@ -50,13 +51,15 @@ describe('page templates', () => {
   const guides = () => strapi.documents(GUIDE)
 
   async function createUser(email: string, actions: Grant[] | 'super'): Promise<void> {
-    const roles = strapi.service('admin::role')
+    const roles = adminService(strapi, 'admin::role')
     const role =
       actions === 'super'
-        ? await strapi.db.query('admin::role').findOne({ where: { code: 'strapi-super-admin' } })
+        ? ((await strapi.db
+            .query('admin::role')
+            .findOne({ where: { code: 'strapi-super-admin' } })) as { id: number })
         : await roles.create({ name: email, description: email })
     if (actions !== 'super') await roles.assignPermissions(role.id, actions.map(action))
-    await strapi.service('admin::user').create({
+    await adminService(strapi, 'admin::user').create({
       email,
       firstname: 'Editor',
       lastname: email.split('@')[0],
@@ -171,7 +174,7 @@ describe('page templates', () => {
     await siteService.create({ data: { name: 'Other', slug: 'other', modules: {} } as never })
     // A second locale (#153), made before any request: creating one resets the connections already
     // open. The default site gets a Spanish version, so a page may be made there in Spanish.
-    await strapi.plugin('i18n').service('locales').create({ code: 'es', name: 'Spanish (es)' })
+    await localesService(strapi).create({ code: 'es', name: 'Spanish (es)' })
     await siteService.update({
       documentId: site,
       locale: 'es',
@@ -223,9 +226,7 @@ describe('page templates', () => {
   })
 
   it('registers the permission to manage templates', async () => {
-    const actions = (await strapi.service('admin::permission').actionProvider.values()) as {
-      actionId: string
-    }[]
+    const actions = adminService(strapi, 'admin::permission').actionProvider.values()
     expect(actions.map(({ actionId }) => actionId)).toContain('plugin::micelio.templates.manage')
   })
 
@@ -418,7 +419,7 @@ describe('page templates', () => {
       ).json()) as { data: { checks: { id: string; ok: boolean; detail: string }[] } }
       expect(inspected.data.checks.find(({ id }) => id === 'scope')).toMatchObject({
         ok: false,
-        detail: expect.stringContaining('other'),
+        detail: expect.stringContaining('other') as unknown,
       })
     } finally {
       await strapi.db.query(SETTING).deleteMany({})

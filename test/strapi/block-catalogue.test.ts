@@ -74,7 +74,7 @@ describe('the block catalogue at boot', () => {
 
       expect(catalogueCalls()).toHaveLength(1)
       expect(elementAt(catalogueCalls(), 0).payload).toMatchObject({
-        added: expect.arrayContaining(['hero']),
+        added: expect.arrayContaining(['hero']) as unknown,
       })
       expect(await strapi.store.get({ ...STORE })).toEqual(catalogueFingerprint(BLOCKS))
     })
