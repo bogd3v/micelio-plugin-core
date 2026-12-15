@@ -1,5 +1,6 @@
 // The dry run of an import: what it would create, update and skip, and write nothing.
 import type { Core } from '@strapi/strapi'
+import { z } from 'zod'
 import { SITE_UID } from '../constants/site'
 import type { Readable } from 'node:stream'
 import { withStagedArchive } from './archive'
@@ -9,6 +10,17 @@ import type { ExistingPolicy, ImportRequest } from './importer'
 import { exportedTypes } from './model'
 import { skippedSections } from './sections'
 import { findMedia } from './store-media'
+import type { ExportValue } from './types'
+import { readAs } from '../utils/shape'
+
+// The stored pin of a site: any of it may be empty.
+const pinRows = z.array(
+  z.looseObject({
+    theme: z
+      .looseObject({ themeId: z.string().nullish(), themeVersion: z.string().nullish() })
+      .nullish(),
+  })
+)
 
 /** What an import would do with the documents of one export name. */
 export interface ImportPreviewType {
@@ -71,17 +83,15 @@ export async function previewImport(
     async (staged) => {
       const all = exportedTypes(strapi, true)
       const archived = new Set(staged.manifest.types.map((type) => type.name))
-      const types = all.filter((type) => archived.has(type.name))
-      const plan = await planImport(strapi, staged, types, request)
+      const plan = await planImport(strapi, staged, request)
       const missingReferences = await validate(strapi, plan)
 
       const files = await findMedia(strapi, staged.media)
       const shaOf = new Map([...files.entries()].map(([sha256, id]) => [id, sha256]))
       const counts: Record<string, ImportPreviewType> = {}
-      for (const type of types) {
-        const documents = plan.staged.contents.get(type.name)!.documents
-        const count = { inFile: documents.length, create: 0, update: 0, skip: 0, asDraft: 0 }
-        for (const document of documents) {
+      for (const type of plan.types) {
+        const count = { inFile: type.documents.length, create: 0, update: 0, skip: 0, asDraft: 0 }
+        for (const document of type.documents) {
           const { result, asDraft } = await inspectDocument(strapi, plan, type, document, shaOf)
           if (asDraft && result !== 'skipped') count.asDraft += 1
           if (result === 'created') count.create += 1
@@ -123,16 +133,17 @@ export async function previewImport(
 async function themeOf(
   strapi: Core.Strapi,
   plan: Plan,
-  data: Record<string, unknown>
+  data: Record<string, ExportValue>
 ): Promise<ImportPreview['theme']> {
-  const pin = data.theme as { themeId?: unknown; themeVersion?: unknown } | null | undefined
-  if (typeof pin?.themeId !== 'string') return null
+  const theme: unknown = data.theme
+  const pin: { themeId?: unknown; themeVersion?: unknown } = theme ?? {}
+  if (typeof pin.themeId !== 'string') return null
   const version = typeof pin.themeVersion === 'string' ? pin.themeVersion : null
-  const rows = (await strapi.db.query(SITE_UID).findMany({
+  const found: unknown = await strapi.db.query(SITE_UID).findMany({
     where: { documentId: plan.site.documentId },
     populate: { theme: true },
-  })) as { theme?: { themeId?: string | null; themeVersion?: string | null } | null }[]
-  const held = rows[0]?.theme
+  })
+  const held = readAs(pinRows, found, 'the site of the import')[0]?.theme
   return {
     id: pin.themeId,
     version,

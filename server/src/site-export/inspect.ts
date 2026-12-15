@@ -1,16 +1,26 @@
 // What an import finds out about one document of the archive before it writes it: the decision
 // both the import and its dry run take (`docs/export-format.md`, "Import").
-import type { Core, UID } from '@strapi/strapi'
+import type { Core } from '@strapi/strapi'
+import { z } from 'zod'
 import { EDITORIAL_ATTRIBUTE } from '../constants/editorial'
 import { SITE_UID } from '../constants/site'
 import { SITE_ATTRIBUTE } from '../site-scope'
 import { EMPTY_PIN, isRecord, isSamePin, pinFrom } from '../themes/rules'
-import { all, type Plan } from './import-plan'
+import { all, componentAttributesOf, type Plan } from './import-plan'
 import { knownData } from './deserialise'
 import { ExportError } from './errors'
 import { compare, documentsOf, type ExportedType, type Row } from './model'
-import { populateOf, type Attributes, type SerialiseContext, type StoredFile } from './serialise'
-import type { ExportDocument, ExportVersion } from './types'
+import { populateOf, type SerialiseContext, type StoredFile } from './serialise'
+import type { ExportDocument, ExportValue, ExportVersion } from './types'
+import { readAs } from '../utils/shape'
+
+const documentRows = z.array(
+  z.looseObject({ documentId: z.string(), locale: z.exactOptional(z.string().nullable()) })
+)
+// A row without its site, or a site without its id, is nobody else's.
+const ownedRows = z.array(
+  z.looseObject({ site: z.looseObject({ documentId: z.string().nullish() }).nullish() })
+)
 
 /** What an import does with one document of the archive. */
 type DocumentResult = 'created' | 'replaced' | 'skipped'
@@ -56,10 +66,11 @@ export async function inspectDocument(
   const documentId = isSite ? plan.site.documentId : document.documentId
   const skip = new Set(isSite ? [] : [SITE_ATTRIBUTE])
   const context = serialiseContext(strapi, plan, shaOf)
-  const rows = (await strapi.db.query(type.uid).findMany({
+  const found: unknown = await strapi.db.query(type.uid).findMany({
     where: { documentId },
     populate: populateOf(type.attributes, context, skip),
-  })) as Row[]
+  })
+  const rows = readAs(documentRows, found, `the stored versions of ${type.name} ${documentId}`)
   if (!isSite && rows.length > 0) await checkOwner(strapi, type, documentId, plan.site.documentId)
   const existing = documentsOf(type, rows, context)[0]
   const versions = document.versions.map((version) => ({
@@ -78,24 +89,28 @@ export async function inspectDocument(
 // A version that is published, or a draft the scheduler would publish.
 function reachesPublication(version: ExportVersion): boolean {
   if (version.status === 'published') return true
-  return editorialOf(version)?.state === 'scheduled'
+  return editorialOf(version).state === 'scheduled'
 }
 
-function editorialOf(version: ExportVersion): { state?: unknown } | null | undefined {
-  return version.data[EDITORIAL_ATTRIBUTE] as { state?: unknown } | null | undefined
+function editorialOf(version: ExportVersion): { state?: unknown } {
+  const editorial: unknown = version.data[EDITORIAL_ATTRIBUTE]
+  return editorial ?? {}
 }
 
 // Each locale keeps its draft, or its published version as a draft, with the editorial state that
 // goes with it and no schedule: what the caller may not publish arrives as a draft, and the
 // scheduler (which publishes as the system) never gets it.
 function drafted(versions: ExportVersion[]): ExportVersion[] {
-  const locales = [...new Set(versions.map((version) => version.locale))]
-  return locales.map((locale) => {
-    const own = versions.filter((version) => version.locale === locale)
-    const draft = own.find((version) => version.status === 'draft')
-    const kept = draft ?? { ...own[0]!, status: 'draft' as const, publishedAt: null }
+  const firsts = versions.filter(
+    ({ locale }, index) => versions.findIndex((version) => version.locale === locale) === index
+  )
+  return firsts.map((first) => {
+    const draft = versions.find(
+      (version) => version.locale === first.locale && version.status === 'draft'
+    )
+    const kept = draft ?? { ...first, status: 'draft' as const, publishedAt: null }
     const editorial = editorialOf(kept)
-    if (editorial?.state !== 'published' && editorial?.state !== 'scheduled') return kept
+    if (editorial.state !== 'published' && editorial.state !== 'scheduled') return kept
     return {
       ...kept,
       data: {
@@ -118,7 +133,7 @@ function desiredData(
   plan: Plan,
   rows: Row[],
   existing: ExportDocument | undefined
-): Record<string, never> {
+): Record<string, ExportValue> {
   const data = knownData(type.attributes, version.data)
   if (type.uid === SITE_UID) {
     data.isDefault = rows[0]?.isDefault === true
@@ -129,22 +144,23 @@ function desiredData(
     const theme = data.theme
     const namesNone = isRecord(theme) && theme.installed === undefined
     if (namesNone || (plan.keepTheme && theme !== undefined)) {
-      const held = existing?.versions[0]?.data.theme as { installed?: unknown[] } | null | undefined
-      const installed = held?.installed ?? []
+      const stored = existing?.versions[0]?.data.theme
+      const held = isRecord(stored) ? stored : null
+      const installed = Array.isArray(held?.installed) ? held.installed : []
       const pin = pinFrom(held)
       const kept = plan.keepTheme ? { ...pin, installed } : { installed }
-      if (theme) data.theme = { ...theme, ...kept }
+      if (isRecord(theme)) data.theme = { ...theme, ...kept }
       else if (held && (installed.length > 0 || !isSamePin(pin, EMPTY_PIN))) {
         data.theme = { ...emptied(held), ...kept }
       }
     }
   }
-  return data as Record<string, never>
+  return data
 }
 
 // A stored component with every attribute empty, as it is written to the archive: an import that keeps
 // only a part of it then finds it as it left it.
-function emptied(component: object): Record<string, unknown> {
+function emptied(component: Record<string, ExportValue>): Record<string, ExportValue> {
   return Object.fromEntries(
     Object.entries(component).map(([name, value]) => [name, Array.isArray(value) ? [] : null])
   )
@@ -156,10 +172,11 @@ async function checkOwner(
   documentId: string,
   site: string
 ): Promise<void> {
-  const rows = (await strapi.db.query(type.uid).findMany({
+  const found: unknown = await strapi.db.query(type.uid).findMany({
     where: { documentId },
     populate: { [SITE_ATTRIBUTE]: { select: ['documentId'] } },
-  })) as { site?: { documentId?: string } | null }[]
+  })
+  const rows = readAs(ownedRows, found, `the owner of ${type.name} ${documentId}`)
   if (rows.some((row) => row.site?.documentId && row.site.documentId !== site)) {
     throw new ExportError(
       'exportDocumentInvalid',
@@ -177,8 +194,7 @@ export function serialiseContext(
 ): SerialiseContext {
   const names = new Map(all(plan.types, strapi).map((type) => [type.uid, type.name]))
   return {
-    componentAttributes: (uid) =>
-      (strapi.components[uid as UID.Component]?.attributes ?? {}) as Attributes,
+    componentAttributes: (uid) => componentAttributesOf(strapi, uid) ?? {},
     exportNameOf: (uid) => names.get(uid),
     mediaRef: (file: StoredFile) => ({ media: shaOf.get(file.id) ?? `file:${file.id}` }),
     personal: true,
@@ -209,9 +225,7 @@ function isSame(existing: ExportVersion[], desired: ExportVersion[]): boolean {
 export function canonical(value: unknown): string {
   return JSON.stringify(value, (_key, item: unknown) =>
     item && typeof item === 'object' && !Array.isArray(item)
-      ? Object.fromEntries(
-          Object.entries(item as Record<string, unknown>).sort(([a], [b]) => compare(a, b))
-        )
+      ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => compare(a, b)))
       : item
   )
 }
