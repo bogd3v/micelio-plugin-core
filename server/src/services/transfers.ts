@@ -3,6 +3,7 @@ import { createReadStream, createWriteStream } from 'node:fs'
 import { copyFile, mkdir, rename, rm, stat } from 'node:fs/promises'
 import path from 'node:path'
 import type { Core } from '@strapi/strapi'
+import { z } from 'zod'
 import { extensionsOf } from '../extensions'
 import {
   ARCHIVE_EXTENSION,
@@ -15,8 +16,9 @@ import {
   TRANSFER_UID,
 } from '../constants/transfer'
 import { SITE_UID } from '../constants/site'
+import type { ImportPreview } from '../site-export/dry-run'
 import { ExportError } from '../site-export/errors'
-import type { ExistingPolicy } from '../site-export/importer'
+import type { ExistingPolicy, ImportReport } from '../site-export/importer'
 import type { SiteExportService } from './site-export'
 import { countSite } from '../transfers/summary'
 import type {
@@ -26,6 +28,8 @@ import type {
   TransferOptions,
   TransferRecord,
 } from '../types/transfer'
+import { isRecord } from '../themes/rules'
+import { readAs } from '../utils/shape'
 
 /** The admin user an export or import is made for. */
 export interface Operator {
@@ -120,22 +124,45 @@ export interface TransfersService {
 /** Most exports waiting or running at once. */
 const MAX_PENDING = 3
 
-interface Row {
-  id: number
-  kind: TransferRecord['kind']
-  status: TransferRecord['status']
-  siteSlug: string
-  name: string
-  operator: string | null
-  operatorId: number | null
-  downloadToken: string | null
-  options: unknown
-  summary: unknown
-  bytes: string | number | null
-  error: string | null
-  hasFile: boolean
-  expiresAt: string
-  createdAt: string
+// A row of `plugin::micelio.transfer`, as this service writes it. Its JSON is read where it is used.
+const rowSchema = z.looseObject({
+  id: z.number(),
+  kind: z.enum(['export', 'import']),
+  status: z.enum(['queued', 'running', 'ready', 'failed', 'staged', 'applied']),
+  siteSlug: z.string(),
+  name: z.string(),
+  operator: z.string().nullable(),
+  operatorId: z.number().nullable(),
+  downloadToken: z.string().nullable(),
+  options: z.unknown(),
+  summary: z.unknown(),
+  bytes: z.union([z.string(), z.number()]).nullable(),
+  error: z.string().nullable(),
+  hasFile: z.boolean(),
+  expiresAt: z.string(),
+  createdAt: z.string(),
+})
+type Row = z.output<typeof rowSchema>
+
+// The details the page is shown are the JSON this service wrote, an object, passed on as they are.
+const detailsSchema = z.custom<TransferRecord['details']>(
+  (value) => value === null || isRecord(value)
+)
+// What a download checks of what an export holds; a field it lacks asks for no permission, as before.
+const heldSchema = z
+  .looseObject({ personal: z.boolean().nullish(), include: z.array(z.string()).nullish() })
+  .nullable()
+// The dry run an import is applied with, as `dryRun` writes it.
+const importDetailsSchema = z.looseObject({
+  existing: z.enum(['skip', 'update', 'keep-both']),
+  preview: z.custom<ImportPreview>(isRecord).nullable(),
+  report: z.custom<ImportReport>(isRecord).nullish(),
+  conflict: z.string().exactOptional(),
+})
+
+/** A row of the store, as a query answers it. */
+function rowOf(value: unknown): Row {
+  return readAs(rowSchema, value, 'a transfer')
 }
 
 export default ({ strapi }: { strapi: Core.Strapi }): TransfersService => {
@@ -198,15 +225,19 @@ export default ({ strapi }: { strapi: Core.Strapi }): TransfersService => {
       isAvailable,
       createdAt: row.createdAt,
       error: row.error,
-      details: (row.kind === 'export' ? row.summary : row.options) as TransferRecord['details'],
+      details: readAs(
+        detailsSchema,
+        row.kind === 'export' ? row.summary : row.options,
+        `the details of transfer ${row.id}`
+      ),
     }
   }
 
   async function sweep(): Promise<void> {
-    const due = (await store().findMany({
+    const due: unknown = await store().findMany({
       where: { hasFile: true, expiresAt: { $lt: new Date().toISOString() } },
-    })) as Row[]
-    for (const row of due) {
+    })
+    for (const row of readAs(z.array(rowSchema), due, 'the transfers past their time')) {
       await rm(path.join(await directory(), fileName(row.id)), { force: true })
       await store().update({ where: { id: row.id }, data: { hasFile: false } })
     }
@@ -217,7 +248,8 @@ export default ({ strapi }: { strapi: Core.Strapi }): TransfersService => {
     kind: 'export' | 'import',
     operator: Operator
   ): Promise<Row> {
-    const row = (await store().findOne({ where })) as Row | null
+    const found: unknown = await store().findOne({ where })
+    const row = found === null ? null : rowOf(found)
     if (!row || row.kind !== kind || row.operatorId !== operator.id) {
       throw new TransferError('transferNotFound', 'There is no such transfer')
     }
@@ -230,20 +262,23 @@ export default ({ strapi }: { strapi: Core.Strapi }): TransfersService => {
     operator: Operator
   ): Promise<Row> {
     // The store is read through `strapi.db.query`, so only the create names the site.
-    const row = (await strapi.db
+    const found: unknown = await strapi.db
       .query(SITE_UID)
-      .findOne({ where: { slug: site }, select: ['id'] })) as { id: number } | null
+      .findOne({ where: { slug: site }, select: ['id'] })
+    const row = readAs(z.looseObject({ id: z.number() }).nullable(), found, `the site "${site}"`)
     if (!row) throw new ExportError('exportSiteNotFound', `There is no site "${site}"`)
-    return (await store().create({
-      data: {
-        ...data,
-        siteSlug: site,
-        operator: operator.name,
-        operatorId: operator.id,
-        expiresAt: new Date(Date.now() + TRANSFER_EXPIRY_MS).toISOString(),
-        site: row.id,
-      },
-    })) as Row
+    return rowOf(
+      await store().create({
+        data: {
+          ...data,
+          siteSlug: site,
+          operator: operator.name,
+          operatorId: operator.id,
+          expiresAt: new Date(Date.now() + TRANSFER_EXPIRY_MS).toISOString(),
+          site: row.id,
+        },
+      })
+    )
   }
 
   async function runExport(row: Row, options: ExportOptions): Promise<void> {
@@ -296,10 +331,12 @@ export default ({ strapi }: { strapi: Core.Strapi }): TransfersService => {
       requestOf(row, existing, operator)
     )
     const details: ImportDetails = { existing, preview, report: null }
-    return (await store().update({
-      where: { id: row.id },
-      data: { options: details, bytes: String((await stat(file)).size) },
-    })) as Row
+    return rowOf(
+      await store().update({
+        where: { id: row.id },
+        data: { options: details, bytes: String((await stat(file)).size) },
+      })
+    )
   }
 
   async function staged(id: number, operator: Operator): Promise<Row> {
@@ -328,12 +365,14 @@ export default ({ strapi }: { strapi: Core.Strapi }): TransfersService => {
 
     async list(site, kind, operator) {
       await sweep()
-      const rows = (await store().findMany({
+      const rows: unknown = await store().findMany({
         where: { siteSlug: site, ...(kind ? { kind } : {}) },
         orderBy: { id: 'desc' },
         limit: 50,
-      })) as Row[]
-      return rows.map((row) => toRecord(row, operator))
+      })
+      return readAs(z.array(rowSchema), rows, `the transfers of site "${site}"`).map((row) =>
+        toRecord(row, operator)
+      )
     },
 
     async startExport(options, operator) {
@@ -385,7 +424,7 @@ export default ({ strapi }: { strapi: Core.Strapi }): TransfersService => {
         throw new TransferError('transferNotFound', 'There is no such transfer')
       }
       // Permissions change after an export: the personal data needs them at download too.
-      const held = row.summary as Partial<ExportDetails> | null
+      const held = readAs(heldSchema, row.summary, `the details of transfer ${row.id}`)
       const needed = [
         ...(held?.personal ? [TRANSFER_PERSONAL_PERMISSION] : []),
         ...(held?.include ?? []).map(
@@ -433,13 +472,15 @@ export default ({ strapi }: { strapi: Core.Strapi }): TransfersService => {
         // `keep-both`, which is the one policy that imports them.
         if (error instanceof ExportError && error.reason === 'otherSite') {
           return toRecord(
-            (await store().update({
-              where: { id: row.id },
-              data: {
-                options: { existing, preview: null, report: null, conflict: error.message },
-                bytes: String((await stat(file)).size),
-              },
-            })) as Row,
+            rowOf(
+              await store().update({
+                where: { id: row.id },
+                data: {
+                  options: { existing, preview: null, report: null, conflict: error.message },
+                  bytes: String((await stat(file)).size),
+                },
+              })
+            ),
             operator
           )
         }
@@ -457,10 +498,12 @@ export default ({ strapi }: { strapi: Core.Strapi }): TransfersService => {
       } catch (error) {
         if (!(error instanceof ExportError && error.reason === 'otherSite')) throw error
         return toRecord(
-          (await store().update({
-            where: { id },
-            data: { options: { existing, preview: null, report: null, conflict: error.message } },
-          })) as Row,
+          rowOf(
+            await store().update({
+              where: { id },
+              data: { options: { existing, preview: null, report: null, conflict: error.message } },
+            })
+          ),
           operator
         )
       }
@@ -468,8 +511,10 @@ export default ({ strapi }: { strapi: Core.Strapi }): TransfersService => {
 
     async apply(id, existing, operator) {
       const row = await staged(id, operator)
-      const details = row.options as ImportDetails
-      if (!details.preview || details.existing !== existing) {
+      // A dry run the service cannot read is none: the import waits for another.
+      const read = importDetailsSchema.safeParse(row.options)
+      const details = read.success ? read.data : undefined
+      if (!details?.preview || details.existing !== existing) {
         throw new TransferError('importNotConfirmed', 'Run the dry run with this choice first')
       }
       if (isApplying) throw new TransferError('importBusy', 'Another import is running')
@@ -485,14 +530,16 @@ export default ({ strapi }: { strapi: Core.Strapi }): TransfersService => {
           `[micelio] import into site "${row.siteSlug}" applied by admin user ${operator.id}`
         )
         return toRecord(
-          (await store().update({
-            where: { id },
-            data: {
-              status: 'applied',
-              hasFile: false,
-              options: { ...details, report } satisfies ImportDetails,
-            },
-          })) as Row,
+          rowOf(
+            await store().update({
+              where: { id },
+              data: {
+                status: 'applied',
+                hasFile: false,
+                options: { ...details, report } satisfies ImportDetails,
+              },
+            })
+          ),
           operator
         )
       } catch (error) {

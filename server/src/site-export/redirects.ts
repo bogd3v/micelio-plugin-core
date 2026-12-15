@@ -2,11 +2,13 @@
 // `plugin::micelio.redirect`, which is not a content type of the archive, and read back by the
 // importer with the same-site path rule of the redirect itself.
 import type { Core } from '@strapi/strapi'
+import { z } from 'zod'
 import { REDIRECT_UID, SLUG_CHANGE_RULE } from '../constants/page-settings'
 import { SITE_ATTRIBUTE } from '../site-scope'
 import { isSitePath } from '../page-settings/redirects'
 import { compare } from './model'
 import type { RedirectEntry } from './types'
+import { readAs } from '../utils/shape'
 
 /** The longest `from` and `to` the redirect type stores, and the longest `entryLocale`. */
 const MAX_PATH = 512
@@ -21,11 +23,10 @@ export interface RedirectsReport {
   invalid: RedirectEntry[]
 }
 
-interface RedirectRow {
-  from: string
-  to: string
-  entryLocale: string | null
-}
+// `from` and `to` are required by the type; a redirect without a locale has none.
+const redirectRows = z.array(
+  z.looseObject({ from: z.string(), to: z.string(), entryLocale: z.string().nullish() })
+)
 
 /**
  * The redirects of a site, as an archive writes them: no `id`, no `documentId`, no audit relation.
@@ -33,11 +34,11 @@ interface RedirectRow {
  * @param site - The `documentId` of the site.
  */
 export async function redirectsOf(strapi: Core.Strapi, site: string): Promise<RedirectEntry[]> {
-  const rows = (await strapi.db.query(REDIRECT_UID).findMany({
+  const found: unknown = await strapi.db.query(REDIRECT_UID).findMany({
     select: ['from', 'to', 'entryLocale'],
     where: { [SITE_ATTRIBUTE]: { documentId: site } },
-  })) as RedirectRow[]
-  return rows
+  })
+  return readAs(redirectRows, found, 'the redirects of the site')
     .map((row) => ({ from: row.from, to: row.to, entryLocale: row.entryLocale ?? null }))
     .sort((a, b) => compare(a.from, b.from) || compare(a.entryLocale ?? '', b.entryLocale ?? ''))
 }
@@ -78,9 +79,12 @@ export async function importRedirects(
     } else if (held.has(keyOf(entry))) {
       report.existing.push(entry)
     } else {
-      await redirects.create({
-        data: { ...entry, rule: SLUG_CHANGE_RULE, [SITE_ATTRIBUTE]: site } as never,
-      })
+      const data: Record<string, unknown> = {
+        ...entry,
+        rule: SLUG_CHANGE_RULE,
+        [SITE_ATTRIBUTE]: site,
+      }
+      await redirects.create({ data })
       held.add(keyOf(entry))
       report.created += 1
     }

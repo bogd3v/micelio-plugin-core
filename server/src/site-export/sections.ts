@@ -10,7 +10,7 @@ import type {
 } from '../types/extensions'
 import { ExportError } from './errors'
 import { compare } from './model'
-import type { TarFile } from './tar'
+import type { BufferedFile } from './tar'
 import type { ManifestPlugin } from './types'
 
 const ENTRY_PATH = /^[a-z0-9][a-z0-9._-]*(?:\/[a-z0-9][a-z0-9._-]*)*$/
@@ -50,8 +50,8 @@ export async function writeSections(
   strapi: Core.Strapi,
   sections: ExportSectionRegistration[],
   site: ExtensionSite
-): Promise<{ files: TarFile[]; plugins: ManifestPlugin[] }> {
-  const files: TarFile[] = []
+): Promise<{ files: BufferedFile[]; plugins: ManifestPlugin[] }> {
+  const files: BufferedFile[] = []
   const plugins: ManifestPlugin[] = []
   for (const section of sections) {
     const seen = new Set<string>()

@@ -1,5 +1,7 @@
 // From the rows Strapi stores to the `data` of a version (`docs/export-format.md`, "Attributes").
+import { z } from 'zod'
 import { BLOCKS } from '../../../contract/blocks'
+import { readAs } from '../utils/shape'
 import { exportPolicyOf, isWritten } from './names'
 import type { ExportValue, MediaRef } from './types'
 
@@ -38,6 +40,12 @@ export interface SerialiseContext {
 }
 
 type Row = Record<string, unknown>
+
+// What a populated component, block, relation or media attribute holds: an object, as the `populate`
+// of `populateOf` asks for. A relation's `documentId` may be NULL in a row, and is written as before.
+const rowSchema = z.record(z.string(), z.unknown())
+const relatedSchema = z.array(z.looseObject({ documentId: z.string().nullable() }))
+const fileSchema = z.looseObject({ id: z.number() })
 
 /** Attributes that are the version's own fields or Strapi's bookkeeping, never part of `data`. */
 export const SYSTEM_ATTRIBUTES = new Set([
@@ -107,9 +115,35 @@ export function serialiseData(
 /** A stored date and time in RFC 3339, UTC, with milliseconds; `null` when there is none. */
 export function toTimestamp(value: unknown): string | null {
   if (value === null || value === undefined || value === '') return null
-  const date = value instanceof Date ? value : new Date(value as string | number)
-  if (Number.isNaN(date.getTime())) throw new Error(`"${String(value)}" is not a date and time`)
+  const date =
+    value instanceof Date
+      ? value
+      : typeof value === 'string' || typeof value === 'number'
+        ? new Date(value)
+        : undefined
+  if (!date || Number.isNaN(date.getTime())) {
+    throw new Error(`"${shown(value)}" is not a date and time`)
+  }
   return date.toISOString()
+}
+
+/** A value in an error message: a scalar or a date as text, anything else by its type. */
+function shown(value: unknown): string {
+  return isScalar(value) || value instanceof Date ? String(value) : typeof value
+}
+
+function isScalar(value: unknown): value is string | number | boolean | bigint {
+  return ['string', 'number', 'boolean', 'bigint'].includes(typeof value)
+}
+
+/**
+ * A stored scalar as text, as the archive writes a text attribute.
+ *
+ * @throws `Error` for a value that is not a scalar, which no column of a text type holds.
+ */
+function textOf(value: unknown, attribute: Attribute): string {
+  if (isScalar(value)) return String(value)
+  throw new Error(`A stored value of the attribute type "${attribute.type}" is not text`)
 }
 
 function nested(attributes: Attributes, context: SerialiseContext): unknown {
@@ -145,13 +179,13 @@ function serialiseValue(
     case 'uid':
     case 'enumeration':
     case 'time':
-      return value === null || value === undefined ? null : String(value)
+      return value === null || value === undefined ? null : textOf(value, attribute)
     case 'integer':
     case 'float':
     case 'decimal':
       return value === null || value === undefined ? null : Number(value)
     case 'biginteger':
-      return value === null || value === undefined ? null : String(value)
+      return value === null || value === undefined ? null : textOf(value, attribute)
     case 'boolean':
       return value === null || value === undefined ? null : Boolean(value)
     case 'datetime':
@@ -162,10 +196,10 @@ function serialiseValue(
         ? null
         : value instanceof Date
           ? value.toISOString().slice(0, 10)
-          : String(value)
+          : textOf(value, attribute)
     case 'json':
     case 'blocks':
-      return value === undefined ? null : (value as ExportValue)
+      return value === undefined ? null : readAs(z.json(), value, `a ${attribute.type} attribute`)
     case 'media':
       if (attribute.multiple) {
         return asList(value)
@@ -178,12 +212,14 @@ function serialiseValue(
     case 'component': {
       const component = context.componentAttributes(attribute.component ?? '')
       if (attribute.repeatable) {
-        return asList(value).map((item) => serialiseData(component, item as Row, context))
+        return asList(value).map((item) =>
+          serialiseData(component, rowOf(item, attribute), context)
+        )
       }
-      return value ? serialiseData(component, value as Row, context) : null
+      return value ? serialiseData(component, rowOf(value, attribute), context) : null
     }
     case 'dynamiczone':
-      return asList(value).map((item) => blockOf(item as Row, context))
+      return asList(value).map((item) => blockOf(rowOf(item, attribute), context))
     default:
       throw new Error(`Format 1.0 does not define the attribute type "${attribute.type}"`)
   }
@@ -196,7 +232,8 @@ function relationOf(attribute: Attribute, value: unknown, context: SerialiseCont
   if (!name) return toMany ? [] : null
   // Strapi links a draft to the drafts of the target and a published row to the published ones;
   // the archive keeps one reference per document.
-  const ids = [...new Set(asList(value).map((row) => String((row as Row).documentId)))]
+  const related = readAs(relatedSchema, asList(value), `a relation to ${attribute.target ?? ''}`)
+  const ids = [...new Set(related.map((row) => String(row.documentId)))]
   const refs = ids.map((documentId) => ({ ref: name, documentId }))
   return toMany ? refs : (refs[0] ?? null)
 }
@@ -212,7 +249,12 @@ function blockOf(item: Row, context: SerialiseContext): ExportValue {
 }
 
 function mediaOf(file: unknown, context: SerialiseContext): ExportValue {
-  return context.mediaRef(file as StoredFile) as unknown as ExportValue
+  return context.mediaRef(readAs(fileSchema, file, 'a media file'))
+}
+
+/** The stored object of a component or a block of `attribute`. */
+function rowOf(value: unknown, attribute: Attribute): Row {
+  return readAs(rowSchema, value, `a ${attribute.type} attribute`)
 }
 
 function asList(value: unknown): unknown[] {

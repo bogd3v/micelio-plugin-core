@@ -15,6 +15,11 @@ export interface TarFile {
   body: Buffer | AsyncIterable<Buffer>
 }
 
+/** A file of an archive whose bytes are in memory. */
+export interface BufferedFile extends TarFile {
+  body: Buffer
+}
+
 /**
  * The chunks of a tar archive of `files`, in the order given.
  *
