@@ -1,8 +1,7 @@
 import type { Core, Schema, UID } from '@strapi/strapi'
-import { isSiteScoped, SITE_ATTRIBUTE } from '../site-scope'
+import { isContentTypeUid } from '../page-templates/read'
 import { withoutUndefined } from '../utils/without-undefined'
-
-type Entry = Record<string, unknown>
+import { componentOf, entriesOf, keepToSite, type Entry } from './keep-to-site'
 
 /** The attribute of a schema, read loosely: the shapes that differ by type are checked by `type`. */
 interface AttributeLike {
@@ -43,6 +42,15 @@ export interface DraftReference {
 /** A `DraftReference` with the content API's authentication of the request, which its populate is sanitised for. */
 type DraftRead = DraftReference & { auth: unknown }
 
+/**
+ * The document service as this read calls it: `populate` is what the sanitising let through, which no
+ * type describes, so `findOne` takes any parameters besides `documentId`. Assigning
+ * `strapi.documents(uid)` to it widens Strapi's own parameter type on purpose.
+ */
+interface DraftReader {
+  findOne(params: { documentId: string; [param: string]: unknown }): Promise<Entry | null>
+}
+
 /** The answer of {@link readDraftQuery}: why the query cannot be served, or what it asks for. */
 export type DraftQuery = { problem: string } | { populate: PopulateSpec }
 
@@ -51,6 +59,9 @@ const QUERY_KEYS = new Set(['populate', 'site'])
 const ALWAYS_FIELDS = new Set(['id', 'documentId', 'createdAt', 'updatedAt'])
 const NOT_SCALAR = new Set(['relation', 'component', 'dynamiczone', 'media'])
 const NO_POPULATE: PopulateSpec = { all: false, children: new Map() }
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /** A refusal with the reason the client reads; thrown inside the parser, answered by {@link readDraftQuery}. */
 class QueryProblem extends Error {}
@@ -136,12 +147,14 @@ export async function readDraft(
     schema,
     { auth: options.auth }
   )
-  const entry = (await strapi.documents(options.uid).findOne({
+  // Widens the parameter on purpose: see DraftReader.
+  const documents: DraftReader = strapi.documents(options.uid)
+  const entry = await documents.findOne({
     ...params,
     documentId: options.documentId,
     locale: options.locale,
     status: options.status ?? 'draft',
-  } as never)) as Entry | null
+  })
   if (!entry) return null
   const draft = options.draftReference && { ...options.draftReference, auth: options.auth }
   await publishedRelations(strapi, entry, schema, options.populate, draft)
@@ -233,10 +246,8 @@ function parseNode(
 ): PopulateNode | undefined {
   if (sub === false || sub === 'false') return undefined
   const options = sub === true || sub === 'true' || sub === '' ? {} : sub
-  if (typeof options !== 'object' || options === null || Array.isArray(options)) {
-    fail(`${path} must be true or an object`)
-  }
-  const given = options as Record<string, unknown>
+  if (!isRecord(options)) fail(`${path} must be true or an object`)
+  const given = options
   const only = (...keys: string[]): void => {
     for (const key of Object.keys(given)) {
       if (!keys.includes(key)) fail(`${path} does not take "${key}"`)
@@ -270,7 +281,7 @@ function parseNode(
     }
     case 'component':
       only('fields', 'populate')
-      return componentNode(strapi, given, attribute.component as UID.Component, path, draftTarget)
+      return componentNode(strapi, given, attribute.component, path, draftTarget)
     case 'dynamiczone': {
       only('on')
       if (given.on === undefined) return {}
@@ -300,7 +311,7 @@ function parseNode(
 function componentNode(
   strapi: Core.Strapi,
   given: Record<string, unknown>,
-  uid: UID.Component,
+  uid: string | undefined,
   path: string,
   draftTarget: UID.ContentType | undefined
 ): PopulateNode {
@@ -321,16 +332,6 @@ function componentNode(
   return node
 }
 
-/**
- * The schema of a component that an attribute names. Strapi does not boot when an attribute names one
- * that is not registered, so a missing one is a bug: `reduce` throws a `TypeError` on the empty list.
- */
-function componentOf(strapi: Core.Strapi, uid: UID.Component): Schema.Component {
-  return [strapi.components[uid]]
-    .filter((component) => component !== undefined)
-    .reduce((component) => component)
-}
-
 /** The type a relation points to, when it is one the draft read may follow. */
 function relationTarget(
   strapi: Core.Strapi,
@@ -341,11 +342,11 @@ function relationTarget(
   if (
     typeof target !== 'string' ||
     target.startsWith('admin::') ||
-    !(target in strapi.contentTypes)
+    !isContentTypeUid(strapi, target)
   ) {
     return fail(`${path} is a relation the draft read does not follow`)
   }
-  return target as UID.ContentType
+  return target
 }
 
 function fieldsOf(
@@ -384,15 +385,12 @@ function draftPopulate(
     if (attribute?.type === 'media') {
       populate[name] = node.fields ? { fields: node.fields } : true
     } else if (attribute?.type === 'component') {
-      populate[name] = componentPopulate(strapi, node, attribute.component as UID.Component)
+      populate[name] = componentPopulate(strapi, node, attribute.component)
     } else if (attribute?.type === 'dynamiczone') {
       populate[name] = node.on
         ? {
             on: Object.fromEntries(
-              [...node.on].map(([uid, fragment]) => [
-                uid,
-                componentPopulate(strapi, fragment, uid as UID.Component),
-              ])
+              [...node.on].map(([uid, fragment]) => [uid, componentPopulate(strapi, fragment, uid)])
             ),
           }
         : true
@@ -403,7 +401,11 @@ function draftPopulate(
   return populate
 }
 
-function componentPopulate(strapi: Core.Strapi, node: PopulateNode, uid: UID.Component): unknown {
+function componentPopulate(
+  strapi: Core.Strapi,
+  node: PopulateNode,
+  uid: string | undefined
+): unknown {
   const options: Record<string, unknown> = {}
   if (node.fields) options.fields = node.fields
   if (node.populate)
@@ -422,32 +424,33 @@ async function publishedRelations(
   spec: PopulateSpec,
   draft: DraftRead | undefined
 ): Promise<void> {
-  for (const [name, attribute] of Object.entries(schema.attributes) as [string, AttributeLike][]) {
+  for (const [name, attribute] of Object.entries(schema.attributes)) {
     const value = entry[name]
     if (value === undefined || value === null) continue
     const node = spec.children.get(name) ?? (spec.all ? {} : undefined)
     if (attribute.type === 'relation') {
       // A polymorphic relation has no target to read the published version of.
-      if (typeof attribute.target !== 'string') {
+      if (!('target' in attribute) || typeof attribute.target !== 'string') {
         delete entry[name]
         continue
       }
-      const target = attribute.target as UID.ContentType
+      const target = attribute.target
       const published: Entry[] = []
-      for (const related of Array.isArray(value) ? (value as Entry[]) : [value as Entry]) {
+      for (const related of entriesOf(name, value)) {
         const read = await publishedOf(strapi, target, related, node ?? {}, draft)
         if (read) published.push(read)
       }
       entry[name] = Array.isArray(value) ? published : (published[0] ?? null)
     } else if (attribute.type === 'component') {
-      const component = componentOf(strapi, attribute.component as UID.Component)
-      for (const child of Array.isArray(value) ? (value as Entry[]) : [value as Entry]) {
+      const component = componentOf(strapi, attribute.component)
+      for (const child of entriesOf(name, value)) {
         await publishedRelations(strapi, child, component, node?.populate ?? NO_POPULATE, draft)
       }
     } else if (attribute.type === 'dynamiczone') {
-      for (const child of value as Entry[]) {
-        const uid = child.__component as UID.Component
-        const component = strapi.components[uid]
+      const components: Partial<Record<string, Schema.Component>> = { ...strapi.components }
+      for (const child of entriesOf(name, value)) {
+        const uid = String(child.__component)
+        const component = components[uid]
         if (!component) continue
         await publishedRelations(
           strapi,
@@ -484,13 +487,15 @@ async function publishedOf(
   for (const [name, child] of node.populate?.children ?? []) {
     media[name] = child.fields ? { fields: child.fields } : true
   }
-  return await strapi.documents(target).findOne({
+  // Widens the parameter on purpose: see DraftReader.
+  const documents: DraftReader = strapi.documents(target)
+  return await documents.findOne({
     documentId: related.documentId,
     locale: typeof related.locale === 'string' ? related.locale : undefined,
     status: 'published',
     fields: node.fields,
     populate: Object.keys(media).length > 0 ? media : undefined,
-  } as never)
+  })
 }
 
 /**
@@ -521,103 +526,15 @@ async function asDocument(
     schema,
     { auth: read.auth }
   )
-  const entry = (await strapi.documents(target).findOne({
+  // Widens the parameter on purpose: see DraftReader.
+  const documents: DraftReader = strapi.documents(target)
+  const entry = await documents.findOne({
     ...params,
     documentId: read.documentId,
     locale: read.locale,
     status: read.status,
-  } as never)) as Entry | null
+  })
   if (entry && node.populate)
     await publishedRelations(strapi, entry, schema, node.populate, undefined)
   return entry
-}
-
-/** Receives the entries a relation holds and answers the ones to keep. */
-type Visitor = (target: UID.ContentType, entries: Entry[]) => Promise<Entry[]>
-
-/**
- * Removes from a draft the populated entries that belong to another site, at any depth.
- *
- * @remarks
- * The grant names one document of one site (ADR-0019, section 3), and a `populate` may follow its
- * relations to entries of any site, which the document service middleware does not filter. An
- * entry of a site-scoped type stays only when its published version belongs to `siteDocumentId`;
- * an entry whose site cannot be told (a `fields` that left out the `documentId`) and a polymorphic
- * relation go too. Entries of types that are not site-scoped (media, users) are not touched here:
- * what a token may read of them is the sanitising's.
- *
- * @param entry - The draft as the document service read it; changed in place.
- */
-async function keepToSite(
-  strapi: Core.Strapi,
-  entry: Entry,
-  schema: Schema.ContentType,
-  siteDocumentId: string
-): Promise<void> {
-  const found = new Map<UID.ContentType, Set<string>>()
-  await walk(strapi, entry, schema, async (target, entries) => {
-    if (!isSiteScoped(strapi.contentType(target))) return entries
-    const ids = found.get(target) ?? new Set<string>()
-    for (const { documentId } of entries) if (typeof documentId === 'string') ids.add(documentId)
-    found.set(target, ids)
-    return entries
-  })
-  if (found.size === 0) return
-
-  const owned = new Map<UID.ContentType, Set<string>>()
-  for (const [target, ids] of found) {
-    // A related entry is served as published: its published row decides the site.
-    const published = strapi.contentType(target).options?.draftAndPublish === true
-    const rows = (await strapi.db.query(target).findMany({
-      select: ['documentId'],
-      where: {
-        documentId: { $in: [...ids] },
-        [SITE_ATTRIBUTE]: { documentId: siteDocumentId },
-        ...(published ? { publishedAt: { $notNull: true } } : {}),
-      },
-    })) as { documentId: string }[]
-    owned.set(target, new Set(rows.map((row) => row.documentId)))
-  }
-  await walk(strapi, entry, schema, async (target, entries) => {
-    const ids = owned.get(target)
-    if (!isSiteScoped(strapi.contentType(target))) return entries
-    return entries.filter(
-      ({ documentId }) => typeof documentId === 'string' && ids?.has(documentId) === true
-    )
-  })
-}
-
-/** Goes through the relations of an entry, in its components and dynamic zones too, depth first. */
-async function walk(
-  strapi: Core.Strapi,
-  entry: Entry,
-  schema: Schema.ContentType | Schema.Component,
-  visit: Visitor
-): Promise<void> {
-  for (const [name, attribute] of Object.entries(schema.attributes)) {
-    const value = entry[name]
-    if (value === undefined || value === null) continue
-    if (attribute.type === 'relation') {
-      // A polymorphic relation has no target to look the site up in.
-      if (!('target' in attribute) || typeof attribute.target !== 'string') {
-        delete entry[name]
-        continue
-      }
-      const target = attribute.target
-      const many = Array.isArray(value)
-      const kept = await visit(target, many ? (value as Entry[]) : [value as Entry])
-      for (const child of kept) await walk(strapi, child, strapi.contentType(target), visit)
-      entry[name] = many ? kept : (kept[0] ?? null)
-    } else if (attribute.type === 'component') {
-      const component = componentOf(strapi, attribute.component)
-      for (const child of Array.isArray(value) ? (value as Entry[]) : [value as Entry]) {
-        await walk(strapi, child, component, visit)
-      }
-    } else if (attribute.type === 'dynamiczone') {
-      for (const child of value as Entry[]) {
-        const component = strapi.components[child.__component as UID.Component]
-        if (component) await walk(strapi, child, component, visit)
-      }
-    }
-  }
 }

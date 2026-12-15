@@ -1,19 +1,24 @@
 import type { Core } from '@strapi/strapi'
+import { z } from 'zod'
 import type { Context } from 'koa'
 import {
   EDITORIAL_NOTE_MAX_LENGTH,
   EDITORIAL_STATES,
   REVIEW_READ_PERMISSION,
-  type EditorialState,
 } from '../constants/editorial'
 import { TransitionError, type TransitionRequest } from '../editorial/transitions'
+import type { TransitionsService } from '../services/transitions'
 import { sendProblem } from '../utils/problem'
+import { readAs, withMethods } from '../utils/shape'
 import { withoutUndefined } from '../utils/without-undefined'
 
-interface AdminUser {
-  id: number
-  roles?: { code: string }[]
-}
+// The admin user of the request, as Strapi's admin authentication reads it, roles populated. A
+// role is not checked: one that is not an object, or whose `code` is not text, matches no policy,
+// as before.
+const userSchema = z.looseObject({
+  id: z.number(),
+  roles: z.array(z.unknown()).nullish(),
+})
 
 interface PermissionChecker {
   cannot: Record<'read' | 'update' | 'publish', (entity: object, field?: string) => boolean>
@@ -30,6 +35,13 @@ interface Ability {
   can(action: string, subject?: string): boolean
 }
 
+// What the admin's authentication puts in the context is typed `any`: checked here. An ability
+// without `can` fails where it did.
+const abilitySchema = withMethods<Ability>('can')
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null
+
 /** `POST /micelio/transitions` and `GET /micelio/review`, for an admin user: see `docs/api.md`. */
 export default ({
   strapi,
@@ -37,7 +49,7 @@ export default ({
   strapi: Core.Strapi
 }): { perform(ctx: Context): Promise<void>; inReview(ctx: Context): Promise<void> } => ({
   async inReview(ctx) {
-    const ability = ctx.state.userAbility as Ability
+    const ability = readAs(abilitySchema, ctx.state.userAbility, 'the ability of the request')
     if (!ability.can(REVIEW_READ_PERMISSION)) {
       sendProblem(ctx, {
         type: 'about:blank',
@@ -52,10 +64,10 @@ export default ({
     const checkerOf = (uid: string): PermissionChecker => {
       const checker =
         checkers.get(uid) ??
-        (strapi
+        strapi
           .plugin('content-manager')
-          .service('permission-checker')
-          .create({ userAbility: ability, model: uid }) as PermissionChecker)
+          .service<{ create(options: object): PermissionChecker }>('permission-checker')
+          .create({ userAbility: ability, model: uid })
       checkers.set(uid, checker)
       return checker
     }
@@ -66,7 +78,10 @@ export default ({
       entry === undefined
         ? ability.can('plugin::content-manager.explorer.read', uid)
         : !checkerOf(uid).cannot.read(entry, field)
-    const data = await strapi.plugin('micelio').service('transitions').inReview(mayRead)
+    const data = await strapi
+      .plugin('micelio')
+      .service<TransitionsService>('transitions')
+      .inReview(mayRead)
     ctx.body = { data }
   },
 
@@ -82,20 +97,21 @@ export default ({
       })
       return
     }
-    const user = ctx.state.user as AdminUser
+    const user = readAs(userSchema, ctx.state.user, 'the admin user')
+    // Strapi's checker calls it only when a check asks: it is not read here.
+    const userAbility: unknown = ctx.state.userAbility
     const checker = strapi
       .plugin('content-manager')
-      .service('permission-checker')
-      .create({ userAbility: ctx.state.userAbility, model: body.uid }) as PermissionChecker
+      .service<{ create(options: object): PermissionChecker }>('permission-checker')
+      .create({ userAbility, model: body.uid })
     try {
       const result = await strapi
         .plugin('micelio')
-        .service('transitions')
+        .service<TransitionsService>('transitions')
         .perform({
           ...body,
-          actor: { kind: 'user', id: user.id, roles: (user.roles ?? []).map((role) => role.code) },
-          isPermitted: (action: 'update' | 'publish', entry: object) =>
-            !checker.cannot[action](entry),
+          actor: { kind: 'user', id: user.id, roles: codesOf(user.roles) },
+          isPermitted: (action, entry) => !checker.cannot[action](entry),
         })
       ctx.body = { data: result }
     } catch (error) {
@@ -115,21 +131,24 @@ export default ({
 type TransitionBody = Omit<TransitionRequest, 'actor' | 'isPermitted'>
 
 function readBody(body: unknown): TransitionBody | undefined {
-  if (typeof body !== 'object' || body === null) return undefined
-  const { uid, documentId, to, locale, publishAt, note, dryRun } = body as Record<string, unknown>
+  if (!isObject(body)) return undefined
+  const { uid, documentId, locale, publishAt, note, dryRun } = body
+  const to = EDITORIAL_STATES.find((state) => state === body.to)
   if (typeof uid !== 'string' || typeof documentId !== 'string') return undefined
-  if (!EDITORIAL_STATES.includes(to as EditorialState)) return undefined
+  if (to === undefined) return undefined
   if (locale !== undefined && typeof locale !== 'string') return undefined
   if (publishAt !== undefined && typeof publishAt !== 'string') return undefined
   if (note !== undefined && typeof note !== 'string') return undefined
   if (dryRun !== undefined && typeof dryRun !== 'boolean') return undefined
-  return withoutUndefined({
-    uid,
-    documentId,
-    to: to as EditorialState,
-    locale,
-    publishAt,
-    note,
-    dryRun,
-  })
+  return withoutUndefined({ uid, documentId, to, locale, publishAt, note, dryRun })
+}
+
+/**
+ * The codes of the roles of a user. A role that is not an object, or whose code is not text, is
+ * left out: no policy lists it, so it never allowed a transition.
+ */
+function codesOf(roles: readonly unknown[] | null | undefined): string[] {
+  return (roles ?? []).flatMap((role) =>
+    isObject(role) && typeof role.code === 'string' ? [role.code] : []
+  )
 }

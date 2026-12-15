@@ -1,4 +1,4 @@
-import type { Core, UID } from '@strapi/strapi'
+import type { Core, Schema, UID } from '@strapi/strapi'
 import {
   HERO_COMPONENT,
   deriveMetaDescription,
@@ -8,8 +8,6 @@ import {
 } from '../../../contract/seo'
 import { SEO_ATTRIBUTE } from '../constants/seo'
 import { withoutUndefined } from '../utils/without-undefined'
-
-type Attributes = Record<string, { type?: string; components?: string[] }>
 
 /** A file of the media library, reduced to what the SEO checks read. */
 export interface FileFacts {
@@ -28,30 +26,40 @@ export interface SeoDraft {
   seo: { id?: number; metaTitle: string; metaDescription: string; image: FileFacts | null }
 }
 
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null
+
 const text = (value: unknown): string => (typeof value === 'string' ? value : '')
 const num = (value: unknown): number | null => (typeof value === 'number' ? value : null)
 
+/** The `populate` {@link populateOf} makes: media, relations and zones, each with what it reads. */
+type ZonePopulate = Record<
+  string,
+  | { populate: string[] }
+  | { fields: string[] }
+  | { on: Record<string, true | { populate: string[] }> }
+>
+
 /** The dynamic zones of a content type, by name. */
 export function zonesOf(strapi: Core.Strapi, uid: UID.ContentType): string[] {
-  return Object.entries(strapi.contentType(uid).attributes as Attributes)
+  return Object.entries(strapi.contentType(uid).attributes)
     .filter(([, attribute]) => attribute.type === 'dynamiczone')
     .map(([name]) => name)
 }
 
 /** The `populate` that reads every zone of the type with the media of each block, the seo component with its image and the site's name. */
-function populateOf(strapi: Core.Strapi, uid: UID.ContentType): Record<string, unknown> {
-  const attributes = strapi.contentType(uid).attributes as Attributes
-  const populate: Record<string, unknown> = {
+function populateOf(strapi: Core.Strapi, uid: UID.ContentType): ZonePopulate {
+  const components: Partial<Record<string, Schema.Component>> = { ...strapi.components }
+  const populate: ZonePopulate = {
     [SEO_ATTRIBUTE]: { populate: ['metaImage'] },
     site: { fields: ['name', 'slug'] },
   }
-  for (const zone of zonesOf(strapi, uid)) {
+  for (const [zone, attribute] of Object.entries(strapi.contentType(uid).attributes)) {
+    if (attribute.type !== 'dynamiczone') continue
     populate[zone] = {
       on: Object.fromEntries(
-        (attributes[zone]?.components ?? []).map((component) => {
-          const media = Object.entries(
-            (strapi.components[component as UID.Component]?.attributes ?? {}) as Attributes
-          )
+        (attribute.components ?? []).map((component) => {
+          const media = Object.entries(components[component]?.attributes ?? {})
             .filter(([, attribute]) => attribute.type === 'media')
             .map(([name]) => name)
           return [component, media.length > 0 ? { populate: media } : true]
@@ -63,8 +71,8 @@ function populateOf(strapi: Core.Strapi, uid: UID.ContentType): Record<string, u
 }
 
 function fileFacts(value: unknown): FileFacts | null {
-  if (typeof value !== 'object' || value === null) return null
-  const file = value as Record<string, unknown>
+  if (!isObject(value)) return null
+  const file = value
   if (typeof file.id !== 'number') return null
   return {
     id: file.id,
@@ -84,23 +92,24 @@ export async function readSeoDraft(
   strapi: Core.Strapi,
   target: { uid: UID.ContentType; documentId: string; locale?: string | null }
 ): Promise<SeoDraft | null> {
-  const draft = (await strapi.documents(target.uid).findOne({
+  const draft: Record<string, unknown> | null = await strapi.documents(target.uid).findOne({
     documentId: target.documentId,
-    locale: target.locale ?? undefined,
+    ...withoutUndefined({ locale: target.locale ?? undefined }),
     status: 'draft',
     populate: populateOf(strapi, target.uid),
-  } as never)) as Record<string, unknown> | null
+  })
   if (!draft) return null
-  const site = draft.site as { name?: unknown; slug?: unknown } | null | undefined
-  const seo = draft[SEO_ATTRIBUTE] as Record<string, unknown> | null | undefined
+  const site = isObject(draft.site) ? draft.site : undefined
+  const stored = draft[SEO_ATTRIBUTE]
+  const seo = isObject(stored) ? stored : undefined
   return {
     title: text(draft.title),
     siteName: text(site?.name) || text(site?.slug),
     zones: Object.fromEntries(
-      zonesOf(strapi, target.uid).map((zone) => [
-        zone,
-        Array.isArray(draft[zone]) ? (draft[zone] as unknown[]) : [],
-      ])
+      zonesOf(strapi, target.uid).map((zone) => {
+        const blocks: unknown = draft[zone]
+        return [zone, Array.isArray(blocks) ? blocks : []]
+      })
     ),
     seo: withoutUndefined({
       id: typeof seo?.id === 'number' ? seo.id : undefined,
@@ -117,10 +126,8 @@ async function heroImageOf(
   blocks: readonly unknown[]
 ): Promise<FileFacts | null> {
   for (const block of blocks) {
-    if (typeof block !== 'object' || block === null) continue
-    const own = block as Record<string, unknown>
-    if (own.__component !== HERO_COMPONENT) continue
-    const file = await fileOf(strapi, heroFileOf(own))
+    if (!isObject(block) || block.__component !== HERO_COMPONENT) continue
+    const file = await fileOf(strapi, heroFileOf(block))
     if (file?.mime?.startsWith('image/')) return file
   }
   return null

@@ -1,8 +1,13 @@
-import type { Core, UID } from '@strapi/strapi'
+import type { Core, Schema } from '@strapi/strapi'
+import { z } from 'zod'
 import { EDITORIAL_ATTRIBUTE } from '../constants/editorial'
 import { isEditorial } from '.'
 import { performTransition } from './transitions'
+import { readAs } from '../utils/shape'
 import { withoutUndefined } from '../utils/without-undefined'
+
+// What is read of the database: each row on its own, so that one fails alone.
+const dueRow = z.looseObject({ documentId: z.string(), locale: z.string().nullish() })
 
 /** Name of the cron job that publishes scheduled entries. */
 export const SCHEDULER_JOB = 'micelio-publish-scheduled'
@@ -20,18 +25,22 @@ export const SCHEDULER_JOB = 'micelio-publish-scheduled'
  */
 export async function publishDueEntries(strapi: Core.Strapi, now = new Date()): Promise<number> {
   let published = 0
-  for (const uid of Object.keys(strapi.contentTypes) as UID.ContentType[]) {
-    if (!isEditorial(strapi.contentType(uid))) continue
+  const types: Record<string, Schema.ContentType> = { ...strapi.contentTypes }
+  for (const [uid, schema] of Object.entries(types)) {
+    if (!isEditorial(schema)) continue
     // Draft rows only: the editorial state lives on the draft.
-    const due = (await strapi.db.query(uid).findMany({
+    const due: unknown[] = await strapi.db.query(uid).findMany({
       select: ['documentId', 'locale'],
       where: {
         publishedAt: null,
         [EDITORIAL_ATTRIBUTE]: { state: 'scheduled', publishAt: { $lte: now } },
       },
-    })) as { documentId: string; locale?: string | null }[]
-    for (const entry of due) {
+    })
+    for (const row of due) {
+      let name = ''
       try {
+        const entry = readAs(dueRow, row, 'a due entry')
+        name = ` ${entry.documentId}`
         await performTransition(
           strapi,
           withoutUndefined({
@@ -45,7 +54,7 @@ export async function publishDueEntries(strapi: Core.Strapi, now = new Date()): 
         published += 1
       } catch (error) {
         strapi.log.error(
-          `micelio: could not publish scheduled entry ${uid} ${entry.documentId}: ${String(error)}`
+          `micelio: could not publish scheduled entry ${uid}${name}: ${String(error)}`
         )
       }
     }

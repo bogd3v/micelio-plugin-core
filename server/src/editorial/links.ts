@@ -1,9 +1,11 @@
-import type { Core, UID } from '@strapi/strapi'
+import type { Core, Schema, UID } from '@strapi/strapi'
 import { populateOf } from '../block-settings/populate'
 import { SLUG_ATTRIBUTE } from '../constants/page-settings'
 import { hasPageSettings } from '../page-settings'
+import { attributesOfHost } from '../page-templates/read'
 import { blockOfComponent, type AttributesOf } from '../page-templates/rules'
 import { isSiteScoped, SITE_ATTRIBUTE } from '../site-scope'
+import { withoutUndefined } from '../utils/without-undefined'
 
 /** A link of a block to an address of the site itself, such as `/pricing`. */
 export interface InternalLink {
@@ -33,7 +35,7 @@ const isRecord = (value: unknown): value is Row =>
 /** The address of a link to the site itself, or `undefined` for one that leaves it or names no page. */
 function internalPath(url: unknown): string | undefined {
   if (typeof url !== 'string' || !url.startsWith('/') || url.startsWith('//')) return undefined
-  const path = url.split(/[?#]/)[0]!.replace(/\/+$/, '')
+  const path = url.replace(/[?#][^]*$/, '').replace(/\/+$/, '')
   return path === '' ? undefined : path
 }
 
@@ -44,17 +46,18 @@ function linksIn(
   prefix: string
 ): Omit<InternalLink, 'block' | 'position'>[] {
   return Object.entries(attributesOf(component) ?? {}).flatMap(([name, attribute]) => {
-    if (attribute.type !== 'component' || !attribute.component) return []
+    const { component: part } = attribute
+    if (attribute.type !== 'component' || !part) return []
     const value = row[name]
-    const items = attribute.repeatable ? (Array.isArray(value) ? value : []) : [value]
+    const items: unknown[] = attribute.repeatable ? (Array.isArray(value) ? value : []) : [value]
     return items.flatMap((item, index) => {
       if (!isRecord(item)) return []
       const field = attribute.repeatable ? `${prefix}${name}[${index}]` : `${prefix}${name}`
-      if (attribute.component!.endsWith('.link')) {
+      if (part.endsWith('.link')) {
         const path = internalPath(item.url)
         return path ? [{ field, path }] : []
       }
-      return linksIn(attributesOf, attribute.component!, item, `${field}.`)
+      return linksIn(attributesOf, part, item, `${field}.`)
     })
   })
 }
@@ -99,21 +102,18 @@ export async function findLinksToDraftsIn(
 ): Promise<LinkToDraft[]> {
   if (!target.site) return []
   const model = strapi.contentType(target.uid)
-  const zones = Object.entries(model.attributes as Record<string, { type?: string }>)
+  const zones = Object.entries(model.attributes)
     .filter(([, attribute]) => attribute.type === 'dynamiczone')
     .map(([name]) => name)
   if (zones.length === 0) return []
-  const attributesOf: AttributesOf = (uid) => strapi.components[uid as UID.Component]?.attributes
+  const attributesOf = attributesOfHost(strapi)
   const locale = target.locale ?? undefined
-  const draft = (await strapi.documents(target.uid).findOne({
+  const draft: Row | null = await strapi.documents(target.uid).findOne({
     documentId: target.documentId,
-    locale,
+    ...withoutUndefined({ locale }),
     status: 'draft',
-    populate: populateOf(
-      model.attributes,
-      (component) => attributesOf(component) as Record<string, unknown> | undefined
-    ),
-  } as never)) as Row | null
+    populate: populateOf(model.attributes, attributesOf),
+  })
   const links = zones.flatMap((zone) => {
     const value = draft?.[zone]
     return Array.isArray(value)
@@ -122,10 +122,10 @@ export async function findLinksToDraftsIn(
   })
   if (links.length === 0) return []
 
-  const pageTypes = (Object.keys(strapi.contentTypes) as UID.ContentType[]).filter((uid) => {
-    const schema = strapi.contentType(uid)
-    return hasPageSettings(schema) && isSiteScoped(schema)
-  })
+  const types: Record<string, Schema.ContentType> = { ...strapi.contentTypes }
+  const pageTypes = Object.values(types)
+    .filter((schema) => hasPageSettings(schema) && isSiteScoped(schema))
+    .map((schema) => schema.uid)
   const found: LinkToDraft[] = []
   for (const link of links) {
     const page = await draftPageAt(strapi, pageTypes, link.path.slice(1), target.site, locale)
@@ -144,17 +144,17 @@ async function draftPageAt(
 ): Promise<LinkToDraft['page'] | undefined> {
   for (const uid of pageTypes) {
     const documents = strapi.documents(uid)
-    const draft = (await documents.findFirst({
-      locale,
+    const draft: Row | null = await documents.findFirst({
+      ...withoutUndefined({ locale }),
       status: 'draft',
       filters: { [SLUG_ATTRIBUTE]: slug, [SITE_ATTRIBUTE]: { documentId: site } },
-    } as never)) as Row | null
+    })
     if (!draft || typeof draft.documentId !== 'string') continue
     const live = await documents.findOne({
       documentId: draft.documentId,
-      locale,
+      ...withoutUndefined({ locale }),
       status: 'published',
-    } as never)
+    })
     if (live) return undefined
     const title = typeof draft.title === 'string' && draft.title !== '' ? draft.title : slug
     return { uid, documentId: draft.documentId, title }

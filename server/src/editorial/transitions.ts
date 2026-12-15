@@ -1,7 +1,9 @@
 import type { Core, UID } from '@strapi/strapi'
+import { z } from 'zod'
 import {
   EDITORIAL_ATTRIBUTE,
   EDITORIAL_NOTE_MAX_LENGTH,
+  EDITORIAL_STATES,
   LINK_TO_DRAFT,
   type EditorialState,
 } from '../constants/editorial'
@@ -15,14 +17,17 @@ import { hasPageSettings } from '../page-settings'
 import { DESCRIPTION_REPEATS_TITLE, SEO_INVALID } from '../constants/seo'
 import { checkSeoOf, describeSeoProblem } from '../seo/check'
 import { findSampleTextIn } from '../page-templates/check'
+import { isContentTypeUid } from '../page-templates/read'
 import { SAMPLE_TEXT_PRESENT } from '../constants/page-templates'
 import { recordSlugChange, type SlugChange } from '../page-settings/record'
 import { SITE_ATTRIBUTE } from '../site-scope'
 import type { EntryPayload, TransitionPayload } from '../types/hooks'
 import { isEditorial } from '.'
 import { runAsTransition } from './context'
+import { idOf } from './guard'
 import { findLinksToDraftsIn, type LinkToDraft } from './links'
 import { type Actor, isTransition, mayPerform, parseEditorialPolicy } from './machine'
+import { readAs } from '../utils/shape'
 import { withoutUndefined } from '../utils/without-undefined'
 
 /** What a transition is asked to do. */
@@ -127,18 +132,16 @@ export class TransitionError extends Error {
   }
 }
 
-interface EditorialEntry {
-  documentId: string
-  locale?: string | null
-  editorial?: {
-    state?: EditorialState
-    publishAt?: string | null
-    reviewedBy?: { id: number } | null
-    publishedBy?: { id: number } | null
-  } | null
-  site?: { documentId: string; editorialPolicy?: unknown } | null
-  slug?: unknown
-}
+// What is read of the entry. Its `state` is not checked: one the machine does not know, whatever it
+// holds, moves nowhere.
+const editorialEntry = z.looseObject({
+  documentId: z.string(),
+  locale: z.string().nullish(),
+  editorial: z.looseObject({ publishAt: z.string().nullish() }).nullish(),
+  site: z.looseObject({ documentId: z.string() }).nullish(),
+})
+
+type EditorialEntry = z.output<typeof editorialEntry>
 
 /**
  * Moves an entry from its editorial state to another (ADR-0017, section 5).
@@ -200,13 +203,14 @@ interface EditorialEntry {
  * (a republish included) or unpublished, `afterPublish` or `afterUnpublish`. Every caller, the scheduler included, fires
  * them by calling this function.
  *
- * @throws {@link TransitionError} when the transition is refused, with its status and code.
+ * @throws {@link TransitionError} when the transition is refused, with its status and code, and
+ * `TypeError` when the entry's site has no `documentId`: the route answers 500.
  */
 export async function performTransition(
   strapi: Core.Strapi,
   request: TransitionRequest
 ): Promise<TransitionResult> {
-  const uid = request.uid as UID.ContentType
+  const { uid } = request
   const note = request.note?.trim() || null
   if (note !== null && note.length > EDITORIAL_NOTE_MAX_LENGTH) {
     throw new TransitionError(
@@ -215,7 +219,7 @@ export async function performTransition(
       `The note is longer than ${EDITORIAL_NOTE_MAX_LENGTH} characters`
     )
   }
-  if (!isEditorial(strapi.contentType(uid))) {
+  if (!isContentTypeUid(strapi, uid) || !isEditorial(strapi.contentType(uid))) {
     throw new TransitionError(
       400,
       'editorialTypeInvalid',
@@ -223,28 +227,31 @@ export async function performTransition(
     )
   }
   const documents = strapi.documents(uid)
-  const entry = (await documents.findOne({
+  const found = await documents.findOne({
     documentId: request.documentId,
-    locale: request.locale,
+    ...withoutUndefined({ locale: request.locale }),
     status: 'draft',
     populate: {
       [EDITORIAL_ATTRIBUTE]: { populate: ['reviewedBy', 'publishedBy'] },
       [SITE_ATTRIBUTE]: { fields: ['documentId', 'editorialPolicy'] },
       createdBy: true,
     },
-  } as never)) as EditorialEntry | null
+  })
+  const entry = readAs(editorialEntry.nullable(), found, 'the entry of a transition')
   if (!entry) {
     throw new TransitionError(404, 'editorialEntryNotFound', 'There is no such entry')
   }
 
-  const transition = { from: entry.editorial?.state ?? 'draft', to: request.to }
-  if (!isTransition(transition)) {
+  const state: unknown = entry.editorial?.state ?? 'draft'
+  const from = EDITORIAL_STATES.find((known) => known === state)
+  if (!from || !isTransition({ from, to: request.to })) {
     throw new TransitionError(
       409,
       'editorialTransitionInvalid',
-      `An entry cannot move from ${transition.from} to ${transition.to}`
+      `An entry cannot move from ${String(state)} to ${request.to}`
     )
   }
+  const transition = { from, to: request.to }
   const policy = parseEditorialPolicy(entry.site?.editorialPolicy)
   const touchesPublished = transition.from === 'published' || transition.to === 'published'
   if (
@@ -327,13 +334,14 @@ export async function performTransition(
   const editorial = {
     state: transition.to,
     publishAt,
-    reviewedBy:
-      transition.from === 'in_review' ? userId : (entry.editorial?.reviewedBy?.id ?? null),
-    publishedBy:
-      transition.to === 'published' ? userId : (entry.editorial?.publishedBy?.id ?? null),
+    reviewedBy: transition.from === 'in_review' ? userId : idOf(entry.editorial?.reviewedBy),
+    publishedBy: transition.to === 'published' ? userId : idOf(entry.editorial?.publishedBy),
     note,
   }
-  const target = { documentId: entry.documentId, locale: entry.locale ?? undefined }
+  const target = {
+    documentId: entry.documentId,
+    ...withoutUndefined({ locale: entry.locale ?? undefined }),
+  }
   const payload: TransitionPayload = {
     site: entry.site?.documentId ?? null,
     type: request.uid,
@@ -389,10 +397,10 @@ export async function performTransition(
     runAsTransition(async () => {
       // A republish never unpublishes: the live version stays until the one `publish` replaces it.
       if (transition.from === 'published' && transition.to !== 'published') {
-        await documents.unpublish(target as never)
+        await documents.unpublish(target)
       }
-      await documents.update({ ...target, data: { [EDITORIAL_ATTRIBUTE]: editorial } } as never)
-      if (transition.to === 'published') await documents.publish(target as never)
+      await documents.update({ ...target, data: { [EDITORIAL_ATTRIBUTE]: editorial } })
+      if (transition.to === 'published') await documents.publish(target)
       if (slugChange) await recordSlugChange(strapi, slugChange)
     })
   )
@@ -436,13 +444,13 @@ async function slugChangeOf(
   uid: UID.ContentType,
   entry: EditorialEntry
 ): Promise<SlugChange | null> {
-  const live = (await strapi.documents(uid).findOne({
+  const live = await strapi.documents(uid).findOne({
     documentId: entry.documentId,
-    locale: entry.locale ?? undefined,
+    ...withoutUndefined({ locale: entry.locale ?? undefined }),
     status: 'published',
-  } as never)) as { slug?: unknown } | null
-  const to = entry[SLUG_ATTRIBUTE as 'slug']
-  const from = live?.[SLUG_ATTRIBUTE as 'slug']
+  })
+  const to = entry[SLUG_ATTRIBUTE]
+  const from: unknown = live?.[SLUG_ATTRIBUTE]
   if (!entry.site || typeof from !== 'string' || typeof to !== 'string') return null
   if (from === '' || to === '' || from === to) return null
   return { site: entry.site.documentId, locale: entry.locale ?? null, from, to }

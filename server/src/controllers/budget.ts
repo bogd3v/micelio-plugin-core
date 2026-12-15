@@ -8,7 +8,15 @@ import { TransitionError } from '../editorial/transitions'
 import { readableDraft, type UserAbility } from '../preview/access'
 import type { BudgetService } from '../services/budget'
 import { sendProblem } from '../utils/problem'
+import { readAs, withMethods } from '../utils/shape'
 import type { BudgetReport } from '../types/budget'
+
+// What the admin's authentication puts in the context is typed `any`: checked here. No ability is
+// no permission, and one without `can` fails as it did.
+const abilitySchema = withMethods<UserAbility>('can').nullish()
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null
 
 const TITLES: Record<number, string> = {
   400: 'Bad Request',
@@ -66,8 +74,9 @@ export default ({ strapi }: { strapi: Core.Strapi }): BudgetController => {
     },
 
     async measure(ctx) {
-      const ability = ctx.state.userAbility as UserAbility | undefined
-      const adminUser = (ctx.state.user as { id?: number } | undefined)?.id
+      const ability = readAs(abilitySchema, ctx.state.userAbility, 'the ability of the request')
+      const user: unknown = ctx.state.user
+      const adminUser = isObject(user) ? user.id : undefined
       if (typeof adminUser !== 'number' || ability?.can(PREVIEW_PERMISSION) !== true) {
         refuse(
           ctx,
@@ -96,13 +105,7 @@ export default ({ strapi }: { strapi: Core.Strapi }): BudgetController => {
         )
         return
       }
-      const access = await readableDraft(
-        strapi,
-        ctx.state.userAbility,
-        body.uid,
-        body.documentId,
-        body.locale
-      )
+      const access = await readableDraft(strapi, ability, body.uid, body.documentId, body.locale)
       if (access.status === 'missing') {
         refuse(ctx, 404, 'editorialEntryNotFound', 'There is no such entry')
         return
@@ -141,8 +144,8 @@ function readBody(
 ):
   | { uid: string; documentId: string; locale: string | null | undefined; report: BudgetReport }
   | undefined {
-  if (typeof body !== 'object' || body === null) return undefined
-  const { uid, documentId, locale, report: sent } = body as Record<string, unknown>
+  if (!isObject(body)) return undefined
+  const { uid, documentId, locale, report: sent } = body
   if (typeof uid !== 'string' || typeof documentId !== 'string') return undefined
   if (locale !== undefined && locale !== null && typeof locale !== 'string') return undefined
   const report = parseWeightReport(sent)

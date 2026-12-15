@@ -21,10 +21,10 @@ import type { ContentTypeSchema } from '../site-scope'
 export function withEditorial<T extends ContentTypeSchema>(schema: T): T {
   return {
     ...schema,
-    options: { ...(schema.options as object | undefined), draftAndPublish: true },
+    options: Object.assign({}, schema.options, { draftAndPublish: true }),
     pluginOptions: {
       ...schema.pluginOptions,
-      micelio: { ...(schema.pluginOptions?.micelio as object | undefined), editorial: true },
+      micelio: Object.assign({}, schema.pluginOptions?.micelio, { editorial: true }),
     },
     attributes: {
       ...schema.attributes,

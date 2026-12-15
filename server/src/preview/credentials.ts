@@ -11,7 +11,13 @@ import type {
   PreviewExpectation,
   PreviewOverrides,
   PreviewSystemBinding,
+  PreviewTarget,
 } from '../types/preview'
+
+/** The fields of either binding: a token's or grant's, and a system grant's. */
+type AnyBinding = PreviewTarget &
+  Partial<Pick<PreviewBinding, 'adminUser' | 'adminOrigin' | 'overrides'>> &
+  Partial<Pick<PreviewSystemBinding, 'entryVersion' | 'reusableBlock'>>
 
 const LIFETIME_SECONDS: Record<PreviewCredentialKind, number> = {
   token: PREVIEW_TOKEN_TTL_SECONDS,
@@ -45,9 +51,7 @@ export function issueCredential(
   now: Date = new Date()
 ): { value: string; record: PreviewCredentialRecord } {
   const value = randomBytes(32).toString('base64url')
-  const { reusableBlock, overrides, ...bound } = binding as PreviewSystemBinding & {
-    overrides?: PreviewOverrides
-  }
+  const { reusableBlock, overrides, ...bound }: AnyBinding = binding
   const record: PreviewCredentialRecord = {
     adminUser: null,
     adminOrigin: null,
@@ -73,7 +77,7 @@ export function issueCredential(
  * @returns `null` for a record without an admin user or origin, which no token or grant is.
  */
 export function bindingOf(record: PreviewCredentialRecord): PreviewBinding | null {
-  if (record.adminUser == null || record.adminOrigin == null) return null
+  if (record.adminUser === null || record.adminOrigin === null) return null
   const overrides = overridesOf(record)
   return {
     siteDocumentId: record.siteDocumentId,
@@ -88,10 +92,10 @@ export function bindingOf(record: PreviewCredentialRecord): PreviewBinding | nul
 
 /** The override a stored token or grant carries, or `null` when it has none. */
 export function overridesOf(record: PreviewCredentialRecord): PreviewOverrides | null {
-  if (record.theme == null && record.accentOverrides == null) return null
+  if (record.theme === undefined && record.accentOverrides === undefined) return null
   return {
-    ...(record.theme != null ? { theme: record.theme } : {}),
-    ...(record.accentOverrides != null ? { accentOverrides: record.accentOverrides } : {}),
+    ...(record.theme !== undefined ? { theme: record.theme } : {}),
+    ...(record.accentOverrides !== undefined ? { accentOverrides: record.accentOverrides } : {}),
   }
 }
 
@@ -125,7 +129,7 @@ export function mayUseCredential(
     return false
   }
   return (
-    record.reusableBlockDocumentId == null ||
+    record.reusableBlockDocumentId === null ||
     isSameInstant(record.reusableBlockVersion, expected.reusableBlockVersion)
   )
 }
