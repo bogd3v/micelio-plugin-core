@@ -1,6 +1,7 @@
 // What an import checks and resolves before it writes anything (`docs/export-format.md`,
 // "Integrity" and "Import").
 import type { Core, UID } from '@strapi/strapi'
+import { z } from 'zod'
 import { BlockGroupError } from '../block-groups/error'
 import { findGroupViolation } from '../block-groups/rules'
 import { findBlockOptionViolation } from '../block-options/rules'
@@ -26,25 +27,58 @@ import { deserialiseData, type DeserialiseContext, type RefState } from './deser
 import { ExportError } from './errors'
 import type { ExistingPolicy, ImportRequest } from './importer'
 import { keepBoth } from './keep-both'
-import { exportedTypes, type ExportedType, type Row } from './model'
+import { exportedTypes, type ExportedType } from './model'
 import { mayChangeTheme } from '../themes/documents'
-import type { Attributes } from './serialise'
-import type { ExportDocument, ExportVersion } from './types'
+import { attributesOfHost, isContentTypeUid } from '../page-templates/read'
+import type { Attribute, Attributes } from './serialise'
+import type { ExportDocument, ExportValue, ExportVersion } from './types'
+import { readAs, withMethods } from '../utils/shape'
 import { withoutUndefined } from '../utils/without-undefined'
 
+/** A type of the target that the archive holds, with the archive's documents of it. */
+export interface ArchivedType extends ExportedType {
+  uid: UID.ContentType
+  documents: ExportDocument[]
+}
+
 /** The target's site, as an import resolves it. */
-interface SiteRow {
+interface TargetSite {
   documentId: string
   slug: string
-  hosts?: unknown
-  isDefault?: boolean
+  isNew: boolean
 }
+
+interface LocalesService {
+  getDefaultLocale(): Promise<unknown>
+  find(): Promise<unknown>
+}
+
+// Strapi stores no default locale until it has one.
+const defaultLocaleSchema = z.string().nullish()
+// What a row only compares may be `null`: an import goes on without it.
+const localeRows = z.array(z.looseObject({ code: z.string().nullish() }))
+const roleRows = z.array(z.looseObject({ code: z.string().nullish() }))
+const documentRows = z.array(z.looseObject({ documentId: z.string() }))
+// An empty column of another site stops no import; the site an import writes to needs both.
+const siteRows = z.array(
+  z.looseObject({ documentId: z.string().nullish(), slug: z.string().nullish() })
+)
+const targetSchema = z.looseObject({
+  documentId: z.string(),
+  slug: z.string(),
+  isNew: z.boolean(),
+})
+// The host declares its components: an import goes on with any attribute it can read a property of.
+const attributesSchema = z.record(
+  z.string(),
+  z.custom<Attribute>((value) => value !== null && value !== undefined)
+)
 
 /** What an import found out before writing: the archive, its types, the site and what exists. */
 export interface Plan {
   staged: StagedArchive
-  types: ExportedType[]
-  site: SiteRow & { isNew: boolean }
+  types: ArchivedType[]
+  site: TargetSite
   existing: ExistingPolicy
   /** An existing site keeps its identity: the import does not rewrite its name, hosts or url. */
   keepIdentity: boolean
@@ -52,7 +86,7 @@ export interface Plan {
   keepTheme: boolean
   /** Whether the caller may publish a type; unset, nothing is held back. */
   canPublish: ((uid: string) => boolean) | undefined
-  defaultLocale: string | undefined
+  defaultLocale: string | null | undefined
   /** `<export name>:<documentId>` of every document the target or the archive holds. */
   targetHas: Set<string>
   inArchive: Set<string>
@@ -63,33 +97,38 @@ export interface Plan {
  *
  * @throws `ExportError` `exportLocaleMissing`, `exportEditorialInconsistent`,
  * `exportSiteNotFound`, `exportSiteSlugTaken`, `exportHostTaken` or `exportDocumentInvalid`.
+ * @throws `TypeError` when the stored `documentId` or `slug` of the site it writes to is `null`.
  */
 export async function planImport(
   strapi: Core.Strapi,
   staged: StagedArchive,
-  types: ExportedType[],
   request: ImportRequest
 ): Promise<Plan> {
-  const archiveSite = staged.contents.get('site')?.documents
-  if (archiveSite?.length !== 1) {
-    throw new ExportError('exportDocumentInvalid', 'An archive holds exactly one site')
-  }
+  const archived = archivedSite(staged)
   const i18n = strapi.plugin('i18n')
-  const defaultLocale = i18n
-    ? ((await i18n.service('locales').getDefaultLocale()) as string)
+  const service = i18n
+    ? readAs(
+        withMethods<LocalesService>('getDefaultLocale', 'find'),
+        i18n.service('locales'),
+        'the locales service'
+      )
     : undefined
-  const locales = new Set(
-    i18n ? ((await i18n.service('locales').find()) as { code: string }[]).map((l) => l.code) : []
+  const defaultLocale = readAs(
+    defaultLocaleSchema,
+    await service?.getDefaultLocale(),
+    'the default locale'
   )
+  const stored = readAs(localeRows, (await service?.find()) ?? [], 'the locales')
+  const locales = new Set(stored.map((locale) => locale.code))
   const missing = new Set<string>()
-  for (const type of types) {
-    for (const document of staged.contents.get(type.name)!.documents) {
+  for (const type of archivedTypes(strapi, staged)) {
+    for (const document of type.documents) {
       for (const version of document.versions) {
         if (type.isLocalized && version.locale && !locales.has(version.locale)) {
           missing.add(version.locale)
         }
       }
-      if (isEditorial(strapi.contentType(type.uid as UID.ContentType))) {
+      if (isEditorial(strapi.contentType(type.uid))) {
         checkEditorial(type, document)
       }
     }
@@ -101,10 +140,12 @@ export async function planImport(
     )
   }
 
-  const site = await targetSite(strapi, staged, request)
+  const site = await targetSite(strapi, archived, request)
   const existing = request.existing ?? 'update'
+  const written = existing === 'keep-both' ? keepBoth(staged, site) : staged
+  const types = archivedTypes(strapi, written)
   const plan: Plan = {
-    staged: existing === 'keep-both' ? keepBoth(staged, site) : staged,
+    staged: written,
     types,
     site,
     existing,
@@ -117,7 +158,7 @@ export async function planImport(
   }
   const referenced = new Map<string, Set<string>>()
   for (const type of types) {
-    for (const document of plan.staged.contents.get(type.name)!.documents) {
+    for (const document of type.documents) {
       plan.inArchive.add(`${type.name}:${document.documentId}`)
       add(referenced, type.name, document.documentId)
       for (const version of document.versions) collectRefs(version.data, referenced)
@@ -126,13 +167,37 @@ export async function planImport(
   for (const type of all(types, strapi)) {
     const ids = [...(referenced.get(type.name) ?? [])]
     if (ids.length === 0) continue
-    const rows = (await strapi.db.query(type.uid).findMany({
+    const found: unknown = await strapi.db.query(type.uid).findMany({
       select: ['documentId'],
       where: { documentId: { $in: ids } },
-    })) as Row[]
+    })
+    const rows = readAs(documentRows, found, `the documents of ${type.name}`)
     for (const row of rows) plan.targetHas.add(`${type.name}:${row.documentId}`)
   }
   return plan
+}
+
+/** The types of the target that the archive holds, in the archive's order, each with its documents. */
+function archivedTypes(strapi: Core.Strapi, staged: StagedArchive): ArchivedType[] {
+  return exportedTypes(strapi, true).flatMap((type) => {
+    const content = staged.contents.get(type.name)
+    const { uid } = type
+    return content && isContentTypeUid(strapi, uid)
+      ? [{ ...type, uid, documents: content.documents }]
+      : []
+  })
+}
+
+/** The one site of an archive and the data of its first version. */
+function archivedSite(staged: StagedArchive): {
+  documentId: string
+  data: Record<string, ExportValue>
+} {
+  const [site, ...others] = staged.contents.get('site')?.documents ?? []
+  if (!site?.versions[0] || others.length > 0) {
+    throw new ExportError('exportDocumentInvalid', 'An archive holds exactly one site')
+  }
+  return { documentId: site.documentId, data: site.versions[0].data }
 }
 
 /** Every type of the target, so that a reference to a document the archive does not hold resolves. */
@@ -141,45 +206,53 @@ export function all(types: ExportedType[], strapi: Core.Strapi): ExportedType[] 
   return [...types, ...exportedTypes(strapi, true).filter((type) => !known.has(type.name))]
 }
 
+/**
+ * The site an import writes to: the one `into` names, else the archive's own, new or not.
+ *
+ * @throws `TypeError` when its stored `documentId` or `slug` is `null`.
+ */
 async function targetSite(
   strapi: Core.Strapi,
-  staged: StagedArchive,
+  archived: ReturnType<typeof archivedSite>,
   request: ImportRequest
-): Promise<SiteRow & { isNew: boolean }> {
-  const archived = staged.contents.get('site')!.documents[0]!
-  const data = archived.versions[0]!.data
-  const rows = (await strapi.db.query(SITE_UID).findMany({
+): Promise<TargetSite> {
+  // A slug that is not a text is refused later, against its attribute, with the document it is in.
+  const slug: unknown = archived.data.slug
+  const stored: unknown = await strapi.db.query(SITE_UID).findMany({
     select: ['documentId', 'slug', 'hosts', 'isDefault'],
-  })) as SiteRow[]
+  })
+  const rows = readAs(siteRows, stored, 'the sites')
   const sites = [...new Map(rows.map((row) => [row.documentId, row])).values()]
-  let site: (SiteRow & { isNew: boolean }) | undefined
+  let site: z.output<typeof siteRows>[number] & { isNew: boolean }
   if (request.into) {
     const found = sites.find((row) => row.slug === request.into)
     if (!found) throw new ExportError('exportSiteNotFound', `There is no site "${request.into}"`)
     site = { ...found, isNew: false }
   } else {
     const found = sites.find((row) => row.documentId === archived.documentId)
-    if (!found && sites.some((row) => row.slug === data.slug)) {
+    if (!found && sites.some((row) => row.slug === slug)) {
       throw new ExportError(
         'exportSiteSlugTaken',
-        `Another site has the slug "${String(data.slug)}": import into it with \`into\``
+        `Another site has the slug "${String(slug)}": import into it with \`into\``
       )
     }
     site = found
       ? { ...found, isNew: false }
-      : { documentId: archived.documentId, slug: String(data.slug), isNew: true }
+      : { documentId: archived.documentId, slug: String(slug), isNew: true }
   }
   // Only a site the import writes takes the archive's hosts: with `skip`, `keep-both` and
   // `keepIdentity` an existing site keeps its own.
   const writesHosts =
     site.isNew || ((request.existing ?? 'update') === 'update' && request.keepIdentity !== true)
-  const hosts = new Set(writesHosts ? asStrings(data.hosts).map((host) => host.toLowerCase()) : [])
+  const hosts = new Set(
+    writesHosts ? asStrings(archived.data.hosts).map((host) => host.toLowerCase()) : []
+  )
   for (const other of sites) {
     if (other.documentId === site.documentId) continue
     const shared = asStrings(other.hosts).find((host) => hosts.has(host.toLowerCase()))
     if (shared) throw new ExportError('exportHostTaken', `Another site has the host ${shared}`)
   }
-  return site
+  return readAs(targetSchema, site, 'the site the import writes to')
 }
 
 function checkEditorial(type: ExportedType, document: ExportDocument): void {
@@ -188,8 +261,8 @@ function checkEditorial(type: ExportedType, document: ExportDocument): void {
     const versions = document.versions.filter((version) => version.locale === locale)
     const draft = versions.find((version) => version.status === 'draft')
     const isPublished = versions.some((version) => version.status === 'published')
-    const state = (draft?.data[EDITORIAL_ATTRIBUTE] as { state?: unknown } | null | undefined)
-      ?.state
+    const editorial: unknown = draft?.data[EDITORIAL_ATTRIBUTE]
+    const { state }: { state?: unknown } = editorial ?? {}
     if (!draft || (state === 'published') !== isPublished) {
       throw new ExportError(
         'exportEditorialInconsistent',
@@ -214,7 +287,7 @@ export async function validate(strapi: Core.Strapi, plan: Plan): Promise<number>
   const foreign = await foreignReusableBlocks(strapi, plan)
   let missing = 0
   for (const type of plan.types) {
-    for (const document of plan.staged.contents.get(type.name)!.documents) {
+    for (const document of type.documents) {
       for (const version of document.versions) {
         const where = `${type.name} ${document.documentId} (${version.locale ?? 'no locale'})`
         const refs = new Map<string, Set<string>>()
@@ -332,7 +405,7 @@ function checkBlockOptions(type: ExportedType, data: Record<string, unknown>, wh
 async function checkBlocksAllowed(
   strapi: Core.Strapi,
   plan: Plan,
-  type: ExportedType,
+  type: ArchivedType,
   document: ExportDocument,
   version: ExportVersion,
   data: Record<string, unknown>,
@@ -344,7 +417,7 @@ async function checkBlocksAllowed(
   const violation = await findBlockNotAllowedIn(
     strapi,
     withoutUndefined({
-      uid: type.uid as UID.ContentType,
+      uid: type.uid,
       action: isThere && plan.existing === 'update' ? 'update' : 'create',
       site: { documentId: plan.site.documentId, slug: plan.site.slug },
       documentId: document.documentId,
@@ -352,9 +425,7 @@ async function checkBlocksAllowed(
       data,
       // The site's modules are the archive's when the import creates the site or rewrites it
       // (`update`, which writes the site document before the pages); else the stored ones.
-      ...(plan.site.isNew || plan.existing === 'update'
-        ? { modules: plan.staged.contents.get('site')?.documents[0]?.versions[0]?.data.modules }
-        : {}),
+      ...(plan.site.isNew || plan.existing === 'update' ? { modules: siteData(plan).modules } : {}),
     })
   )
   if (!violation) return
@@ -384,8 +455,7 @@ export function deserialiseContext(
   const names = new Map(all(plan.types, strapi).map((type) => [type.uid, type.name]))
   const media = new Set(plan.staged.media.map((entry) => entry.sha256))
   return {
-    componentAttributes: (uid) =>
-      strapi.components[uid as UID.Component]?.attributes as Attributes | undefined,
+    componentAttributes: (uid) => componentAttributesOf(strapi, uid),
     exportNameOf: (uid) => names.get(uid),
     // Without `written`, a check before any write: every document of the archive counts as there.
     refState(name, documentId): RefState {
@@ -401,9 +471,14 @@ export function deserialiseContext(
   }
 }
 
+/** The attributes of a component the target registers, or `undefined`. */
+export function componentAttributesOf(strapi: Core.Strapi, uid: string): Attributes | undefined {
+  return readAs(attributesSchema.optional(), attributesOfHost(strapi)(uid), `component ${uid}`)
+}
+
 /** The data of the archive's site, in its first version. */
-export function siteData(plan: Plan): Record<string, unknown> {
-  return plan.staged.contents.get('site')!.documents[0]!.versions[0]!.data
+export function siteData(plan: Plan): Record<string, ExportValue> {
+  return archivedSite(plan.staged).data
 }
 
 /** The role codes of a site's `editorialPolicy` that no admin role of the target has. */
@@ -413,12 +488,9 @@ export async function unknownRoles(
 ): Promise<string[]> {
   const policy = site.editorialPolicy
   if (!policy || typeof policy !== 'object') return []
-  const codes = new Set(
-    Object.values(policy as Record<string, unknown>).flatMap((roles) => asStrings(roles))
-  )
-  const roles = (await strapi.db.query('admin::role').findMany({ select: ['code'] })) as {
-    code: string
-  }[]
+  const codes = new Set(Object.values(policy).flatMap((roles: unknown) => asStrings(roles)))
+  const found: unknown = await strapi.db.query('admin::role').findMany({ select: ['code'] })
+  const roles = readAs(roleRows, found, 'the admin roles')
   const known = new Set(roles.map((role) => role.code))
   return [...codes].filter((code) => !known.has(code)).sort()
 }

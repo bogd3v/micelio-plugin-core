@@ -2,6 +2,7 @@
 // target's schema (`docs/export-format.md`, "Attributes" and "Import").
 import { BLOCKS } from '../../../contract/blocks'
 import { ExportError } from './errors'
+import { isRecord } from '../themes/rules'
 import { SYSTEM_ATTRIBUTES, type Attribute, type Attributes } from './serialise'
 
 /** Where a reference of the archive points on the target. */
@@ -59,10 +60,10 @@ export function deserialiseData(
  * The data of a version with only the attributes the target has, for comparing it with what the
  * target holds.
  */
-export function knownData(
+export function knownData<Value>(
   attributes: Attributes,
-  data: Record<string, unknown>
-): Record<string, unknown> {
+  data: Record<string, Value>
+): Record<string, Value> {
   return Object.fromEntries(
     Object.entries(data).filter(([name]) => attributes[name] && !SYSTEM_ATTRIBUTES.has(name))
   )
@@ -91,7 +92,7 @@ function valueOf(
     case 'biginteger':
       return expect(typeof value === 'string', value, where)
     case 'enumeration': {
-      const allowed = (attribute as { enum?: string[] }).enum ?? []
+      const { enum: allowed = [] }: Attribute & { enum?: string[] } = attribute
       return expect(typeof value === 'string' && allowed.includes(value), value, where)
     }
     case 'integer':
@@ -168,10 +169,8 @@ function componentOf(
   where: string,
   result: Deserialised
 ): Record<string, unknown> {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    throw invalid(where, 'a component is an object')
-  }
-  const nested = deserialiseData(attributes, value as Record<string, unknown>, context, where)
+  if (!isRecord(value)) throw invalid(where, 'a component is an object')
+  const nested = deserialiseData(attributes, value, context, where)
   result.pending += nested.pending
   result.missing += nested.missing
   return nested.data
@@ -184,7 +183,7 @@ function blockOf(
   where: string,
   result: Deserialised
 ): Record<string, unknown> {
-  const { __component, block, ...data } = (value ?? {}) as Record<string, unknown>
+  const { __component, block, ...data }: Record<string, unknown> = { ...(value ?? {}) }
   // By the catalogue id first: it survives a change of the Strapi UID (ADR-0018).
   const uid = (typeof block === 'string' && COMPONENT_OF_BLOCK.get(block)) || __component
   if (typeof uid !== 'string' || !(attribute.components ?? []).includes(uid)) {
@@ -196,7 +195,7 @@ function blockOf(
 }
 
 function mediaOf(value: unknown, context: DeserialiseContext, where: string): number | null {
-  const sha256 = (value as { media?: unknown } | null)?.media
+  const { media: sha256 }: { media?: unknown } = value ?? {}
   if (typeof sha256 !== 'string' || !context.hasMedia(sha256)) {
     throw invalid(where, 'a media reference names a file the archive does not hold')
   }

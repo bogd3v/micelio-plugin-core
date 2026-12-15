@@ -2,8 +2,11 @@
 // (`docs/export-format.md`, "Media").
 import { createReadStream, statSync } from 'node:fs'
 import type { Core } from '@strapi/strapi'
+import { z } from 'zod'
+import { readAs, withMethods } from '../utils/shape'
+import type { StagedMedia } from './archive'
 import { ExportError } from './errors'
-import { digestFile, type LocatedFile } from './media'
+import { digestFile } from './media'
 import type { MediaEntry } from './types'
 
 /** What storing the media did. */
@@ -29,6 +32,28 @@ interface ImageManipulation {
   generateThumbnail(file: FileData): Promise<FileData | null>
   generateResponsiveFormats(file: FileData): Promise<({ key: string; file: FileData } | null)[]>
 }
+
+interface UploadService {
+  findOne(id: number): Promise<unknown>
+  remove(file: unknown): Promise<unknown>
+  formatFileInfo(
+    file: { filename: string; type: string; size: number },
+    info: Record<string, unknown>,
+    metas: object
+  ): Promise<Record<string, unknown>>
+}
+
+interface UploadProviderService {
+  checkFileSize(file: FileData): Promise<void>
+  upload(file: FileData): Promise<void>
+}
+
+interface FolderService {
+  create(folder: { name: string; parent: number | null }): Promise<unknown>
+}
+
+const stored = z.looseObject({ id: z.number() })
+const locatedFile = z.looseObject({ id: z.number(), url: z.string() })
 
 const FILE_ATTRIBUTES = [
   'name',
@@ -62,11 +87,7 @@ const FILE_ATTRIBUTES = [
  * @throws `ExportError` `exportMediaRefused` when the target refuses a file; the files stored
  * before it are removed.
  */
-export async function storeMedia(
-  strapi: Core.Strapi,
-  media: MediaEntry[],
-  staged: Map<string, string>
-): Promise<StoredMedia> {
+export async function storeMedia(strapi: Core.Strapi, media: StagedMedia[]): Promise<StoredMedia> {
   const result: StoredMedia = { files: new Map(), uploaded: [], reused: 0 }
   try {
     for (const entry of media) {
@@ -76,7 +97,7 @@ export async function storeMedia(
         result.reused += 1
         continue
       }
-      const id = await store(strapi, entry, staged.get(entry.sha256)!)
+      const id = await store(strapi, entry)
       result.files.set(entry.sha256, id)
       result.uploaded.push(id)
     }
@@ -105,7 +126,7 @@ export async function findMedia(
 
 /** Removes files an import stored, when the import fails after storing them. */
 export async function removeMedia(strapi: Core.Strapi, ids: number[]): Promise<void> {
-  const upload = strapi.plugin('upload').service('upload')
+  const upload = uploadService(strapi)
   for (const id of ids) {
     const file = await upload.findOne(id)
     if (file) await upload.remove(file)
@@ -113,12 +134,13 @@ export async function removeMedia(strapi: Core.Strapi, ids: number[]): Promise<v
 }
 
 async function findStored(strapi: Core.Strapi, entry: MediaEntry): Promise<number | undefined> {
-  const candidates = (await strapi.db.query('plugin::upload.file').findMany({
+  const candidates: unknown[] = await strapi.db.query('plugin::upload.file').findMany({
     where: { name: entry.name, mime: entry.mime },
-  })) as LocatedFile[]
+  })
   for (const candidate of candidates) {
     try {
-      if ((await digestFile(strapi, candidate)).sha256 === entry.sha256) return candidate.id
+      const file = readAs(locatedFile, candidate, 'a library file')
+      if ((await digestFile(strapi, file)).sha256 === entry.sha256) return file.id
     } catch {
       // A library file that cannot be read is not the one the archive holds; another is stored.
     }
@@ -126,25 +148,28 @@ async function findStored(strapi: Core.Strapi, entry: MediaEntry): Promise<numbe
   return undefined
 }
 
-async function store(strapi: Core.Strapi, entry: MediaEntry, filepath: string): Promise<number> {
+async function store(strapi: Core.Strapi, entry: StagedMedia): Promise<number> {
+  const filepath = entry.file
   const security = strapi.config.get('plugin::upload.security') ?? {}
   if (!isAllowed(entry.mime, security))
     throw refused(entry, `the type ${entry.mime} is not allowed`)
   const upload = strapi.plugin('upload')
   const folder = await folderOf(strapi, entry.folderPath)
-  const info = (await upload
-    .service('upload')
-    .formatFileInfo(
-      { filename: `${entry.name}`, type: entry.mime, size: statSync(filepath).size },
-      { name: entry.name, alternativeText: entry.alternativeText, caption: entry.caption, folder },
-      {}
-    )) as Record<string, unknown>
+  const info = await uploadService(strapi).formatFileInfo(
+    { filename: entry.name, type: entry.mime, size: statSync(filepath).size },
+    { name: entry.name, alternativeText: entry.alternativeText, caption: entry.caption, folder },
+    {}
+  )
   const fileData: FileData = {
     ...info,
     filepath,
     getStream: () => createReadStream(filepath),
   }
-  const provider = upload.service('provider')
+  const provider = readAs(
+    withMethods<UploadProviderService>('checkFileSize', 'upload'),
+    upload.service('provider'),
+    'the upload provider service'
+  )
   try {
     await provider.checkFileSize(fileData)
   } catch (error) {
@@ -168,29 +193,43 @@ async function store(strapi: Core.Strapi, entry: MediaEntry, filepath: string): 
     await provider.upload(file)
     formats[key] = withoutStreams(file)
   }
-  const row = (await strapi.db.query('plugin::upload.file').create({
+  const row: unknown = await strapi.db.query('plugin::upload.file').create({
     data: {
       ...Object.fromEntries(FILE_ATTRIBUTES.map((name) => [name, fileData[name]])),
       formats: derived.length > 0 ? formats : null,
       provider: strapi.config.get('plugin::upload.provider'),
     },
-  })) as { id: number }
-  return row.id
+  })
+  return readAs(stored, row, 'the stored media file').id
 }
 
 // Strapi's `folderPath` is made of folder ids; the archive's of folder names, created when missing.
 async function folderOf(strapi: Core.Strapi, folderPath: string): Promise<number | null> {
   let parent: number | null = null
   for (const name of folderPath.split('/').filter(Boolean)) {
-    const found = (await strapi.db.query('plugin::upload.folder').findOne({
+    const found: unknown = await strapi.db.query('plugin::upload.folder').findOne({
       where: { name, parent: parent === null ? { id: { $null: true } } : { id: parent } },
-    })) as { id: number } | null
-    const folder: { id: number } =
-      found ??
-      ((await strapi.plugin('upload').service('folder').create({ name, parent })) as { id: number })
-    parent = folder.id
+    })
+    const folder: unknown = found ?? (await folderService(strapi).create({ name, parent }))
+    parent = readAs(stored, folder, 'a folder of the media library').id
   }
   return parent
+}
+
+function uploadService(strapi: Core.Strapi): UploadService {
+  return readAs(
+    withMethods<UploadService>('findOne', 'remove', 'formatFileInfo'),
+    strapi.plugin('upload').service('upload'),
+    'the upload service'
+  )
+}
+
+function folderService(strapi: Core.Strapi): FolderService {
+  return readAs(
+    withMethods<FolderService>('create'),
+    strapi.plugin('upload').service('folder'),
+    'the folder service of the media library'
+  )
 }
 
 function isAllowed(mime: string, security: UploadSecurity): boolean {

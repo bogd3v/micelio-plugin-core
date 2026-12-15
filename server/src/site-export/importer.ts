@@ -1,6 +1,6 @@
 // Writes an archive of format 1.x into an instance (`docs/export-format.md`, "Import").
 import type { Readable } from 'node:stream'
-import type { Core, UID } from '@strapi/strapi'
+import type { Core } from '@strapi/strapi'
 import { SITE_UID } from '../constants/site'
 import { runAsTransition } from '../editorial/context'
 import { SITE_ATTRIBUTE } from '../site-scope'
@@ -11,6 +11,7 @@ import {
   siteData,
   unknownRoles,
   validate,
+  type ArchivedType,
   type Plan,
 } from './import-plan'
 import { deserialiseData, type DeserialiseContext } from './deserialise'
@@ -20,7 +21,7 @@ import {
   isDraftOnly as inspectDraftOnly,
   serialiseContext,
 } from './inspect'
-import { byArchiveOrder, compare, exportedTypes, siteRowsOf, type ExportedType } from './model'
+import { byArchiveOrder, compare, exportedTypes, siteRowsOf } from './model'
 import { importRedirects, type RedirectsReport } from './redirects'
 import { readSections } from './sections'
 import { removeMedia, storeMedia } from './store-media'
@@ -28,6 +29,7 @@ import type { SectionImportReport } from '../types/extensions'
 import { asTemplateWrite } from '../page-templates/documents'
 import { asCheckedList } from '../themes/documents'
 import type { ExportDocument, ExportVersion } from './types'
+import { withoutUndefined } from '../utils/without-undefined'
 
 /** What an import does with a document the target already holds. */
 export type ExistingPolicy = 'skip' | 'update' | 'keep-both'
@@ -149,12 +151,12 @@ async function importStaged(
     skippedPlugins: [],
   }
 
-  const plan = await planImport(strapi, staged, types, request)
+  const plan = await planImport(strapi, staged, request)
   report.site = { documentId: plan.site.documentId, slug: plan.site.slug }
   report.unknownRoles = await unknownRoles(strapi, siteData(plan))
   report.missingReferences = await validate(strapi, plan)
 
-  const media = await storeMedia(strapi, staged.media, staged.mediaFiles)
+  const media = await storeMedia(strapi, staged.media)
   report.media = { stored: media.uploaded.length, reused: media.reused }
   try {
     await strapi.db.transaction(() =>
@@ -189,15 +191,19 @@ async function writeContent(
   const context = deserialiseContext(strapi, plan, files, written)
   const shaOf = new Map([...files.entries()].map(([sha256, id]) => [id, sha256]))
   // The site, then the reusable blocks, so the pages that reference them link them in one write.
-  const ordered = [...plan.types].sort((a, b) =>
-    a.uid === SITE_UID ? -1 : b.uid === SITE_UID ? 1 : byArchiveOrder(a, b)
-  )
-  const pending: [ExportedType, ExportDocument][] = []
-  for (const type of ordered) {
-    for (const document of plan.staged.contents.get(type.name)!.documents) {
+  const ordered = [...plan.types]
+    .sort((a, b) => (a.uid === SITE_UID ? -1 : b.uid === SITE_UID ? 1 : byArchiveOrder(a, b)))
+    .map((type) => {
+      const count: ImportTypeReport = { created: 0, replaced: 0, deleted: 0, skipped: 0 }
+      report.types[type.name] = count
+      return { type, count }
+    })
+  const pending: [ArchivedType, ExportDocument][] = []
+  for (const { type, count } of ordered) {
+    for (const document of type.documents) {
       const outcome = await writeDocument(strapi, plan, type, document, context, shaOf)
       written.add(`${type.name}:${document.documentId}`)
-      report.types[type.name]![outcome.result] += 1
+      count[outcome.result] += 1
       if (outcome.pending) pending.push([type, document])
     }
   }
@@ -206,14 +212,14 @@ async function writeContent(
     await writeDocument(strapi, plan, type, document, context, shaOf)
   }
   if (request.mode === 'replace') {
-    for (const type of ordered) {
+    for (const { type, count } of ordered) {
       if (type.uid === SITE_UID) continue
-      const kept = new Set(plan.staged.contents.get(type.name)!.documents.map((d) => d.documentId))
+      const kept = new Set(type.documents.map((document) => document.documentId))
       const rows = await siteRowsOf(strapi, type, plan.site, serialiseContext(strapi, plan, shaOf))
       for (const documentId of new Set(rows.map((row) => row.documentId))) {
         if (kept.has(documentId)) continue
-        await strapi.documents(type.uid as UID.ContentType).delete({ documentId, locale: '*' })
-        report.types[type.name]!.deleted += 1
+        await strapi.documents(type.uid).delete({ documentId, locale: '*' })
+        count.deleted += 1
       }
     }
   }
@@ -222,7 +228,7 @@ async function writeContent(
 async function writeDocument(
   strapi: Core.Strapi,
   plan: Plan,
-  type: ExportedType,
+  type: ArchivedType,
   document: ExportDocument,
   context: DeserialiseContext,
   shaOf: Map<number, string>
@@ -234,7 +240,7 @@ async function writeDocument(
   const isDraftOnly = inspectDraftOnly(plan, type)
   if (result === 'skipped') return { result, pending: false }
 
-  const documents = strapi.documents(type.uid as UID.ContentType)
+  const documents = strapi.documents(type.uid)
   let exists = rows.length > 0
   let pending = false
   const put = async (version: ExportVersion, locale: string | undefined): Promise<void> => {
@@ -244,10 +250,10 @@ async function writeDocument(
     const data: Record<string, unknown> = { ...result.data }
     if (!exists) {
       if (!isSite) data[SITE_ATTRIBUTE] = plan.site.documentId
-      await documents.create({ locale, data: { ...data, documentId } } as never)
+      await documents.create(withoutUndefined({ locale, data: { ...data, documentId } }))
       exists = true
     } else {
-      await asTemplateWrite(() => documents.update({ documentId, locale, data } as never))
+      await asTemplateWrite(() => documents.update(withoutUndefined({ documentId, locale, data })))
     }
   }
 
@@ -260,26 +266,26 @@ async function writeDocument(
     const draft = versions.find((version) => version.status === 'draft')
     const published = versions.find((version) => version.status === 'published')
     if (!type.hasDrafts) {
-      await put(versions[0]!, locale)
+      for (const version of versions.slice(0, 1)) await put(version, locale)
       continue
     }
     if (published) {
       // Strapi publishes the draft: the published data goes in first, the draft's after it.
       await put(published, locale)
-      await documents.publish({ documentId, locale } as never)
+      await documents.publish(withoutUndefined({ documentId, locale }))
       if (draft && canonical(draft.data) !== canonical(published.data)) await put(draft, locale)
     } else {
       if (draft) await put(draft, locale)
       // Unpublishing is publishing's permission too: a draft-only import leaves it as it is.
       if (!isDraftOnly && rows.some((row) => (row.locale ?? null) === code && row.publishedAt)) {
-        await documents.unpublish({ documentId, locale } as never)
+        await documents.unpublish(withoutUndefined({ documentId, locale }))
       }
     }
   }
   // The archive's versions replace the document's: a locale it does not hold is deleted.
   for (const code of new Set(rows.map((row) => row.locale ?? null))) {
     if (type.isLocalized && code && !locales.includes(code)) {
-      await documents.delete({ documentId, locale: code } as never)
+      await documents.delete({ documentId, locale: code })
     }
   }
   for (const version of desired) {

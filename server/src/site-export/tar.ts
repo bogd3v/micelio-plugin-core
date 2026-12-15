@@ -131,13 +131,13 @@ function parseHeader(block: Buffer): TarEntry {
   const stored = Number.parseInt(field(block, 148, 8), 8)
   let sum = 0
   for (let position = 0; position < BLOCK; position += 1) {
-    sum += position >= 148 && position < 156 ? 0x20 : block[position]!
+    sum += position >= 148 && position < 156 ? 0x20 : block.readUInt8(position)
   }
   if (sum !== stored) throw new Error('A tar header has a wrong checksum')
   const prefix = field(block, 345, 155)
   const name = field(block, 0, NAME_LENGTH)
   const path = prefix ? `${prefix}/${name}` : name
-  const flag = String.fromCharCode(block[156]!)
+  const flag = String.fromCharCode(block.readUInt8(156))
   const bytes = Number.parseInt(field(block, 124, 12) || '0', 8)
   if (!Number.isSafeInteger(bytes) || bytes < 0) throw new Error(`${path} has no valid size`)
   if (flag === '0' || flag === '\0') return { path, type: 'file', bytes }

@@ -36,7 +36,7 @@ export function keepBoth(staged: StagedArchive, site: { documentId: string }): S
         documentId: ids.get(`${name}:${document.documentId}`) ?? document.documentId,
         versions: document.versions.map((version) => ({
           ...version,
-          data: rewrite(version.data, ids) as typeof version.data,
+          data: rewriteRecord(version.data, ids),
         })),
       })),
     })
@@ -52,7 +52,14 @@ function derivedId(site: string, name: string, documentId: string): string {
 function rewrite(value: ExportValue, ids: Map<string, string>): ExportValue {
   if (Array.isArray(value)) return value.map((item) => rewrite(item, ids))
   if (value === null || typeof value !== 'object') return value
-  const { ref, documentId } = value as { ref?: unknown; documentId?: unknown }
+  return rewriteRecord(value, ids)
+}
+
+function rewriteRecord(
+  value: Record<string, ExportValue>,
+  ids: Map<string, string>
+): Record<string, ExportValue> {
+  const { ref, documentId } = value
   if (typeof ref === 'string' && typeof documentId === 'string') {
     return { ...value, documentId: ids.get(`${ref}:${documentId}`) ?? documentId }
   }

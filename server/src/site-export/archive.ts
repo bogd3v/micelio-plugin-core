@@ -20,18 +20,21 @@ import { ExportError } from './errors'
 import { readTar, type TarSink } from './tar'
 import { PLUGIN_SECTIONS_FOLDER } from '../constants/extensions'
 import type { ExportEntry } from '../types/extensions'
-import type { ContentFile, Manifest, MediaEntry, RedirectEntry } from './types'
+import type { ContentFile, ExportValue, MediaEntry, RedirectEntry } from './types'
+
+/** An entry of the media index with the file its bytes were staged in. */
+export interface StagedMedia extends MediaEntry {
+  file: string
+}
 
 /** An archive read and checked: what an import works from. */
 export interface StagedArchive {
-  manifest: Manifest
+  manifest: StagedManifest
   /** The content files of the export names the manifest lists, by export name. */
   contents: Map<string, ContentFile>
-  media: MediaEntry[]
+  media: StagedMedia[]
   /** The redirects of the archive's site; none for a format 1.1 archive. */
   redirects: RedirectEntry[]
-  /** Where each media file was staged, by SHA-256. */
-  mediaFiles: Map<string, string>
   /** The files of each section of a sibling plugin, by section `id`, paths relative to its folder. */
   sections: Map<string, ExportEntry[]>
 }
@@ -77,13 +80,16 @@ const manifestSchema = z.looseObject({
   redirects: z.looseObject({ file: z.string(), count: z.number() }).optional(),
   files: z.record(z.string(), digest),
 })
+/** The manifest as an import checks it: of the theme only its `id`, which is all it needs. */
+type StagedManifest = z.output<typeof manifestSchema>
 const version = z.looseObject({
   locale: z.string().nullable(),
   status: z.enum(['draft', 'published']),
   createdAt: z.string().nullable(),
   updatedAt: z.string().nullable(),
   publishedAt: z.string().nullable(),
-  data: z.record(z.string(), z.unknown()),
+  // Any JSON value is one: each is checked against its attribute, not here.
+  data: z.record(z.string(), z.custom<ExportValue>()),
 })
 const contentSchema = z.looseObject({
   type: z.string(),
@@ -141,7 +147,7 @@ async function stageArchive(
   const json = new Map<string, Buffer>()
   const seen = new Map<string, { sha256: string; bytes: number }>()
   const mediaFiles = new Map<string, string>()
-  let manifest: Manifest | undefined
+  let manifest: StagedManifest | undefined
   let jsonBytes = 0
 
   const open = (entry: { path: string; type: string; bytes: number }): TarSink => {
@@ -156,13 +162,13 @@ async function stageArchive(
     if (manifest && !listed) throw corrupt(`${name} is not in the manifest`)
     if (listed && entry.bytes !== listed.bytes) throw corrupt(`${name} is not the size listed`)
     const hash = createHash('sha256')
-    const media = MEDIA_PATH.exec(name)
-    if (media) {
+    const sha256 = MEDIA_PATH.exec(name)?.[1]
+    if (sha256 !== undefined) {
       // Media comes after the manifest in byte order, so its size is already bounded by it.
       if (!manifest) throw corrupt(`${name} comes before the manifest`)
-      const file = path.join(directory, media[1]!)
+      const file = path.join(directory, sha256)
       const stream = createWriteStream(file)
-      mediaFiles.set(media[1]!, file)
+      mediaFiles.set(sha256, file)
       return streamSink(stream, hash, () => seen.set(name, done(hash, entry.bytes)))
     }
     jsonBytes += entry.bytes
@@ -210,21 +216,20 @@ async function stageArchive(
   for (const type of manifest.types) {
     const body = json.get(type.file)
     if (!body) throw corrupt(`${type.file} of ${type.name} is not in the archive`)
-    const content = parseJson(body, contentSchema, type.file) as unknown as ContentFile
+    const content = parseJson(body, contentSchema, type.file)
     if (content.type !== type.name) throw invalid(`${type.file} holds "${content.type}"`)
     contents.set(type.name, content)
   }
   const index = json.get(MEDIA_INDEX_PATH)
-  const media = index
-    ? (parseJson(index, mediaIndexSchema, MEDIA_INDEX_PATH).media as MediaEntry[])
-    : []
-  for (const entry of media) {
-    if (!mediaFiles.has(entry.sha256))
-      throw corrupt(`Media file ${entry.sha256} is not in the archive`)
-  }
+  const entries = index ? parseJson(index, mediaIndexSchema, MEDIA_INDEX_PATH).media : []
+  const media = entries.map((entry): StagedMedia => {
+    const file = mediaFiles.get(entry.sha256)
+    if (!file) throw corrupt(`Media file ${entry.sha256} is not in the archive`)
+    return { ...entry, file }
+  })
   const redirectsBody = json.get(REDIRECTS_PATH)
   const redirects = redirectsBody
-    ? (parseJson(redirectsBody, redirectsSchema, REDIRECTS_PATH).redirects as RedirectEntry[])
+    ? parseJson(redirectsBody, redirectsSchema, REDIRECTS_PATH).redirects
     : []
   const sections = new Map<string, ExportEntry[]>(manifest.plugins.map(({ id }) => [id, []]))
   for (const [name, body] of json) {
@@ -234,10 +239,10 @@ async function stageArchive(
     if (!entries) throw corrupt(`${name} belongs to a section the manifest does not list`)
     entries.push({ path: rest.join('/'), body })
   }
-  return { manifest, contents, media, redirects, mediaFiles, sections }
+  return { manifest, contents, media, redirects, sections }
 }
 
-function parseManifest(body: Buffer): Manifest {
+function parseManifest(body: Buffer): StagedManifest {
   let value: unknown
   try {
     value = JSON.parse(body.toString('utf8'))
@@ -255,10 +260,14 @@ function parseManifest(body: Buffer): Manifest {
   const parsed = manifestSchema.safeParse(value)
   if (!parsed.success)
     throw corrupt(`The manifest is not valid: ${parsed.error.issues[0]?.message}`)
-  return parsed.data as unknown as Manifest
+  return parsed.data
 }
 
-function parseJson(body: Buffer, schema: z.ZodType, file: string): Record<string, unknown> {
+function parseJson<Schema extends z.ZodType>(
+  body: Buffer,
+  schema: Schema,
+  file: string
+): z.output<Schema> {
   let value: unknown
   try {
     value = JSON.parse(body.toString('utf8'))
@@ -270,7 +279,7 @@ function parseJson(body: Buffer, schema: z.ZodType, file: string): Record<string
     const issue = parsed.error.issues[0]
     throw invalid(`${file} is not valid at ${issue?.path.join('.') ?? ''}: ${issue?.message ?? ''}`)
   }
-  return parsed.data as Record<string, unknown>
+  return parsed.data
 }
 
 function streamSink(
