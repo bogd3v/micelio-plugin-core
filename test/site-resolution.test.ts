@@ -55,7 +55,9 @@ describe('normalizeHosts', () => {
     ['exa mple.com'],
     [''],
   ])('rejects %j', (host) => {
-    expect(normalizeHosts([host])).toEqual({ error: expect.stringContaining('is not a host name') })
+    expect(normalizeHosts([host])).toEqual({
+      error: expect.stringContaining('is not a host name') as unknown,
+    })
   })
 
   it('rejects a value that is not a list of strings', () => {

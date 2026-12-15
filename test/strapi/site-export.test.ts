@@ -132,7 +132,7 @@ describe('the site exporter', () => {
         editorial: { state: 'published', publishAt: null, reviewedBy: null, publishedBy: null },
       })
       expect(published.blocks).not.toContainEqual(
-        expect.objectContaining({ id: expect.anything() })
+        expect.objectContaining({ id: expect.anything() as unknown })
       )
       expect(Object.keys(published)).not.toEqual(
         expect.arrayContaining(['notes', 'pin', 'contact'])

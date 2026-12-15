@@ -6,6 +6,7 @@ import type { TransferRecord } from '../../server/src/types/transfer'
 import type { ImportDetails } from '../../server/src/types/transfer'
 import { cleanupStrapi, setupStrapi } from './harness'
 import { buildFixtureSite, exportArchive, jsonOf, untar, type Manifest } from './site-archive'
+import { adminService } from './services'
 
 const PASSWORD = 'Password1234'
 const action = (name: string) => ({ action: name, subject: null, properties: {}, conditions: [] })
@@ -18,13 +19,15 @@ describe('the transfer routes', () => {
   const tokens: Record<string, string> = {}
 
   async function createUser(email: string, actions: string[] | 'super'): Promise<void> {
-    const roles = strapi.service('admin::role')
+    const roles = adminService(strapi, 'admin::role')
     const role =
       actions === 'super'
-        ? await strapi.db.query('admin::role').findOne({ where: { code: 'strapi-super-admin' } })
+        ? ((await strapi.db
+            .query('admin::role')
+            .findOne({ where: { code: 'strapi-super-admin' } })) as { id: number })
         : await roles.create({ name: email, description: email })
     if (actions !== 'super') await roles.assignPermissions(role.id, actions.map(action))
-    await strapi.service('admin::user').create({
+    await adminService(strapi, 'admin::user').create({
       email,
       firstname: 'Operator',
       lastname: email.split('@')[0],
@@ -263,9 +266,9 @@ describe('the transfer routes', () => {
     const role = (await strapi.db.query('admin::role').findOne({
       where: { name: 'personal@example.com' },
     })) as { id: number }
-    await strapi
-      .service('admin::role')
-      .assignPermissions(role.id, [action('plugin::micelio.transfer')])
+    await adminService(strapi, 'admin::role').assignPermissions(role.id, [
+      action('plugin::micelio.transfer'),
+    ])
     const refused = await call('personal@example.com', url)
     expect(refused.status).toBe(404)
     expect(((await refused.json()) as { code: string }).code).toBe('transferNotFound')

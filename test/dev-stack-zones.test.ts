@@ -38,7 +38,8 @@ const ARTICLE: Zone = {
 }
 
 function componentsOf({ file, attribute }: Zone): string[] {
-  return require(`../${file}`).attributes[attribute].components
+  return (require(`../${file}`) as { attributes: Record<string, { components: string[] }> })
+    .attributes[attribute]!.components
 }
 
 /** One line for each component the zone lacks, and for each it holds that nothing asks for. */

@@ -6,6 +6,7 @@ import type { AddressInfo } from 'node:net'
 import type { Core, UID } from '@strapi/strapi'
 import { cleanupStrapi, setupStrapi } from './harness'
 import { solidPng } from './png'
+import { adminService, micelioService, uploadService } from './services'
 
 const LEAFLET = 'api::leaflet.leaflet' as UID.ContentType
 const BROCHURE = 'api::brochure.brochure' as UID.ContentType
@@ -47,13 +48,10 @@ describe('the SEO fields at save and at send to review', () => {
     const bytes = solidPng(width, height)
     const filepath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'micelio-seo-')), name)
     fs.writeFileSync(filepath, bytes)
-    const [file] = (await strapi
-      .plugin('upload')
-      .service('upload')
-      .upload({
-        data: { fileInfo: { name } },
-        files: { filepath, originalFilename: name, mimetype: 'image/png', size: bytes.length },
-      })) as { id: number }[]
+    const [file] = (await uploadService(strapi).upload({
+      data: { fileInfo: { name } },
+      files: { filepath, originalFilename: name, mimetype: 'image/png', size: bytes.length },
+    })) as { id: number }[]
     return file!.id
   }
 
@@ -64,7 +62,7 @@ describe('the SEO fields at save and at send to review', () => {
     const role = (await strapi.db.query('admin::role').findOne({
       where: { code: 'strapi-super-admin' },
     })) as { id: number }
-    await strapi.service('admin::user').create({
+    await adminService(strapi, 'admin::user').create({
       email: 'seo@example.com',
       firstname: 'Seo',
       lastname: 'Test',
@@ -231,16 +229,13 @@ describe('the SEO fields at save and at send to review', () => {
     await strapi.db
       .query('shared.seo')
       .update({ where: { id: stored!.id }, data: { metaDescription: null } })
-    const published = await strapi
-      .plugin('micelio')
-      .service('transitions')
-      .perform({
-        uid: LEAFLET,
-        documentId,
-        locale: 'en',
-        to: 'published',
-        actor: { kind: 'system' },
-      })
+    const published = await micelioService(strapi, 'transitions').perform({
+      uid: LEAFLET,
+      documentId,
+      locale: 'en',
+      to: 'published',
+      actor: { kind: 'system' },
+    })
     expect(published.to).toBe('published')
   })
 

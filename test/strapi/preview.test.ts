@@ -10,6 +10,7 @@ import type { TransitionsService } from '../../server/src/services/transitions'
 import type { PreviewTarget } from '../../server/src/types/preview'
 import { SITE_UID } from '../../server/src/constants/site'
 import { cleanupStrapi, setupStrapi } from './harness'
+import { adminService } from './services'
 
 // Fixture types made with `withSiteScope` (test/strapi/app/src/api/): `article` has draft and
 // publish and is not localised, `essay` is localised, `note` has neither.
@@ -80,14 +81,14 @@ describe('the preview token, the grant exchange and the draft by grant', () => {
   }
 
   async function createUser(email: string, roleId: number): Promise<number> {
-    const user = (await strapi.service('admin::user').create({
+    const user = await adminService(strapi, 'admin::user').create({
       email,
       firstname: email,
       lastname: 'Test',
       password: PASSWORD,
       roles: [roleId],
       isActive: true,
-    })) as { id: number }
+    })
     return user.id
   }
 
@@ -119,12 +120,14 @@ describe('the preview token, the grant exchange and the draft by grant', () => {
   /** A user whose role may preview and read articles, and nothing else. */
   async function newReader(): Promise<Reader> {
     counter += 1
-    const role = (await strapi
-      .service('admin::role')
-      .create({ name: `Reader ${counter}`, code: `reader-${counter}` })) as { id: number }
-    await strapi
-      .service('admin::role')
-      .addPermissions(role.id, [previewPermission, readPermission(ARTICLE_UID)])
+    const role = await adminService(strapi, 'admin::role').create({
+      name: `Reader ${counter}`,
+      code: `reader-${counter}`,
+    })
+    await adminService(strapi, 'admin::role').addPermissions(role.id, [
+      previewPermission,
+      readPermission(ARTICLE_UID),
+    ])
     const email = `reader-${counter}@example.com`
     const id = await createUser(email, role.id)
     return { id, roleId: role.id, token: await signIn(email) }
@@ -159,7 +162,7 @@ describe('the preview token, the grant exchange and the draft by grant', () => {
     query: Record<string, string>,
     key = apiToken
   ): Promise<Response> {
-    return fetch(`${base}/api/micelio/preview/draft?${new URLSearchParams(query)}`, {
+    return fetch(`${base}/api/micelio/preview/draft?${new URLSearchParams(query).toString()}`, {
       headers: { Authorization: `Bearer ${key}`, 'X-Micelio-Preview-Grant': grant },
     })
   }
@@ -262,12 +265,12 @@ describe('the preview token, the grant exchange and the draft by grant', () => {
       await createUser(email, await roleId(code))
       adminTokens[code] = await signIn(email)
     }
-    await strapi
-      .service('admin::role')
-      .addPermissions(await roleId('strapi-author'), [previewPermission])
+    await adminService(strapi, 'admin::role').addPermissions(await roleId('strapi-author'), [
+      previewPermission,
+    ])
     articleId = await createArticle(adminTokens['strapi-editor'])
     apiToken = (
-      (await strapi.service('admin::api-token').create({
+      (await adminService(strapi, 'admin::api-token').create({
         name: 'preview-test',
         type: 'full-access',
         lifespan: null,
@@ -488,7 +491,7 @@ describe('the preview token, the grant exchange and the draft by grant', () => {
     it('needs an API token that allows the exchange: read-only is refused, a custom one works', async () => {
       const make = async (attributes: Record<string, unknown>): Promise<string> =>
         (
-          (await strapi.service('admin::api-token').create({
+          (await adminService(strapi, 'admin::api-token').create({
             lifespan: null,
             ...attributes,
           })) as { accessKey: string }
@@ -521,7 +524,9 @@ describe('the preview token, the grant exchange and the draft by grant', () => {
       const reader = await newReader()
       const own = await createArticle(admin)
       const value = await tokenFor(reader.token, body(own))
-      await strapi.service('admin::role').assignPermissions(reader.roleId, [previewPermission])
+      await adminService(strapi, 'admin::role').assignPermissions(reader.roleId, [
+        previewPermission,
+      ])
       expect((await exchange(value)).status).toBe(404)
     })
   })
@@ -605,7 +610,9 @@ describe('the preview token, the grant exchange and the draft by grant', () => {
       const grant = await grantFor(reader.token, body(own))
       expect((await draftOf(grant, { documentId: own })).status).toBe(200)
 
-      await strapi.service('admin::role').assignPermissions(reader.roleId, [previewPermission])
+      await adminService(strapi, 'admin::role').assignPermissions(reader.roleId, [
+        previewPermission,
+      ])
       expect((await draftOf(grant, { documentId: own })).status).toBe(404)
       const row = (await credentials().findOne({
         where: { hash: createHash('sha256').update(grant).digest('hex') },
@@ -613,9 +620,9 @@ describe('the preview token, the grant exchange and the draft by grant', () => {
       expect(row.revokedAt).not.toBeNull()
 
       // Giving the permission back does not bring the grant back.
-      await strapi
-        .service('admin::role')
-        .addPermissions(reader.roleId, [readPermission(ARTICLE_UID)])
+      await adminService(strapi, 'admin::role').addPermissions(reader.roleId, [
+        readPermission(ARTICLE_UID),
+      ])
       expect((await draftOf(grant, { documentId: own })).status).toBe(404)
     })
 
@@ -1179,13 +1186,13 @@ describe('the preview token, the grant exchange and the draft by grant', () => {
         [
           expect.objectContaining({
             title: 'Blocks draft',
-            primaryLink: expect.objectContaining({ label: 'draft' }),
+            primaryLink: expect.objectContaining({ label: 'draft' }) as unknown,
           }),
         ],
         [
           expect.objectContaining({
             title: 'Other published',
-            primaryLink: expect.objectContaining({ label: 'other-published' }),
+            primaryLink: expect.objectContaining({ label: 'other-published' }) as unknown,
           }),
         ],
       ])
@@ -1306,7 +1313,7 @@ describe('the preview token, the grant exchange and the draft by grant', () => {
       // Sanitised once, with the request's API token and the populate the query asked for.
       expect(seen).toHaveLength(1)
       expect(seen[0]!.query).toMatchObject({ populate: { blocks: true } })
-      expect(seen[0]!.options).toMatchObject({ auth: { strategy: expect.anything() } })
+      expect(seen[0]!.options).toMatchObject({ auth: { strategy: expect.anything() as unknown } })
     })
   })
 
@@ -1493,7 +1500,7 @@ describe('the preview token, the grant exchange and the draft by grant', () => {
 
     it('limits the exchange per API token', async () => {
       const key = (
-        (await strapi.service('admin::api-token').create({
+        (await adminService(strapi, 'admin::api-token').create({
           name: 'preview-limit-test',
           type: 'full-access',
           lifespan: null,

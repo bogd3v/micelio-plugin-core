@@ -4,6 +4,7 @@ import type { Core } from '@strapi/strapi'
 import { BLOCKS } from '../../contract/blocks'
 import catalogueSchema from '../../contract/blocks.schema.json'
 import { cleanupStrapi, setupStrapi } from './harness'
+import { adminService } from './services'
 
 const PASSWORD = 'Password1234'
 
@@ -29,7 +30,7 @@ describe('the block catalogue route', () => {
       where: { code: 'strapi-author' },
     })) as { id: number }
     const email = 'author@example.com'
-    await strapi.service('admin::user').create({
+    await adminService(strapi, 'admin::user').create({
       email,
       firstname: 'Author',
       lastname: 'Test',

@@ -288,13 +288,16 @@ export function themeRoutes(behaviour: ThemeBehaviour = newThemeBehaviour()): Th
 /** Starts a stub frontend on 127.0.0.1 that answers the theme routes and 404 to anything else. */
 export async function startThemeSite(behaviour?: ThemeBehaviour): Promise<ThemeSite> {
   const themes = themeRoutes(behaviour)
-  const server = http.createServer(async (request, response) => {
+  async function serve(request: http.IncomingMessage, response: http.ServerResponse) {
     try {
       if (!(await themes.answer(request, response))) response.writeHead(404).end()
     } catch {
       // A failing stub answers 500 so a test fails on the answer, not on a hung request.
       response.writeHead(500).end()
     }
+  }
+  const server = http.createServer((request, response) => {
+    void serve(request, response)
   })
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
   const { port } = server.address() as AddressInfo

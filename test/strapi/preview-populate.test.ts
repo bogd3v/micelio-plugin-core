@@ -7,6 +7,7 @@ import type { Core, UID } from '@strapi/strapi'
 import { SITE_UID } from '../../server/src/constants/site'
 import { cleanupStrapi, setupStrapi } from './harness'
 import { ARTICLE_POPULATE, PAGE_POPULATE } from '../fixtures/micelio-populate'
+import { adminService, localesService, uploadService } from './services'
 
 // The draft read with the `populate` the frontend sends for an article (`ARTICLE_POPULATE` in
 // micelio, `server/lib/constants.ts`), on the fixture type `post` (test/strapi/app/src/api/post/):
@@ -82,13 +83,10 @@ describe('the draft read with the populate of the frontend', () => {
   async function upload(name: string): Promise<{ id: number; url: string }> {
     const filepath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'micelio-populate-')), name)
     fs.writeFileSync(filepath, PNG)
-    const [file] = (await strapi
-      .plugin('upload')
-      .service('upload')
-      .upload({
-        data: { fileInfo: { name } },
-        files: { filepath, originalFilename: name, mimetype: 'image/png', size: PNG.length },
-      })) as { id: number; url: string }[]
+    const [file] = (await uploadService(strapi).upload({
+      data: { fileInfo: { name } },
+      files: { filepath, originalFilename: name, mimetype: 'image/png', size: PNG.length },
+    })) as { id: number; url: string }[]
     return file!
   }
 
@@ -153,8 +151,8 @@ describe('the draft read with the populate of the frontend', () => {
     // creating a locale rewrites the super admin's permissions and holds the event loop, and under
     // load a keep-alive connection opened before it is reset (docs/architecture/structure.md,
     // "Tests").
-    await strapi.plugin('i18n').service('locales').create({ code: 'es', name: 'Spanish (es)' })
-    await strapi.plugin('i18n').service('locales').create({ code: 'fr', name: 'French (fr)' })
+    await localesService(strapi).create({ code: 'es', name: 'Spanish (es)' })
+    await localesService(strapi).create({ code: 'fr', name: 'French (fr)' })
     const { port } = strapi.server.httpServer.address() as AddressInfo
     base = `http://127.0.0.1:${port}`
     const sites = documents(SITE_UID)
@@ -175,7 +173,7 @@ describe('the draft read with the populate of the frontend', () => {
     const superAdmin = (await strapi.db
       .query('admin::role')
       .findOne({ where: { code: 'strapi-super-admin' } })) as { id: number }
-    await strapi.service('admin::user').create({
+    await adminService(strapi, 'admin::user').create({
       email: 'populate-admin@example.com',
       firstname: 'Populate',
       lastname: 'Test',
@@ -186,7 +184,7 @@ describe('the draft read with the populate of the frontend', () => {
     const previewPermissions = ['plugin::micelio.preview.exchange', 'plugin::micelio.preview.draft']
     const tokenWith = async (name: string, permissions: string[]) =>
       (
-        (await strapi.service('admin::api-token').create({
+        (await adminService(strapi, 'admin::api-token').create({
           name,
           type: 'custom',
           lifespan: null,
@@ -460,7 +458,7 @@ describe('the draft read with the populate of the frontend', () => {
         await strapi.db.query(PAGE_UID).update({ where: { id }, data: { site: siteRow.id } })
       }
       pageToken = (
-        (await strapi.service('admin::api-token').create({
+        (await adminService(strapi, 'admin::api-token').create({
           name: 'frontend-pages',
           type: 'custom',
           lifespan: null,

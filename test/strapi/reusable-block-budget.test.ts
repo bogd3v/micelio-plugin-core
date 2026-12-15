@@ -10,6 +10,7 @@ import type { TransitionError } from '../../server/src/editorial/transitions'
 import type { TransitionsService } from '../../server/src/services/transitions'
 import { cleanupStrapi, setupStrapi } from './harness'
 import { startWeightSite, type WeightSite } from './weight-site'
+import { adminService, localesService } from './services'
 
 // The page fixture (test/strapi/app/src/api/page/) references reusable blocks through its
 // `section.reusable` component. This suite makes it editorial (`MICELIO_TEST_EDITORIAL_PAGE`) and
@@ -144,9 +145,9 @@ describe('the budget at the publish of a reusable block', { timeout: 60_000 }, (
     base = `http://127.0.0.1:${port}`
     const row = (await strapi.documents(SITE_UID as UID.ContentType).findFirst({}))!
     site = row.documentId
-    await strapi.plugin('i18n').service('locales').create({ code: 'es', name: 'Spanish (es)' })
+    await localesService(strapi).create({ code: 'es', name: 'Spanish (es)' })
     const apiToken = (
-      (await strapi.service('admin::api-token').create({
+      (await adminService(strapi, 'admin::api-token').create({
         name: 'reusable-block-budget-suite',
         type: 'full-access',
         lifespan: null,
@@ -161,14 +162,14 @@ describe('the budget at the publish of a reusable block', { timeout: 60_000 }, (
       where: { code: 'strapi-super-admin' },
     })) as { id: number }
     const email = 'reusable-budget@example.com'
-    const user = (await strapi.service('admin::user').create({
+    const user = await adminService(strapi, 'admin::user').create({
       email,
       firstname: 'Re',
       lastname: 'Budget',
       password: PASSWORD,
       roles: [role.id],
       isActive: true,
-    })) as { id: number }
+    })
     admin = { kind: 'user', id: user.id, roles: ['strapi-super-admin'] }
     const login = await fetch(`${base}/admin/login`, {
       method: 'POST',

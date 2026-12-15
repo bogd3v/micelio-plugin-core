@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net'
 import type { Core, UID } from '@strapi/strapi'
 import { SITE_UID } from '../../server/src/constants/site'
 import { cleanupStrapi, setupStrapi } from './harness'
+import { adminService, localesService } from './services'
 
 // A site-scoped, localised type with draft and publish and content API routes (test/strapi/app/src/api/page/).
 const PAGE_UID = 'api::page.page' as UID.ContentType
@@ -69,14 +70,14 @@ describe('a new locale of a site-scoped document', () => {
     strapi = await setupStrapi()
     const { port } = strapi.server.httpServer.address() as AddressInfo
     base = `http://127.0.0.1:${port}`
-    const created = (await strapi.service('admin::api-token').create({
+    const created = (await adminService(strapi, 'admin::api-token').create({
       name: 'site-scope-locales-test',
       type: 'full-access',
       lifespan: null,
     })) as { accessKey: string }
     token = created.accessKey
-    await strapi.plugin('i18n').service('locales').create({ code: 'es', name: 'Spanish (es)' })
-    await strapi.plugin('i18n').service('locales').create({ code: 'fr', name: 'French (fr)' })
+    await localesService(strapi).create({ code: 'es', name: 'Spanish (es)' })
+    await localesService(strapi).create({ code: 'fr', name: 'French (fr)' })
 
     defaultSite = (await sites().findFirst({ filters: { isDefault: true } }))!.documentId
     const another = async (slug: string): Promise<string> => {

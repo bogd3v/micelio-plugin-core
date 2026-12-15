@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net'
 import type { Core, UID } from '@strapi/strapi'
 import { SITE_UID } from '../../server/src/constants/site'
 import { cleanupStrapi, setupStrapi } from './harness'
+import { adminService, micelioService } from './services'
 
 const ARTICLE = 'api::article.article' as UID.ContentType
 const PASSWORD = 'Password1234'
@@ -60,7 +61,7 @@ describe('an edit of a scheduled entry', () => {
     const role = (await strapi.db.query('admin::role').findOne({
       where: { code: 'strapi-super-admin' },
     })) as { id: number }
-    await strapi.service('admin::user').create({
+    await adminService(strapi, 'admin::user').create({
       email: 'schedule@example.com',
       firstname: 'Schedule',
       lastname: 'Test',
@@ -75,7 +76,7 @@ describe('an edit of a scheduled entry', () => {
     })
     token = ((await login.json()) as { data: { token: string } }).data.token
     apiToken = (
-      (await strapi.service('admin::api-token').create({
+      (await adminService(strapi, 'admin::api-token').create({
         name: 'schedule',
         type: 'full-access',
         lifespan: null,
@@ -118,7 +119,7 @@ describe('an edit of a scheduled entry', () => {
 
     // The scheduler has nothing to publish any more.
     const due = new Date(Date.now() + 2 * 3_600_000)
-    expect(await strapi.plugin('micelio').service('transitions').publishDue(due)).toBe(0)
+    expect(await micelioService(strapi, 'transitions').publishDue(due)).toBe(0)
   })
 
   it('an edit of an entry in any other state keeps its state', async () => {

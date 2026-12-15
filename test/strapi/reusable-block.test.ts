@@ -8,6 +8,7 @@ import type { ReusableBlocksService } from '../../server/src/services/reusable-b
 import type { TransitionsService } from '../../server/src/services/transitions'
 import type { EntryPayload, HookName, MicelioHooks } from '../../server/src/types/hooks'
 import { cleanupStrapi, setupStrapi } from './harness'
+import { adminService, localesService } from './services'
 
 // The page fixture (test/strapi/app/src/api/page/) references reusable blocks through its
 // `section.reusable` component, the shape #201 gives it in micelio-cms.
@@ -79,17 +80,17 @@ describe('the reusable blocks', () => {
     site = (await sites.findFirst({}))!.documentId
     other = (await sites.create({ data: { name: 'Other', slug: 'other', modules: {} } as never }))
       .documentId
-    await strapi.plugin('i18n').service('locales').create({ code: 'es', name: 'Spanish (es)' })
+    await localesService(strapi).create({ code: 'es', name: 'Spanish (es)' })
     const role = (await strapi.db.query('admin::role').findOne({
       where: { code: 'strapi-super-admin' },
     })) as { id: number }
-    const user = (await strapi.service('admin::user').create({
+    const user = await adminService(strapi, 'admin::user').create({
       email: 'reuser@example.com',
       firstname: 'Re',
       lastname: 'User',
       roles: [role.id],
       isActive: true,
-    })) as { id: number }
+    })
     admin = { kind: 'user', id: user.id, roles: ['strapi-super-admin'] }
   })
 
@@ -190,7 +191,7 @@ describe('the reusable blocks', () => {
     await reusable().update({ documentId: moving, locale: 'en', data: { site: other } as never })
 
     const { port } = strapi.server.httpServer.address() as AddressInfo
-    const token = (await strapi.service('admin::api-token').create({
+    const token = (await adminService(strapi, 'admin::api-token').create({
       name: 'reusable-suite',
       type: 'full-access',
       lifespan: null,
@@ -275,8 +276,12 @@ describe('the reusable blocks', () => {
       } finally {
         off.forEach((remove) => remove())
       }
-      const calls = republish.mock.calls.map(([payload]) => payload.documentId)
-      const results = await Promise.all(republish.mock.results.map((result) => result.value))
+      const calls = republish.mock.calls.map(
+        ([payload]) => (payload as { documentId: string }).documentId
+      )
+      const results = await Promise.all(
+        republish.mock.results.map((result) => result.value as unknown)
+      )
       republish.mockRestore()
 
       const listed = [

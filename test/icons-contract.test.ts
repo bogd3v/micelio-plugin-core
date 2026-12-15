@@ -28,7 +28,9 @@ import { elementAt } from './element'
 
 const GLYPHS = path.resolve(__dirname, '../packages/icons/glyphs')
 const readIndex = (): IconIndex =>
-  JSON.parse(readFileSync(path.resolve(__dirname, '../packages/icons/index.json'), 'utf8'))
+  JSON.parse(
+    readFileSync(path.resolve(__dirname, '../packages/icons/index.json'), 'utf8')
+  ) as IconIndex
 
 describe('contract/icons.ts', () => {
   it('every name of contract/icons.ts has a glyph in @micelio/icons and every alias points to a name', () => {

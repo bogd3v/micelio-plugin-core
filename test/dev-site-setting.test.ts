@@ -5,8 +5,12 @@ import { describe, expect, it } from 'vitest'
 // No boot: the controller runs on a fake `strapi` that holds the rows of `plugin::micelio.site`.
 
 const require = createRequire(import.meta.url)
-const controller = require('../docker/cms/src/api/site-setting/controllers/site-setting.js')
-const route = require('../docker/cms/src/api/site-setting/routes/site-setting.js')
+const controller = require('../docker/cms/src/api/site-setting/controllers/site-setting.js') as (
+  context: object
+) => { find(ctx: object): unknown }
+const route = require('../docker/cms/src/api/site-setting/routes/site-setting.js') as {
+  routes: object[]
+}
 
 // The `body.data` keys of the route `site-setting.find` in micelio-cms v0.6.0
 // (src/constants/response-fields/site.ts at that tag), `required` and `surplus` alike, copied by hand.

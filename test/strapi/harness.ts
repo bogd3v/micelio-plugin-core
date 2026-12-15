@@ -5,13 +5,12 @@ import fs from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import type * as StrapiModule from '@strapi/strapi'
 import type { Core } from '@strapi/strapi'
 
 // Strapi is loaded as CommonJS, as a host loads it: its ESM build imports lodash's named exports,
 // which Node's ESM loader cannot resolve.
-const { createStrapi } = createRequire(import.meta.url)(
-  '@strapi/strapi'
-) as typeof import('@strapi/strapi')
+const { createStrapi } = createRequire(import.meta.url)('@strapi/strapi') as typeof StrapiModule
 
 const APP_DIR = fileURLToPath(new URL('app', import.meta.url))
 

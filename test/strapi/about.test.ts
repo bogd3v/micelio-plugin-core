@@ -7,6 +7,7 @@ import type { AboutReport } from '../../server/src/types/about'
 import { startFrontend, type FrontendStub } from './frontend'
 import { cleanupStrapi, setupStrapi } from './harness'
 import { ADMIN_EMAIL, buildFixtureSite } from './site-archive'
+import { adminService } from './services'
 
 const PASSWORD = 'Password1234'
 
@@ -49,7 +50,7 @@ describe('the about route', () => {
       documentId: fixture.site,
       data: { url: frontend.origin } as never,
     })
-    const created = (await strapi.service('admin::api-token').create({
+    const created = (await adminService(strapi, 'admin::api-token').create({
       name: 'about-suite',
       type: 'full-access',
       lifespan: null,

@@ -4,6 +4,7 @@ import type { Core, UID } from '@strapi/strapi'
 import { REVIEW_READ_PERMISSION } from '../../server/src/constants/editorial'
 import { SITE_UID } from '../../server/src/constants/site'
 import { cleanupStrapi, setupStrapi } from './harness'
+import { adminService, micelioService } from './services'
 
 const ARTICLE = 'api::article.article' as UID.ContentType
 const PASSWORD = 'Password1234'
@@ -30,7 +31,7 @@ describe('the note of a review and the In review list', () => {
 
   async function login(email: string, roleCode: string | number): Promise<string> {
     const role = { id: typeof roleCode === 'number' ? roleCode : await roleId(roleCode) }
-    await strapi.service('admin::user').create({
+    await adminService(strapi, 'admin::user').create({
       email,
       firstname: 'Note',
       lastname: 'Test',
@@ -108,16 +109,13 @@ describe('the note of a review and the In review list', () => {
     expect(response.status).toBe(400)
     expect(((await response.json()) as { code: string }).code).toBe('editorialRequestInvalid')
     await expect(
-      strapi
-        .plugin('micelio')
-        .service('transitions')
-        .perform({
-          uid: ARTICLE,
-          documentId,
-          to: 'in_review',
-          note: 'y'.repeat(1001),
-          actor: { kind: 'system' },
-        })
+      micelioService(strapi, 'transitions').perform({
+        uid: ARTICLE,
+        documentId,
+        to: 'in_review',
+        note: 'y'.repeat(1001),
+        actor: { kind: 'system' },
+      })
     ).rejects.toMatchObject({ code: 'editorialRequestInvalid' })
     expect(await noteOf(documentId)).toEqual({ state: 'draft', note: null })
   })
@@ -140,7 +138,7 @@ describe('the note of a review and the In review list', () => {
   it('lists only the types the caller may read', async () => {
     const { documentId } = await articles().create({ data: { title: 'Hidden', site } } as never)
     expect((await move('admin', documentId, 'in_review')).status).toBe(200)
-    const service = strapi.plugin('micelio').service('transitions')
+    const service = micelioService(strapi, 'transitions')
     const ids = (sites: Listed[]) =>
       sites.flatMap((group) => group.entries.map((entry) => entry.documentId))
     expect(ids(await service.inReview((uid: string) => uid === ARTICLE))).toContain(documentId)
@@ -155,7 +153,7 @@ describe('the note of a review and the In review list', () => {
 
   it('shows the note to no one through the content API, draft or published', async () => {
     const token = (
-      (await strapi.service('admin::api-token').create({
+      (await adminService(strapi, 'admin::api-token').create({
         name: 'review-note-test',
         type: 'full-access',
         lifespan: null,
@@ -182,8 +180,8 @@ describe('the note of a review and the In review list', () => {
 
     // A role of its own with the In review page and a read grant of only these fields of articles.
     async function readerOf(email: string, fields: string[]): Promise<string> {
-      const roles = strapi.service('admin::role')
-      const role = (await roles.create({ name: email, description: email })) as { id: number }
+      const roles = adminService(strapi, 'admin::role')
+      const role = await roles.create({ name: email, description: email })
       await roles.assignPermissions(role.id, [
         { action: REVIEW_READ_PERMISSION, subject: null, properties: {}, conditions: [] },
         {
@@ -241,9 +239,9 @@ describe('the note of a review and the In review list', () => {
 
   // Runs last: it gives the Author role the permission the test above refuses it.
   it('lists to an author only the entries its own permission lets it read', async () => {
-    await strapi
-      .service('admin::role')
-      .addPermissions(await roleId('strapi-author'), [{ action: REVIEW_READ_PERMISSION }])
+    await adminService(strapi, 'admin::role').addPermissions(await roleId('strapi-author'), [
+      { action: REVIEW_READ_PERMISSION },
+    ])
     const author = (await strapi.db.query('admin::user').findOne({
       where: { email: 'note-author@example.com' },
     })) as { id: number }

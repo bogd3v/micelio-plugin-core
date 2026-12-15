@@ -5,6 +5,7 @@ import type { Core, UID } from '@strapi/strapi'
 import { SITE_UID } from '../../server/src/constants/site'
 import { cleanupStrapi, setupStrapi } from './harness'
 import { exportArchive, rewrite, tar, untar } from './site-archive'
+import { adminService, micelioService } from './services'
 
 const LANDING = 'api::landing.landing' as UID.ContentType
 const STORY = 'api::story.story' as UID.ContentType
@@ -46,13 +47,15 @@ describe('the block catalogue of a site', () => {
   const sites = new Map<string, string>()
 
   async function createUser(email: string, actions: Grant[] | 'super'): Promise<void> {
-    const roles = strapi.service('admin::role')
+    const roles = adminService(strapi, 'admin::role')
     const role =
       actions === 'super'
-        ? await strapi.db.query('admin::role').findOne({ where: { code: 'strapi-super-admin' } })
+        ? ((await strapi.db
+            .query('admin::role')
+            .findOne({ where: { code: 'strapi-super-admin' } })) as { id: number })
         : await roles.create({ name: email, description: email })
     if (actions !== 'super') await roles.assignPermissions(role.id, actions.map(action))
-    await strapi.service('admin::user').create({
+    await adminService(strapi, 'admin::user').create({
       email,
       firstname: 'Editor',
       lastname: email.split('@')[0],
@@ -116,7 +119,7 @@ describe('the block catalogue of a site', () => {
     strapi = await setupStrapi()
     base = `http://127.0.0.1:${(strapi.server.httpServer.address() as AddressInfo).port}`
     token = (
-      (await strapi.service('admin::api-token').create({
+      (await adminService(strapi, 'admin::api-token').create({
         name: 'block-settings',
         type: 'full-access',
         lifespan: null,
@@ -146,9 +149,7 @@ describe('the block catalogue of a site', () => {
 
   describe('who may', () => {
     it('registers the two permissions', async () => {
-      const actions = (await strapi.service('admin::permission').actionProvider.values()) as {
-        actionId: string
-      }[]
+      const actions = adminService(strapi, 'admin::permission').actionProvider.values()
       const ids = actions.map(({ actionId }) => actionId)
       expect(ids).toContain('plugin::micelio.blocks.read')
       expect(ids).toContain('plugin::micelio.blocks.manage')
@@ -378,7 +379,7 @@ describe('the block catalogue of a site', () => {
       const archive = await exportArchive(strapi)
       await strapi.db.query(LANDING).deleteMany({})
       await setting('manager@example.com', 'logo-cloud', { enabled: false })
-      const service = strapi.plugin('micelio').service('siteExport')
+      const service = micelioService(strapi, 'siteExport')
       for (const run of [
         () => service.preview(Readable.from([archive]), { into: 'default' }),
         () => service.import(Readable.from([archive]), { into: 'default' }),
@@ -796,7 +797,7 @@ describe('the block catalogue of a site', () => {
       expect(others.find(({ id }) => id === 'hero')).toMatchObject({ offered: true })
       expect((await merged('other')).find(({ id }) => id === 'newsletter')).toMatchObject({
         offered: true,
-        pageTypes: expect.arrayContaining(['landing']),
+        pageTypes: expect.arrayContaining(['landing']) as unknown,
       })
       // The Block catalogue page names the module.
       const view = (await (
@@ -852,7 +853,7 @@ describe('the block catalogue of a site', () => {
         await strapi.db.query(LANDING).deleteMany({ where: { site: { slug: 'carried' } } })
         await sitesService.delete({ documentId: carried.documentId })
 
-        const service = strapi.plugin('micelio').service('siteExport')
+        const service = micelioService(strapi, 'siteExport')
         for (const run of [
           () => service.preview(Readable.from([archive])),
           () => service.import(Readable.from([archive])),
@@ -920,7 +921,7 @@ describe('the block catalogue of a site', () => {
           data: { modules: { newsletter: true } } as never,
         })
 
-        const service = strapi.plugin('micelio').service('siteExport')
+        const service = micelioService(strapi, 'siteExport')
         const refusal =
           /newsletter block needs the newsletter module, which is off on the target site/
         // `update` writes the archive's modules (off) before the pages: apply would refuse them.

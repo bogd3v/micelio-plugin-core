@@ -162,7 +162,7 @@ export async function answerWeight(
   if (locale) query.set('locale', locale)
   for (const [key, value] of Object.entries(cms.populate ?? { populate: '*' }))
     query.set(key, value)
-  const read = await fetch(`${cms.base}/api/micelio/preview/draft?${query}`, {
+  const read = await fetch(`${cms.base}/api/micelio/preview/draft?${query.toString()}`, {
     headers: { Authorization: `Bearer ${cms.apiToken}`, 'X-Micelio-Preview-Grant': grant },
   })
   if (!read.ok) {

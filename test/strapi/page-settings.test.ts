@@ -5,6 +5,7 @@ import type { PluginConfig } from '../../server/src/config'
 import { SITE_UID } from '../../server/src/constants/site'
 import { cleanupStrapi, setupStrapi } from './harness'
 import { startWeightSite, type WeightSite } from './weight-site'
+import { adminService } from './services'
 
 // `guide` is site-scoped, editorial, has a zone of sections and is made with `withPageSettings`
 // (test/strapi/app/src/api/guide/). The budgets list it here, so its publish is measured.
@@ -80,7 +81,7 @@ describe('the page settings of a page', () => {
     site = row.documentId
     siteSlug = row.slug as string
     const apiToken = (
-      (await strapi.service('admin::api-token').create({
+      (await adminService(strapi, 'admin::api-token').create({
         name: 'page-settings-suite',
         type: 'full-access',
         lifespan: null,
@@ -100,7 +101,7 @@ describe('the page settings of a page', () => {
     const role = (await strapi.db.query('admin::role').findOne({
       where: { code: 'strapi-super-admin' },
     })) as { id: number }
-    await strapi.service('admin::user').create({
+    await adminService(strapi, 'admin::user').create({
       email: 'page-settings@example.com',
       firstname: 'Page',
       lastname: 'Settings',

@@ -4,6 +4,7 @@ import type { Core, UID } from '@strapi/strapi'
 import { SITE_UID } from '../../server/src/constants/site'
 import { cleanupStrapi, setupStrapi } from './harness'
 import { exportArchive, jsonOf, rewrite, sha256, tar, untar, type Manifest } from './site-archive'
+import { micelioService } from './services'
 
 const REDIRECT = 'plugin::micelio.redirect' as UID.ContentType
 
@@ -56,10 +57,9 @@ describe('the redirects in the site archive', () => {
   }
 
   function importArchive(body: Buffer): Promise<Report> {
-    return strapi
-      .plugin('micelio')
-      .service('siteExport')
-      .import(Readable.from([body]), { into: 'default' }) as Promise<Report>
+    return micelioService(strapi, 'siteExport').import(Readable.from([body]), {
+      into: 'default',
+    })
   }
 
   /** The archive with its redirects part replaced, still whole by its manifest. */

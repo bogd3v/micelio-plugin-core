@@ -4,6 +4,7 @@ import type { AddressInfo } from 'node:net'
 import type { Core, UID } from '@strapi/strapi'
 import { SITE_UID } from '../../server/src/constants/site'
 import { cleanupStrapi, setupStrapi } from './harness'
+import { adminService } from './services'
 
 // A site-scoped fixture type of the test app (test/strapi/app/src/api/note/).
 const NOTE_UID = 'api::note.note' as UID.ContentType
@@ -45,7 +46,7 @@ describe('site scoping', () => {
     strapi = await setupStrapi()
     const { port } = strapi.server.httpServer.address() as AddressInfo
     base = `http://127.0.0.1:${port}`
-    const created = (await strapi.service('admin::api-token').create({
+    const created = (await adminService(strapi, 'admin::api-token').create({
       name: 'site-scope-test',
       type: 'full-access',
       lifespan: null,
@@ -332,7 +333,7 @@ describe('site scoping', () => {
       'lets a token that may only find %s read them and nothing else',
       async (plural) => {
         const singular = plural.slice(0, -1)
-        const readOnly = (await strapi.service('admin::api-token').create({
+        const readOnly = (await adminService(strapi, 'admin::api-token').create({
           name: `read-only-${singular}`,
           type: 'custom',
           lifespan: null,

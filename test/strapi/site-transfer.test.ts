@@ -18,6 +18,7 @@ import {
   type FixtureSite,
   type Manifest,
 } from './site-archive'
+import { localesService, micelioService } from './services'
 
 const TYPES = [NOTE, SITE_UID as UID.ContentType, 'plugin::upload.file']
 
@@ -27,7 +28,7 @@ describe('the dry run and the policies of an import', () => {
   let fixture: FixtureSite
   let archive: Buffer
 
-  const service = () => strapi.plugin('micelio').service('siteExport')
+  const service = () => micelioService(strapi, 'siteExport')
   const preview = (request: object = {}): Promise<ImportPreview> =>
     service().preview(Readable.from([archive]), request)
   const run = (request: object = {}): Promise<ImportReport> =>
@@ -70,7 +71,7 @@ describe('the dry run and the policies of an import', () => {
     archive = await exportArchive(source)
     await cleanupStrapi()
     strapi = await setupStrapi()
-    await strapi.plugin('i18n').service('locales').create({ code: 'es', name: 'Spanish (es)' })
+    await localesService(strapi).create({ code: 'es', name: 'Spanish (es)' })
     await strapi
       .documents(SITE_UID as UID.ContentType)
       .create({ data: { name: 'Second', slug: 'second', modules: {} } as never })
@@ -189,10 +190,7 @@ describe('the scope of an export', () => {
   })
 
   const preview = (archive: Buffer): Promise<ImportPreview> =>
-    strapi
-      .plugin('micelio')
-      .service('siteExport')
-      .preview(Readable.from([archive]), { into: 'default' })
+    micelioService(strapi, 'siteExport').preview(Readable.from([archive]), { into: 'default' })
 
   it('leaves the media out, with the references to it', async () => {
     const files = untar(await exportArchive(strapi, { scope: { media: false } }))
@@ -240,7 +238,7 @@ describe('the limits of an import', () => {
   let strapi: Core.Strapi
   let archive: Buffer
 
-  const service = () => strapi.plugin('micelio').service('siteExport')
+  const service = () => micelioService(strapi, 'siteExport')
   const stream = () => Readable.from([archive])
   const secondSite = () =>
     strapi.documents(SITE_UID as UID.ContentType).findFirst({ filters: { slug: 'second' } })
@@ -251,7 +249,7 @@ describe('the limits of an import', () => {
     archive = await exportArchive(source)
     await cleanupStrapi()
     strapi = await setupStrapi()
-    await strapi.plugin('i18n').service('locales').create({ code: 'es', name: 'Spanish (es)' })
+    await localesService(strapi).create({ code: 'es', name: 'Spanish (es)' })
     await strapi.documents(SITE_UID as UID.ContentType).create({
       data: {
         name: 'Second',

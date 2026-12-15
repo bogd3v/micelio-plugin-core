@@ -7,6 +7,7 @@ import {
 } from '../../server/src/constants/document-version'
 import { SITE_UID } from '../../server/src/constants/site'
 import { cleanupStrapi, setupStrapi } from './harness'
+import { adminService } from './services'
 
 const LANDING = 'api::landing.landing' as UID.ContentType
 const PASSWORD = 'Password1234'
@@ -64,10 +65,10 @@ describe('a save that names the version it read', () => {
       return next()
     })
     base = `http://127.0.0.1:${(strapi.server.httpServer.address() as AddressInfo).port}`
-    const role = await strapi.db
+    const role = (await strapi.db
       .query('admin::role')
-      .findOne({ where: { code: 'strapi-super-admin' } })
-    await strapi.service('admin::user').create({
+      .findOne({ where: { code: 'strapi-super-admin' } })) as { id: number }
+    await adminService(strapi, 'admin::user').create({
       email: 'version@example.com',
       firstname: 'Editor',
       lastname: 'Version',

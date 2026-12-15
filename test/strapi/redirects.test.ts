@@ -6,6 +6,7 @@ import { SITE_UID } from '../../server/src/constants/site'
 import { TransitionError } from '../../server/src/editorial/transitions'
 import type { TransitionsService } from '../../server/src/services/transitions'
 import { cleanupStrapi, setupStrapi } from './harness'
+import { adminService } from './services'
 
 // `guide` is site-scoped, editorial and made with `withPageSettings`, and the budgets do not list it:
 // publishing it needs no frontend (test/strapi/app/src/api/guide/).
@@ -69,7 +70,7 @@ describe('the redirects of a page whose published slug changes', () => {
     site = row.documentId
     siteSlug = row.slug as string
     apiToken = (
-      (await strapi.service('admin::api-token').create({
+      (await adminService(strapi, 'admin::api-token').create({
         name: 'redirects-suite',
         type: 'custom',
         lifespan: null,
@@ -79,7 +80,7 @@ describe('the redirects of a page whose published slug changes', () => {
     const role = (await strapi.db.query('admin::role').findOne({
       where: { code: 'strapi-super-admin' },
     })) as { id: number }
-    const user = await strapi.service('admin::user').create({
+    const user = await adminService(strapi, 'admin::user').create({
       email: 'redirects@example.com',
       firstname: 'Redirect',
       lastname: 'Suite',
@@ -87,7 +88,7 @@ describe('the redirects of a page whose published slug changes', () => {
       roles: [role.id],
       isActive: true,
     })
-    actor = { kind: 'user', id: user.id as number, roles: ['strapi-super-admin'] }
+    actor = { kind: 'user', id: user.id, roles: ['strapi-super-admin'] }
   })
 
   afterAll(async () => {
@@ -236,7 +237,7 @@ describe('the redirects of a page whose published slug changes', () => {
 
   it('refuses a token that lacks the permission', async () => {
     const token = (
-      (await strapi.service('admin::api-token').create({
+      (await adminService(strapi, 'admin::api-token').create({
         name: 'redirects-no-grant',
         type: 'custom',
         lifespan: null,
@@ -292,7 +293,9 @@ describe('the redirects of a page whose published slug changes', () => {
   it('never serves a redirect that is not a path of the site, and still serves a valid one', async () => {
     await redirects().create({ data: { from: '/a', to: '/b', site, rule: 'slug-change' } as never })
     // Written under the document service, as a restore or a database edit would.
-    const siteRow = (await strapi.db.query(SITE_UID).findOne({ where: { documentId: site } }))!
+    const siteRow = (await strapi.db.query(SITE_UID).findOne({ where: { documentId: site } })) as {
+      id: number
+    }
     for (const [i, bad] of BAD_PATHS.entries()) {
       await strapi.db.query(REDIRECTS).create({
         data: { from: `/x${i}`, to: bad, rule: 'slug-change', site: siteRow.id },

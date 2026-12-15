@@ -4,6 +4,7 @@ import type { Core, UID } from '@strapi/strapi'
 import { SITE_UID } from '../../server/src/constants/site'
 import { cleanupStrapi, setupStrapi } from './harness'
 import { startWeightSite, type WeightSite } from './weight-site'
+import { adminService } from './services'
 
 const BROCHURE = 'api::brochure.brochure' as UID.ContentType
 const PASSWORD = 'Password1234'
@@ -117,7 +118,7 @@ describe('the refusals of the review flow', () => {
     const row = (await strapi.documents(SITE_UID as UID.ContentType).findFirst({}))!
     site = row.documentId
     const apiToken = (
-      (await strapi.service('admin::api-token').create({
+      (await adminService(strapi, 'admin::api-token').create({
         name: 'review-refusals',
         type: 'full-access',
         lifespan: null,
@@ -130,7 +131,7 @@ describe('the refusals of the review flow', () => {
     const role = (await strapi.db.query('admin::role').findOne({
       where: { code: 'strapi-super-admin' },
     })) as { id: number }
-    await strapi.service('admin::user').create({
+    await adminService(strapi, 'admin::user').create({
       email: 'review-refusals@example.com',
       firstname: 'Review',
       lastname: 'Refusals',

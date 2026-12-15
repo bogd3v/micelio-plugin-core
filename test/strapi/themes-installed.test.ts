@@ -20,6 +20,7 @@ import {
   type Manifest,
 } from './site-archive'
 import { newThemeBehaviour, startThemeSite, type ThemeSite } from './theme-site'
+import { adminService, localesService, micelioService } from './services'
 
 // The guard of a site's theme pin and of `theme.installed` on every way a site is written besides the
 // actions of the Themes page, whose own suite is themes.test.ts: the Content Manager, an admin API token,
@@ -78,14 +79,14 @@ describe("the guard of a site's installed themes", () => {
   async function newUser(role: number): Promise<{ id: number; token: string }> {
     users += 1
     const email = `user-${users}@example.com`
-    const { id } = (await strapi.service('admin::user').create({
+    const { id } = await adminService(strapi, 'admin::user').create({
       email,
       firstname: 'User',
       lastname: 'Test',
       password: PASSWORD,
       roles: [role],
       isActive: true,
-    })) as { id: number }
+    })
     const response = await fetch(`${base}/admin/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -97,9 +98,10 @@ describe("the guard of a site's installed themes", () => {
   /** A user whose role has those permissions; `fields` are the ones of a site it may write, and read. */
   async function userWith(actions: string[], fields: string[] = [], readable = fields) {
     const name = `role-${users}`
-    const role = (await strapi.service('admin::role').create({ name, description: name })) as {
-      id: number
-    }
+    const role = await adminService(strapi, 'admin::role').create({
+      name,
+      description: name,
+    })
     for (const action of actions) {
       const isContent = action.startsWith('plugin::content-manager')
       await strapi.db.query('admin::permission').create({
@@ -180,10 +182,10 @@ describe("the guard of a site's installed themes", () => {
 
   /** Imports an archive over the default site, outside a request, as `micelio import` does. */
   async function importSite(files: Map<string, Buffer>): Promise<unknown> {
-    const report = (await strapi
-      .plugin('micelio')
-      .service('siteExport')
-      .import(Readable.from([tar(files)]), { into: 'default', existing: 'update' })) as {
+    const report = (await micelioService(strapi, 'siteExport').import(Readable.from([tar(files)]), {
+      into: 'default',
+      existing: 'update',
+    })) as {
       types: Record<string, unknown>
     }
     return report.types.site
@@ -237,7 +239,7 @@ describe("the guard of a site's installed themes", () => {
       }
       return next()
     })
-    await strapi.plugin('i18n').service('locales').create({ code: 'es', name: 'Spanish (es)' })
+    await localesService(strapi).create({ code: 'es', name: 'Spanish (es)' })
     documentId = (await strapi.documents(SITE).findFirst({}))!.documentId
     await strapi.documents(SITE).update({ documentId, data: { url: frontend.origin } as never })
     superRole = (
@@ -676,7 +678,7 @@ describe("the guard of a site's installed themes", () => {
     const clone = `${CM}/clone/${documentId}?locale=en`
     const stored = async () => ({
       count: await strapi.db.query(SITE_UID).count(),
-      name: (await strapi.documents(SITE).findOne({ documentId }))!.name,
+      name: (await strapi.documents(SITE).findOne({ documentId }))!.name as string,
       theme: await themeOf(),
       log: await log(),
     })
@@ -992,10 +994,10 @@ describe("the guard of a site's installed themes", () => {
     })
     const importNew = () =>
       strapi.requestContext.run({ state: {}, request: { headers: {} } } as never, async () => {
-        const report = (await strapi
-          .plugin('micelio')
-          .service('siteExport')
-          .import(Readable.from([tar(asNew)]), {})) as { types: Record<string, unknown> }
+        const report = (await micelioService(strapi, 'siteExport').import(
+          Readable.from([tar(asNew)]),
+          {}
+        )) as { types: Record<string, unknown> }
         return report.types.site as never
       })
     expect(await importNew()).toMatchObject({ created: 1 })

@@ -5,6 +5,7 @@ import fixture from '../fixtures/micelio-cms-v0.5.0-taxonomy-schemas.json'
 import { SITE_UID } from '../../server/src/constants/site'
 import { CATEGORY_UID, TAG_UID } from '../../server/src/constants/taxonomy'
 import { cleanupStrapi, setupStrapi } from './harness'
+import { adminService } from './services'
 
 type Schema = {
   collectionName: string
@@ -54,7 +55,7 @@ describe('category and tag in the core', () => {
     strapi = await setupStrapi()
     const { port } = strapi.server.httpServer.address() as AddressInfo
     base = `http://127.0.0.1:${port}`
-    const created = (await strapi.service('admin::api-token').create({
+    const created = (await adminService(strapi, 'admin::api-token').create({
       name: 'taxonomy-test',
       type: 'read-only',
       lifespan: null,
@@ -188,7 +189,7 @@ describe('category and tag in the core', () => {
 
     it('checks each route against its own action', async () => {
       // A custom token that may only read categories: not the tags, and no write at all.
-      const created = (await strapi.service('admin::api-token').create({
+      const created = (await adminService(strapi, 'admin::api-token').create({
         name: 'taxonomy-category-find',
         type: 'custom',
         lifespan: null,
