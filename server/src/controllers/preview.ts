@@ -1,6 +1,7 @@
 import type { Core, UID } from '@strapi/strapi'
 import { errors } from '@strapi/utils'
 import type { Context } from 'koa'
+import { z } from 'zod'
 import accentOverrideSchema from '../components/site/accent-override.json'
 import themeSchema from '../components/site/theme.json'
 import {
@@ -12,7 +13,8 @@ import {
   PREVIEW_TOKEN_RATE_LIMIT,
 } from '../constants/preview'
 import { REUSABLE_BLOCK_UID } from '../constants/reusable-blocks'
-import { readableDraft, type UserAbility } from '../preview/access'
+import { isContentTypeUid } from '../page-templates/read'
+import { readableDraft } from '../preview/access'
 import { readDraft, readDraftQuery } from '../preview/draft-query'
 import { referenceFields, reusableBlockDraftVersion, storedReferences } from '../reusable-blocks'
 import type { SiteScopeState } from '../site-scope'
@@ -22,8 +24,10 @@ import type {
   PreviewResolvedGrant,
   PreviewReusableBlockVersion,
 } from '../types/preview'
+import { abilityOf, adminUserIdOf } from '../utils/admin-request'
 import { createRateLimiter } from '../utils/rate-limit'
 import { sendProblem } from '../utils/problem'
+import { readAs } from '../utils/shape'
 import { withoutUndefined } from '../utils/without-undefined'
 
 const TITLES: Record<number, string> = {
@@ -46,9 +50,13 @@ const ACCENT_COLOR = new RegExp(accentOverrideSchema.attributes.color.regex)
 /** One answer for every refusal of a token or a grant, so it names nothing. */
 const REFUSED = 'There is nothing to preview with this credential.'
 
-interface ApiAuth {
-  credentials?: { id?: number }
-}
+// What is read of the draft of a system grant: its version.
+const versionRow = z
+  .looseObject({ updatedAt: z.union([z.string(), z.date(), z.number()]).nullish() })
+  .nullable()
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null
 
 /**
  * The handlers of the preview routes.
@@ -80,12 +88,13 @@ export default ({ strapi }: { strapi: Core.Strapi }): PreviewController => {
     uid: UID.ContentType,
     binding: PreviewResolvedGrant
   ): Promise<boolean> {
-    const current = (await strapi.documents(uid).findOne({
+    const found = await strapi.documents(uid).findOne({
       documentId: binding.entryDocumentId,
-      locale: binding.entryLocale ?? undefined,
+      ...withoutUndefined({ locale: binding.entryLocale ?? undefined }),
       status: 'draft',
       fields: ['updatedAt'],
-    } as never)) as { updatedAt?: string | Date } | null
+    })
+    const current = readAs(versionRow, found, 'the version of the draft to preview')
     if (!current?.updatedAt || !binding.entryVersion) return false
     return new Date(current.updatedAt).getTime() === new Date(binding.entryVersion).getTime()
   }
@@ -124,9 +133,9 @@ export default ({ strapi }: { strapi: Core.Strapi }): PreviewController => {
 
   return {
     async token(ctx: Context): Promise<void> {
-      const ability = ctx.state.userAbility as UserAbility | undefined
-      const adminUser = (ctx.state.user as { id?: number } | undefined)?.id
-      if (typeof adminUser !== 'number' || ability?.can(PREVIEW_PERMISSION) !== true) {
+      const ability = abilityOf(ctx.state)
+      const adminUser = adminUserIdOf(ctx.state)
+      if (adminUser === null || ability?.can(PREVIEW_PERMISSION) !== true) {
         refuse(
           ctx,
           403,
@@ -194,7 +203,8 @@ export default ({ strapi }: { strapi: Core.Strapi }): PreviewController => {
 
     async exchange(ctx: Context): Promise<void> {
       if (limited(ctx, exchangeLimit.hit(`api-token:${apiTokenId(ctx)}`))) return
-      const token = (ctx.request.body as { token?: unknown } | undefined)?.token
+      const body: unknown = ctx.request.body
+      const token = isRecord(body) ? body.token : undefined
       if (typeof token !== 'string' || token === '') {
         refuse(ctx, 400, 'previewRequestInvalid', 'The body needs a token as a string')
         return
@@ -225,14 +235,18 @@ export default ({ strapi }: { strapi: Core.Strapi }): PreviewController => {
         withoutUndefined({
           siteDocumentId: siteOf(ctx),
           entryDocumentId: documentId,
-          entryLocale: locale === undefined ? undefined : String(locale),
+          // A query parameter that is not an object is text.
+          entryLocale: typeof locale === 'string' ? locale : undefined,
         })
       )
       if (!binding) {
         refuse(ctx, 404, 'previewRefused', REFUSED)
         return
       }
-      const uid = binding.contentType as UID.ContentType
+      const known = z.custom<UID.ContentType>(
+        (value) => typeof value === 'string' && isContentTypeUid(strapi, value)
+      )
+      const uid = readAs(known, binding.contentType, 'the type of the preview grant')
       const schema = strapi.contentType(uid)
       // Only a grant bound to a reference may populate the reusable block it serves as a draft.
       const read = readDraftQuery(
@@ -245,7 +259,7 @@ export default ({ strapi }: { strapi: Core.Strapi }): PreviewController => {
         refuse(ctx, 400, 'previewRequestInvalid', read.problem)
         return
       }
-      const auth = ctx.state.auth
+      const auth: unknown = ctx.state.auth
       const { reusableBlock } = binding
       const grantLocale = binding.entryLocale ?? undefined
       let entry
@@ -274,7 +288,9 @@ export default ({ strapi }: { strapi: Core.Strapi }): PreviewController => {
         if (!(error instanceof errors.ValidationError || error instanceof errors.PaginationError)) {
           throw error
         }
-        refuse(ctx, 400, 'previewRequestInvalid', error.message)
+        // Strapi's error classes type their message by a parameter the narrowing leaves `any`.
+        const refused: Error = error
+        refuse(ctx, 400, 'previewRequestInvalid', refused.message)
         return
       }
       const isCurrent = async (): Promise<boolean> =>
@@ -319,7 +335,10 @@ function siteOf(ctx: Context): string {
 }
 
 function apiTokenId(ctx: Context): number | string {
-  return (ctx.state.auth as ApiAuth | undefined)?.credentials?.id ?? 'unknown'
+  const auth: unknown = ctx.state.auth
+  const credentials = isRecord(auth) ? auth.credentials : undefined
+  const id = isRecord(credentials) ? credentials.id : undefined
+  return typeof id === 'number' || typeof id === 'string' ? id : 'unknown'
 }
 
 /** The origin of the admin page that asks: its `Origin` header, else the origin of the request. */
@@ -335,8 +354,8 @@ interface TokenBody {
 }
 
 function readTokenBody(body: unknown): TokenBody | undefined {
-  if (typeof body !== 'object' || body === null) return undefined
-  const { uid, documentId, locale, theme, accentOverrides } = body as Record<string, unknown>
+  if (!isRecord(body)) return undefined
+  const { uid, documentId, locale, theme, accentOverrides } = body
   if (typeof uid !== 'string' || typeof documentId !== 'string') return undefined
   if (locale !== undefined && locale !== null && typeof locale !== 'string') return undefined
   const overrides = readOverrides(theme, accentOverrides)
@@ -355,7 +374,7 @@ function readOverrides(
   const overrides: PreviewOverrides = {}
   if (theme !== undefined) {
     if (!hasOnlyKeys(theme, ['id', 'version'])) return false
-    const { id, version } = theme as Record<string, unknown>
+    const { id, version } = theme
     if (!matches(id, THEME_ID) || !matches(version, THEME_VERSION)) return false
     overrides.theme = { id, version }
   }
@@ -364,9 +383,9 @@ function readOverrides(
     if (accentOverrides.length > PREVIEW_ACCENT_OVERRIDES_MAX) return false
     const modes = new Set<string>()
     const accents = []
-    for (const accent of accentOverrides as unknown[]) {
+    for (const accent of accentOverrides) {
       if (!hasOnlyKeys(accent, ['mode', 'color'])) return false
-      const { mode, color } = accent as Record<string, unknown>
+      const { mode, color } = accent
       if (!matches(mode, ACCENT_MODE) || !matches(color, ACCENT_COLOR)) return false
       if (modes.has(mode)) return false
       modes.add(mode)
@@ -378,8 +397,8 @@ function readOverrides(
 }
 
 /** Whether a value is a plain object whose keys are all among `keys`. */
-function hasOnlyKeys(value: unknown, keys: string[]): boolean {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
+function hasOnlyKeys(value: unknown, keys: string[]): value is Record<string, unknown> {
+  if (!isRecord(value) || Array.isArray(value)) return false
   return Object.keys(value).every((key) => keys.includes(key))
 }
 

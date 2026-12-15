@@ -13,7 +13,9 @@ export interface HookRegistry extends MicelioHooks {
   runAfter<K extends HookName>(name: K, payload: HookPayloads[K]): Promise<void>
 }
 
-type AnyHandler = (payload: unknown) => unknown
+// The handlers of each hook, in registration order. A run reads a copy, so a change during it waits
+// for the next run.
+type Handlers = { [K in HookName]: HookHandler<K>[] }
 
 /** The names of the hooks the core runs. */
 export const HOOK_NAMES: readonly HookName[] = [
@@ -31,8 +33,15 @@ export const HOOK_NAMES: readonly HookName[] = [
  * @param log - Where an `after` handler's failure is reported.
  */
 export function createHookRegistry(log: Pick<Core.Strapi['log'], 'error'>): HookRegistry {
-  const handlers = new Map<string, AnyHandler[]>()
-  const handlersOf = (name: string): AnyHandler[] => [...(handlers.get(name) ?? [])]
+  const handlers: Handlers = {
+    beforeTransition: [],
+    afterTransition: [],
+    afterPublish: [],
+    afterUnpublish: [],
+    siteCreated: [],
+    blockCatalogueChanged: [],
+  }
+  const handlersOf = <K extends HookName>(name: K): HookHandler<K>[] => [...handlers[name]]
 
   return {
     on<K extends HookName>(name: K, handler: HookHandler<K>): () => void {
@@ -41,13 +50,13 @@ export function createHookRegistry(log: Pick<Core.Strapi['log'], 'error'>): Hook
       if (typeof handler !== 'function') {
         throw new TypeError(`micelio: the handler of ${name} must be a function`)
       }
-      const entry = handler as AnyHandler
-      handlers.set(name, [...(handlers.get(name) ?? []), entry])
+      const list = handlers[name]
+      list.push(handler)
       return () => {
-        handlers.set(
-          name,
-          (handlers.get(name) ?? []).filter((registered) => registered !== entry)
-        )
+        // Every registration of this handler, as a filter of the list would.
+        for (let at = list.indexOf(handler); at !== -1; at = list.indexOf(handler)) {
+          list.splice(at, 1)
+        }
       }
     },
     async runBefore(name, payload) {

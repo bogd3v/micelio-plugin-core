@@ -1,15 +1,14 @@
 import { createHash } from 'node:crypto'
-import type { Core, UID } from '@strapi/strapi'
+import type { Core } from '@strapi/strapi'
 import type { Context } from 'koa'
+import { z } from 'zod'
 import { REDIRECT_UID, REDIRECTS_MAX_AGE_SECONDS } from '../constants/page-settings'
 import { isSitePath } from '../page-settings/redirects'
 import type { SiteScopeState } from '../site-scope'
+import { readAs } from '../utils/shape'
 
-interface RedirectRow {
-  from: string
-  to: string
-  entryLocale?: string | null
-}
+// What is read of a redirect: `from` and `to` are checked by `isSitePath` before they are served.
+const redirectRows = z.array(z.looseObject({ entryLocale: z.string().nullish() }))
 
 /** Whether an `If-None-Match` header names `etag` (weak comparison, as RFC 9110 asks for it) or `*`. */
 function namesTag(header: string, etag: string): boolean {
@@ -33,12 +32,13 @@ export default ({ strapi }: { strapi: Core.Strapi }): { find(ctx: Context): Prom
   async find(ctx) {
     const site = (ctx.state as SiteScopeState).micelio?.site
     if (!site) throw new Error('micelio: the redirects route ran without the site-scope middleware')
-    const rows = (await strapi.documents(REDIRECT_UID as UID.ContentType).findMany({
+    const found = await strapi.documents(REDIRECT_UID).findMany({
       filters: { site: { documentId: site.documentId } },
       fields: ['from', 'to', 'entryLocale'],
       sort: ['from:asc', 'entryLocale:asc'],
       limit: -1,
-    } as never)) as unknown as RedirectRow[]
+    })
+    const rows = readAs(redirectRows, found, 'the redirects of the site')
     const body = {
       data: rows
         .filter(({ from, to }) => isSitePath(from) && isSitePath(to))

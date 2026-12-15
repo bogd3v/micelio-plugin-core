@@ -1,6 +1,9 @@
 /** The block id of the newsletter in the catalogue. */
 const NEWSLETTER = 'section.newsletter'
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null
+
 /** A `newsletter` block of a dynamic zone that has no consent text. */
 export interface MissingConsent {
   /** The dynamic zone that holds the block. */
@@ -21,8 +24,8 @@ export interface MissingConsent {
 export function findMissingConsent(zones: Record<string, unknown[]>): MissingConsent[] {
   return Object.entries(zones).flatMap(([zone, blocks]) =>
     blocks.flatMap((block, position) => {
-      if (typeof block !== 'object' || block === null) return []
-      const { __component, consentText } = block as Record<string, unknown>
+      if (!isRecord(block)) return []
+      const { __component, consentText } = block
       if (__component !== NEWSLETTER) return []
       const filled = typeof consentText === 'string' && consentText.trim() !== ''
       return filled ? [] : [{ zone, position }]

@@ -1,4 +1,6 @@
 import type { Core } from '@strapi/strapi'
+import { z } from 'zod'
+import { readAs, withMethods } from '../utils/shape'
 
 /**
  * Registers the permission of the Themes page (issue #59), so a role can be given it in
@@ -10,7 +12,11 @@ import type { Core } from '@strapi/strapi'
  * every site, and so what the frontend installs (`docs/operate/themes-page.md`).
  */
 export async function registerThemesPermission(strapi: Core.Strapi): Promise<void> {
-  await strapi.service('admin::permission').actionProvider.registerMany([
+  const schema = z.looseObject({
+    actionProvider: withMethods<{ registerMany(actions: object[]): Promise<void> }>('registerMany'),
+  })
+  const permissions = readAs(schema, strapi.service('admin::permission'), 'the permission service')
+  await permissions.actionProvider.registerMany([
     {
       section: 'plugins',
       displayName: 'Change the theme of a site',

@@ -1,4 +1,5 @@
-import type { Core } from '@strapi/strapi'
+import type { Core, Schema } from '@strapi/strapi'
+import { z } from 'zod'
 import { DEFAULT_PAGE_TYPE } from '../constants/budget'
 import { SITE_UID } from '../constants/site'
 import { THEME_ACTIVATION_UID } from '../constants/themes'
@@ -13,6 +14,7 @@ import type {
   ThemePreviewPage,
   ThemesAnswer,
 } from '../types/themes'
+import { readAs } from '../utils/shape'
 import {
   indexOf,
   installedFrom,
@@ -26,6 +28,48 @@ import {
 
 // An answer that takes longer counts as none, as the host check's `/_health` (`host-check/facts.ts`).
 const FRONTEND_TIMEOUT_MS = 2000
+
+// What is read of a site's rows, of the index a frontend answered last, and of a page's drafts.
+const siteRows = z.array(
+  z.looseObject({
+    id: z.number(),
+    documentId: z.string(),
+    locale: z.string().nullish(),
+    name: z.string().nullish(),
+    slug: z.string(),
+    isDefault: z.boolean().nullish(),
+    url: z.string().nullish(),
+    theme: z.record(z.string(), z.unknown()).nullish(),
+  })
+)
+const storedIndex = z
+  .looseObject({
+    builtIn: z.array(z.looseObject({ id: z.string(), version: z.string() })),
+    themes: z.array(
+      z.looseObject({
+        id: z.string(),
+        versions: z.array(
+          z.looseObject({
+            version: z.string(),
+            digest: z.string(),
+            status: z.string(),
+            code: z.boolean(),
+            runs: z.boolean(),
+          })
+        ),
+      })
+    ),
+  })
+  .nullish()
+const pageRows = z.array(
+  z.looseObject({
+    documentId: z.string(),
+    locale: z.string().nullish(),
+    pageType: z.string().nullish(),
+    updatedAt: z.union([z.string(), z.date(), z.number()]),
+    title: z.string().nullish(),
+  })
+)
 
 /** A site as the Themes routes read it: its row ids, its origin and its pin. */
 export interface ThemeSite {
@@ -55,6 +99,7 @@ export interface FrontendThemes {
  * @remarks
  * Asks the site's frontend for its theme status and catalogue on every call, at most two seconds
  * each: the admin never calls the frontend (decision D1 of 2026-11-25).
+ * @throws `TypeError` when a site, or a draft of the pages, has a NULL `documentId`, or a site a NULL `slug`: the route answers 500.
  */
 export async function readThemes(
   strapi: Core.Strapi,
@@ -77,37 +122,32 @@ export async function readThemes(
   }
 }
 
-/** The site `slug` with its pin, or the default site when `slug` is `null`; `null` when there is none. */
+/**
+ * The site `slug` with its pin, or the default site when `slug` is `null`; `null` when there is none.
+ *
+ * @throws `TypeError` when the site has a NULL `documentId` or `slug`: the route answers 500.
+ */
 export async function readThemeSite(
   strapi: Core.Strapi,
   slug: string | null
 ): Promise<ThemeSite | null> {
-  const rows = (await strapi.db.query(SITE_UID).findMany({
+  const found: unknown = await strapi.db.query(SITE_UID).findMany({
     where: slug === null ? { isDefault: true } : { slug },
     select: ['id', 'documentId', 'locale', 'name', 'slug', 'isDefault', 'url'],
     populate: { theme: { populate: { accentOverrides: true, installed: true } } },
     orderBy: { id: 'asc' },
-  })) as {
-    id: number
-    documentId: string
-    locale: string | null
-    name: string | null
-    slug: string
-    isDefault: boolean | null
-    url: string | null
-    theme: Record<string, unknown> | null
-  }[]
-  const row = rows[0]
+  })
+  const [row] = readAs(siteRows, found, 'the site of the themes')
   if (!row) return null
   return {
     id: row.id,
     documentId: row.documentId,
-    locale: row.locale,
+    locale: row.locale ?? null,
     slug: row.slug,
     name: row.name ?? row.slug,
     isDefault: row.isDefault === true,
-    origin: originOf(row.url),
-    theme: row.theme,
+    origin: originOf(row.url ?? null),
+    theme: row.theme ?? null,
   }
 }
 
@@ -128,7 +168,7 @@ export async function readFrontendThemes(origin: string | null): Promise<Fronten
  * @remarks
  * Keeps each new index in Strapi's store, per site: the CMS never reads the registry itself, and a pin
  * can be added while the frontend is down (ADR-0009 of `micelio`, amendment of 2026-12-01). `index` is
- * `null` until the frontend answered one.
+ * `null` until the frontend answered one, and while the kept one is not in the shape of an index.
  */
 export async function readSiteThemes(
   strapi: Core.Strapi,
@@ -140,7 +180,9 @@ export async function readSiteThemes(
     name: 'micelio',
     key: `theme-index-${site.documentId}`,
   } as const
-  const stored = (await strapi.store.get(store)) as ThemeIndex | null | undefined
+  // An index kept in another shape (an older version wrote it) is none: the frontend sends it again.
+  const kept = storedIndex.safeParse(await strapi.store.get(store))
+  const stored = kept.success ? kept.data : null
   const current = indexOf(frontend.catalogue)
   if (current && JSON.stringify(current) !== JSON.stringify(stored)) {
     await strapi.store.set({ ...store, value: current })
@@ -152,12 +194,14 @@ export async function readSiteThemes(
 async function lastActivation(
   strapi: Core.Strapi,
   siteId: number
-): Promise<{ action: string; pinBefore: ThemePin; pinAfter: ThemePin } | null> {
-  const row = (await strapi.db.query(THEME_ACTIVATION_UID).findOne({
+): Promise<{ action: unknown; pinBefore: ThemePin; pinAfter: ThemePin } | null> {
+  const found: unknown = await strapi.db.query(THEME_ACTIVATION_UID).findOne({
     // The log also holds the changes of the installed list, which a revert does not undo.
     where: { site: siteId, action: { $in: ['activate', 'revert'] } },
     orderBy: { id: 'desc' },
-  })) as { action: string; pinBefore: unknown; pinAfter: unknown } | null
+  })
+  // The pins are read by `pinFrom`, whatever they hold.
+  const row = readAs(z.looseObject({}).nullable(), found, 'the last activation of the site')
   if (!row) return null
   return { action: row.action, pinBefore: pinFrom(row.pinBefore), pinAfter: pinFrom(row.pinAfter) }
 }
@@ -166,6 +210,7 @@ async function lastActivation(
  * The pin a revert writes back: the one the last activation replaced, while the site still holds the
  * pin that activation wrote; `null` otherwise (no activation, the last change was a revert, or the pin
  * changed since in the Content Manager).
+ * @throws `TypeError` when the last activation of the site is not a row.
  */
 export async function revertTarget(
   strapi: Core.Strapi,
@@ -198,20 +243,16 @@ async function revertOf(
  */
 async function readPages(strapi: Core.Strapi, siteId: number): Promise<ThemePreviewPage[]> {
   const newest = new Map<string, ThemePreviewPage & { updatedAt: string }>()
-  for (const [uid, schema] of Object.entries(strapi.contentTypes)) {
+  const types: Record<string, Schema.ContentType> = { ...strapi.contentTypes }
+  for (const [uid, schema] of Object.entries(types)) {
     if (!hasPageSettings(schema) || !isSiteScoped(schema)) continue
     const hasTitle = 'title' in schema.attributes
-    const rows = (await strapi.db.query(uid).findMany({
+    const found: unknown = await strapi.db.query(uid).findMany({
       where: { site: siteId, publishedAt: null },
       select: ['documentId', 'locale', 'pageType', 'updatedAt', ...(hasTitle ? ['title'] : [])],
       orderBy: { updatedAt: 'desc' },
-    })) as {
-      documentId: string
-      locale?: string | null
-      pageType?: string | null
-      updatedAt: string
-      title?: string | null
-    }[]
+    })
+    const rows = readAs(pageRows, found, `the drafts of ${uid}`)
     for (const row of rows) {
       const pageType = row.pageType || DEFAULT_PAGE_TYPE
       const updatedAt = new Date(row.updatedAt).toISOString()

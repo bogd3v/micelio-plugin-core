@@ -13,11 +13,14 @@ import { registerPreviewRevocation } from './preview/revocation'
 import { registerStatusPermission } from './status/permissions'
 import { registerThemesPermission } from './themes/permissions'
 import { registerTransferPermissions } from './transfers/permissions'
+import type { AboutService } from './services/about'
+import type { HostCheckService } from './services/host-check'
+import type { TransfersService } from './services/transfers'
 
 /** The first look at the frontends and the release feed; a failure is logged, never a failed boot. */
 async function refreshAbout(strapi: Core.Strapi): Promise<void> {
   try {
-    await strapi.plugin('micelio').service('about').refresh()
+    await strapi.plugin('micelio').service<AboutService>('about').refresh()
   } catch (error) {
     strapi.log.warn(`[micelio] the first check of the frontends failed: ${String(error)}`)
   }
@@ -31,7 +34,7 @@ const bootstrap = async ({ strapi }: { strapi: Core.Strapi }): Promise<void> => 
     strapi.log.info(`[micelio] gave the default site to ${backfilled} categories and tags`)
   await ensureSiteSections(strapi)
   // After the default site: the check reads the sites' origins.
-  await strapi.plugin('micelio').service('hostCheck').enforce()
+  await strapi.plugin('micelio').service<HostCheckService>('hostCheck').enforce()
   registerScheduler(strapi)
   registerStatusRefresh(strapi)
   // In the background: the boot does not wait for a frontend or a feed.
@@ -43,7 +46,7 @@ const bootstrap = async ({ strapi }: { strapi: Core.Strapi }): Promise<void> => 
   await registerTemplatesPermission(strapi)
   await registerReviewPermission(strapi)
   await registerThemesPermission(strapi)
-  await strapi.plugin('micelio').service('transfers').failInterrupted()
+  await strapi.plugin('micelio').service<TransfersService>('transfers').failInterrupted()
   registerPreviewRevocation(strapi)
   // Last: a boot the host check refuses announces no change.
   await syncBlockCatalogue(strapi)

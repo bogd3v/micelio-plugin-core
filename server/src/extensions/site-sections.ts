@@ -1,5 +1,7 @@
 import type { Core, Modules, UID } from '@strapi/strapi'
+import { z } from 'zod'
 import { SITE_UID } from '../constants/site'
+import { readAs } from '../utils/shape'
 import { extensionsOf } from '.'
 
 type Params = Record<string, unknown> & { data?: Record<string, unknown> }
@@ -35,6 +37,7 @@ export function siteSectionInstances(strapi: Core.Strapi): Modules.Documents.Mid
  * non-localised attribute to the other locales.
  *
  * @returns How many instances it created.
+ * @throws `TypeError` when a site of the default locale has a NULL `documentId`: the boot stops.
  */
 export async function ensureSiteSections(strapi: Core.Strapi): Promise<number> {
   const locales = strapi.plugin('i18n').service<{
@@ -44,11 +47,16 @@ export async function ensureSiteSections(strapi: Core.Strapi): Promise<number> {
   let created = 0
   for (const { id } of extensionsOf(strapi).siteSections()) {
     const attribute = extensionsOf(strapi).siteSectionAttribute(id)
-    const rows = (await strapi.db.query(SITE).findMany({
+    const found: unknown = await strapi.db.query(SITE).findMany({
       select: ['documentId', 'locale'],
       where: { locale: defaultLocale },
       populate: { [attribute]: true },
-    })) as ({ documentId: string; locale: string } & Record<string, unknown>)[]
+    })
+    const rows = readAs(
+      z.array(z.looseObject({ documentId: z.string(), locale: z.string() })),
+      found,
+      'the rows of the sites in the default locale'
+    )
     for (const row of rows.filter((candidate) => !candidate[attribute])) {
       await strapi.documents(SITE).update({
         documentId: row.documentId,

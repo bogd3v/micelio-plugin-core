@@ -11,14 +11,10 @@ import {
   type InstalledRequest,
 } from '../themes/installed'
 import { readThemes } from '../themes/read'
+import { abilityOf, adminUserIdOf } from '../utils/admin-request'
 import { sendProblem } from '../utils/problem'
 import { createRateLimiter, type RateLimiter } from '../utils/rate-limit'
 import { withoutUndefined } from '../utils/without-undefined'
-
-interface UserAbility {
-  /** A plugin permission has no subject, so `can` takes the action alone. */
-  can(action: string): boolean
-}
 
 type Handler = (ctx: Context) => Promise<void>
 
@@ -60,7 +56,7 @@ export default ({
     (change: (request: InstalledRequest, adminUserId: number | null) => Promise<unknown>) =>
     async (ctx: Context): Promise<void> => {
       if (!mayChange(ctx) || isLimited(ctx, listLimiter)) return
-      const { site, id, version } = (ctx.request.body ?? {}) as Record<string, unknown>
+      const { site, id, version } = bodyOf(ctx)
       if (
         (site !== undefined && typeof site !== 'string') ||
         typeof id !== 'string' ||
@@ -95,8 +91,7 @@ export default ({
 
     async activate(ctx) {
       if (!mayChange(ctx) || isLimited(ctx, limiter)) return
-      const body = (ctx.request.body ?? {}) as Record<string, unknown>
-      const { site, id, version } = body
+      const { site, id, version } = bodyOf(ctx)
       if (
         (site !== undefined && typeof site !== 'string') ||
         typeof id !== 'string' ||
@@ -122,7 +117,7 @@ export default ({
 
     async revert(ctx) {
       if (!mayChange(ctx) || isLimited(ctx, limiter)) return
-      const { site } = (ctx.request.body ?? {}) as Record<string, unknown>
+      const { site } = bodyOf(ctx)
       if (site !== undefined && typeof site !== 'string') {
         refuse(ctx, 400, 'themeRequestInvalid', 'site is a slug, and optional.')
         return
@@ -165,8 +160,13 @@ function refuse(ctx: Context, status: number, code: string, detail: string): voi
 }
 
 function adminUserOf(ctx: Context): number | null {
-  const id = (ctx.state.user as { id?: unknown } | undefined)?.id
-  return typeof id === 'number' ? id : null
+  return adminUserIdOf(ctx.state)
+}
+
+// The fields of the body; a body that is not an object has none, and the checks refuse it.
+function bodyOf(ctx: Context): Partial<Record<string, unknown>> {
+  const body: unknown = ctx.request.body
+  return typeof body === 'object' && body !== null ? { ...body } : {}
 }
 
 /**
@@ -187,7 +187,7 @@ function mayChange(ctx: Context): boolean {
 
 /** Whether the admin may use the Themes page; answers the `403` itself when not. */
 function isAllowed(ctx: Context): boolean {
-  const ability = ctx.state.userAbility as UserAbility | undefined
+  const ability = abilityOf(ctx.state)
   if (ability?.can(THEMES_MANAGE_PERMISSION) === true) return true
   refuse(
     ctx,

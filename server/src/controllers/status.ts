@@ -2,13 +2,10 @@ import type { Core } from '@strapi/strapi'
 import type { Context } from 'koa'
 import { STATUS_READ_PERMISSION } from '../constants/status'
 import { extensionsOf } from '../extensions'
+import type { StatusService } from '../services/status'
 import type { StatusReport } from '../types/status'
+import { abilityOf } from '../utils/admin-request'
 import { sendProblem } from '../utils/problem'
-
-interface UserAbility {
-  /** A plugin permission has no subject, so `can` takes the action alone. */
-  can(action: string): boolean
-}
 
 type Handler = (ctx: Context) => Promise<void>
 
@@ -17,12 +14,12 @@ type Handler = (ctx: Context) => Promise<void>
  * permission: see `docs/api.md`.
  */
 export default ({ strapi }: { strapi: Core.Strapi }): Record<'find' | 'runHostCheck', Handler> => {
-  const status = () => strapi.plugin('micelio').service('status')
+  const status = () => strapi.plugin('micelio').service<StatusService>('status')
 
   return {
     async find(ctx) {
       if (!isAllowed(ctx)) return
-      const ability = ctx.state.userAbility as UserAbility | undefined
+      const ability = abilityOf(ctx.state)
       const report = await status().read((permission: string) => ability?.can(permission) === true)
       ctx.body = { data: { ...report, plugins: visiblePlugins(strapi, ctx, report.plugins) } }
     },
@@ -35,7 +32,7 @@ export default ({ strapi }: { strapi: Core.Strapi }): Record<'find' | 'runHostCh
 
 /** Whether the admin may read the status page; answers the `403` itself when not. */
 function isAllowed(ctx: Context): boolean {
-  const ability = ctx.state.userAbility as UserAbility | undefined
+  const ability = abilityOf(ctx.state)
   if (ability?.can(STATUS_READ_PERMISSION) === true) return true
   sendProblem(ctx, {
     type: 'about:blank',
@@ -53,7 +50,7 @@ function visiblePlugins(
   ctx: Context,
   plugins: StatusReport['plugins']
 ): StatusReport['plugins'] {
-  const ability = ctx.state.userAbility as UserAbility | undefined
+  const ability = abilityOf(ctx.state)
   const allowed = new Set(
     extensionsOf(strapi)
       .statusChecks()

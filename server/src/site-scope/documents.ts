@@ -1,6 +1,8 @@
 import type { Core, Modules, UID } from '@strapi/strapi'
 import { errors } from '@strapi/utils'
+import { z } from 'zod'
 import { SITE_UID } from '../constants/site'
+import { readAs } from '../utils/shape'
 import { isSiteScoped, SITE_ATTRIBUTE, type SiteScopeState } from '.'
 import type { SiteSummary } from './resolve'
 
@@ -8,6 +10,25 @@ type Params = Record<string, unknown> & { data?: Record<string, unknown>; docume
 
 const READ_ACTIONS = new Set(['findMany', 'findFirst', 'findOne', 'count'])
 const WRITE_ACTIONS = new Set(['update', 'delete', 'publish', 'unpublish', 'discardDraft'])
+
+// What is read of the rows of a document, and of a site.
+const localeRows = z.array(
+  z.looseObject({
+    locale: z.string().nullish(),
+    site: z.looseObject({ id: z.number(), documentId: z.string() }).nullish(),
+  })
+)
+const repairRows = z.array(
+  z.looseObject({
+    id: z.number(),
+    locale: z.string().nullish(),
+    site: z.looseObject({ id: z.number() }).nullish(),
+  })
+)
+const siteRow = z.looseObject({ documentId: z.string().nullish() }).nullable()
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null
 
 /**
  * The document service middleware that keeps site-scoped entries in their site.
@@ -88,12 +109,16 @@ async function keepSiteOfLocales(
   const locale =
     typeof params.locale === 'string'
       ? params.locale
-      : ((await strapi.plugin('i18n').service('locales').getDefaultLocale()) as string)
+      : await strapi
+          .plugin('i18n')
+          .service<{ getDefaultLocale(): Promise<string> }>('locales')
+          .getDefaultLocale()
   const { documentId } = params
-  const rows = (await strapi.db.query(uid).findMany({
+  const found: unknown = await strapi.db.query(uid).findMany({
     where: { documentId },
     populate: { [SITE_ATTRIBUTE]: { select: ['id', 'documentId'] } },
-  })) as { locale: string | null; site?: { id: number; documentId: string } | null }[]
+  })
+  const rows = readAs(localeRows, found, `the locales of a document of ${uid}`)
   // No row at all: the document does not exist, and Strapi answers that.
   if (rows.length === 0) return
   const named = params.data?.[SITE_ATTRIBUTE]
@@ -117,7 +142,8 @@ async function keepSiteOfLocales(
   } else if (sites.size !== 1) {
     throw new errors.ValidationError(`${SITE_ATTRIBUTE} is required`)
   }
-  data[SITE_ATTRIBUTE] = { connect: [{ id: [...sites.values()][0]! }] }
+  // The one site of the document's rows.
+  for (const id of sites.values()) data[SITE_ATTRIBUTE] = { connect: [{ id }] }
 }
 
 // Refuses a move of the site of one locale while another locale of the document stays on another
@@ -125,7 +151,7 @@ async function keepSiteOfLocales(
 // document of a single locale moves freely (#45).
 async function refuseMoveAwayFromOtherLocales(
   strapi: Core.Strapi,
-  rows: { locale: string | null; site?: { documentId: string } | null }[],
+  rows: z.output<typeof localeRows>,
   locale: string,
   named: unknown
 ): Promise<void> {
@@ -147,28 +173,28 @@ async function refuseMoveAwayFromOtherLocales(
 /**
  * The documentIds of the sites a relation value connects: it may name them by `documentId` or `id`,
  * bare, in a list, or in `connect` or `set`.
+ * @throws `TypeError` when the site of an id has a `documentId` that is not text.
  */
 export async function namedSites(strapi: Core.Strapi, value: unknown): Promise<string[]> {
   if (typeof value === 'string') return [value]
   if (typeof value === 'number') return [await documentIdOfSite(strapi, value)]
   if (Array.isArray(value))
     return (await Promise.all(value.map((v) => namedSites(strapi, v)))).flat()
-  if (typeof value !== 'object' || value === null) return []
-  const { documentId, id, connect, set } = value as Record<string, unknown>
+  if (!isRecord(value)) return []
+  const { documentId, id, connect, set } = value
   if (typeof documentId === 'string') return [documentId]
   if (typeof id === 'number') return [await documentIdOfSite(strapi, id)]
   return [...(await namedSites(strapi, connect)), ...(await namedSites(strapi, set))]
 }
 
 async function documentIdOfSite(strapi: Core.Strapi, id: number): Promise<string> {
-  const row = (await strapi.db.query(SITE_UID).findOne({ where: { id } })) as {
-    documentId: string
-  } | null
+  const found: unknown = await strapi.db.query(SITE_UID).findOne({ where: { id } })
+  const row = readAs(siteRow, found, 'the site a relation names')
   return row?.documentId ?? String(id)
 }
 
-function isLocalized(strapi: Core.Strapi, uid: string): boolean {
-  const model = strapi.contentType(uid as UID.ContentType)
+function isLocalized(strapi: Core.Strapi, uid: UID.ContentType): boolean {
+  const model = strapi.contentType(uid)
   const options = model.pluginOptions as { i18n?: { localized?: boolean } } | undefined
   return options?.i18n?.localized === true
 }
@@ -196,7 +222,7 @@ async function repairSiteOfLocales(
 ): Promise<void> {
   if (!isLocalized(strapi, uid)) return
   const query = strapi.db.query(uid)
-  const rows = (await query.findMany({
+  const found: unknown = await query.findMany({
     where: {
       documentId: params.documentId,
       ...(typeof params.locale === 'string' && params.locale !== '*'
@@ -204,12 +230,8 @@ async function repairSiteOfLocales(
         : {}),
     },
     populate: { [SITE_ATTRIBUTE]: { select: ['id'] } },
-  })) as {
-    id: number
-    locale: string | null
-    publishedAt: string | null
-    site?: { id: number } | null
-  }[]
+  })
+  const rows = readAs(repairRows, found, `the rows of a document of ${uid}`)
   for (const row of rows.filter((candidate) => !candidate.site)) {
     const other = rows.find((candidate) => candidate.locale === row.locale && candidate.site)
     if (other?.site) {
@@ -231,8 +253,8 @@ function siteFilter(site: SiteSummary): Record<string, unknown> {
 // A relation value that changes nothing: an object whose only keys are `connect` and `disconnect`,
 // both empty or absent. Any other shape (`{ documentId }`, `{ id }`, `set`, a string) is a value.
 function isUnchanged(value: unknown): boolean {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
-  const { connect, disconnect, ...rest } = value as Record<string, unknown>
+  if (!isRecord(value) || Array.isArray(value)) return false
+  const { connect, disconnect, ...rest } = value
   const isEmpty = (list: unknown) =>
     list === undefined || (Array.isArray(list) && list.length === 0)
   return Object.keys(rest).length === 0 && isEmpty(connect) && isEmpty(disconnect)
@@ -243,8 +265,8 @@ function isUnchanged(value: unknown): boolean {
 function isMissing(value: unknown): boolean {
   if (value === undefined || value === null || value === '') return true
   if (Array.isArray(value)) return value.length === 0
-  if (typeof value === 'object') {
-    const { connect, set, documentId, id } = value as Record<string, unknown>
+  if (isRecord(value)) {
+    const { connect, set, documentId, id } = value
     if (documentId !== undefined || id !== undefined) return !(documentId || id)
     const list = set ?? connect
     return Array.isArray(list) ? list.length === 0 : list === undefined

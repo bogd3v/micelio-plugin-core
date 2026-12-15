@@ -1,6 +1,7 @@
 import type { Core } from '@strapi/strapi'
 import type { Context } from 'koa'
 import type { AboutService } from '../services/about'
+import { adminUserOf } from '../utils/admin-request'
 import { sendProblem } from '../utils/problem'
 import { createRateLimiter } from '../utils/rate-limit'
 
@@ -22,7 +23,7 @@ export default ({ strapi }: { strapi: Core.Strapi }): Record<'find' | 'refresh',
       ctx.body = { data: await about().read() }
     },
     async refresh(ctx) {
-      const wait = limiter.hit(String((ctx.state.user as { id: number }).id))
+      const wait = limiter.hit(String(adminUserOf(ctx.state).id))
       if (wait > 0) {
         ctx.set('Retry-After', String(wait))
         sendProblem(ctx, {

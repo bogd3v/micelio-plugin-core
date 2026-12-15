@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import type { Core, Modules, UID } from '@strapi/strapi'
 import { errors } from '@strapi/utils'
+import { z } from 'zod'
 import { SITE_UID } from '../constants/site'
 import {
   MAX_INSTALLED_THEMES,
@@ -9,6 +10,8 @@ import {
 } from '../constants/themes'
 import { inTurn } from '../document-version/documents'
 import type { ThemePin } from '../types/themes'
+import { abilityOf, adminUserIdOf } from '../utils/admin-request'
+import { readAs } from '../utils/shape'
 import { describe } from './activate'
 import { readSiteThemes, readThemeSite, revertTarget } from './read'
 import {
@@ -20,16 +23,22 @@ import {
   pinFrom,
   refusalOfList,
   type InstalledRefusal,
+  type SentPin,
 } from './rules'
 
 type Middleware = Modules.Documents.Middleware.Middleware
 type Params = Record<string, unknown> & { data?: Record<string, unknown>; documentId?: string }
 
-interface StoredSite {
-  id: number
-  slug: string
-  theme: Record<string, unknown> | null
-}
+// What is read of a stored site: its theme is checked by the rules of the list.
+const storedSiteRow = z
+  .looseObject({
+    id: z.number(),
+    slug: z.string(),
+    theme: z.record(z.string(), z.unknown()).nullish(),
+  })
+  .nullable()
+
+type StoredSite = NonNullable<z.output<typeof storedSiteRow>>
 
 const SITE = SITE_UID as UID.ContentType
 const WRITE_ACTIONS: ReadonlySet<string> = new Set(['create', 'update', 'clone'])
@@ -179,7 +188,7 @@ async function guardWrite(
     await assertRules(strapi, stored?.slug, isCopy, source, after)
   }
   const result = await next()
-  const documentId = (result as { documentId?: string } | null)?.documentId ?? params.documentId
+  const documentId = documentIdOf(result) ?? params.documentId
   const saved = documentId ? await storedSite(strapi, documentId) : null
   if (saved) await record(strapi, saved, added, removed, adminUserOf(request?.state))
   return result
@@ -188,9 +197,14 @@ async function guardWrite(
 // The pin a write leaves on the site, or on its copy: the stored one when it sends no `theme`, or one that
 // is no object, which Strapi's validation refuses. The fields are as sent: a value that is no text is no
 // empty field, but a change.
-function writtenPin(theme: unknown, storedPin: ThemePin): ThemePin {
+function writtenPin(theme: unknown, storedPin: ThemePin): SentPin {
   if (theme === null) return EMPTY_PIN
-  return isRecord(theme) ? (theme as unknown as ThemePin) : storedPin
+  return isRecord(theme) ? theme : storedPin
+}
+
+// The `documentId` of what a write answers, when it is text.
+function documentIdOf(result: unknown): string | undefined {
+  return isRecord(result) && typeof result.documentId === 'string' ? result.documentId : undefined
 }
 
 // A stored component as it is sent to be written again: the ids are the old rows'.
@@ -204,12 +218,13 @@ function withoutIds(component: Record<string, unknown>): Record<string, unknown>
 
 async function storedSite(strapi: Core.Strapi, documentId: string): Promise<StoredSite | null> {
   // The theme is not localised: every row of the site holds the same pin and the same list.
-  return (await strapi.db.query(SITE).findOne({
+  const found: unknown = await strapi.db.query(SITE).findOne({
     where: { documentId },
     select: ['id', 'slug'],
     populate: { theme: { populate: { installed: true, accentOverrides: true } } },
     orderBy: { id: 'asc' },
-  })) as StoredSite | null
+  })
+  return readAs(storedSiteRow, found, 'the stored site')
 }
 
 async function assertRules(
@@ -238,7 +253,9 @@ async function assertRules(
 
 /** Whether a request was made in an admin session; an admin API token has a user and abilities too, and is not one. */
 export function isAdminSession(state: Record<string, unknown>): boolean {
-  return (state.auth as { strategy?: { name?: string } } | undefined)?.strategy?.name === 'admin'
+  const { auth } = state
+  const strategy = isRecord(auth) ? auth.strategy : undefined
+  return isRecord(strategy) && strategy.name === 'admin'
 }
 
 /**
@@ -249,13 +266,12 @@ export function isAdminSession(state: Record<string, unknown>): boolean {
 export function mayChangeTheme(strapi: Core.Strapi): boolean {
   const request = strapi.requestContext.get()
   if (!request) return true
-  const ability = request.state.userAbility as { can(action: string): boolean } | undefined
+  const ability = abilityOf(request.state)
   return isAdminSession(request.state) && ability?.can(THEMES_MANAGE_PERMISSION) === true
 }
 
 function adminUserOf(state: Record<string, unknown> | undefined): number | null {
-  const id = (state?.user as { id?: unknown } | undefined)?.id
-  return typeof id === 'number' ? id : null
+  return adminUserIdOf(state)
 }
 
 async function record(

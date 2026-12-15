@@ -7,6 +7,7 @@ import type {
   SiteSectionRegistration,
   StatusChecksRegistration,
 } from '../types/extensions'
+import { withoutUndefined } from '../utils/without-undefined'
 
 const FORMAT_VERSION = /^\d+\.\d+$/
 const PAGE_PATH = /^[a-z0-9]+(?:[a-z0-9-]*[a-z0-9])?(?:\/[a-z0-9]+(?:[a-z0-9-]*[a-z0-9])?)*$/
@@ -14,36 +15,54 @@ const COMPONENT_UID = /^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/
 
 const id = z.string().regex(EXTENSION_ID, 'must be lower case letters, digits and hyphens')
 const permission = z.string().min(1, 'must name an admin permission')
-const handler = z.custom<(...args: never[]) => unknown>((value) => typeof value === 'function', {
-  message: 'must be a function',
-})
+/** A function the core calls as the registration's type declares it. */
+const handler = <T>() =>
+  z.custom<T>((value) => typeof value === 'function', { message: 'must be a function' })
 
-// `es` is optional here on purpose: the core falls back to `en` (see `missingLocales`).
-const text = z.looseObject({ en: z.string().min(1), es: z.string().optional() })
+// `es` may be left out on purpose: the core falls back to `en` (see `missingLocales`). The type a
+// plugin registers with declares it, so the text is read as `LocalisedText` once `en` is checked.
+const looseText = z.looseObject({ en: z.string().min(1), es: z.string().optional() })
+
+/**
+ * The schema of a `LocalisedText` a plugin registers: `en` is required, `es` may be missing.
+ *
+ * @remarks
+ * The value is handed back as it is. Each problem is reported at its path (`en`, `es`).
+ */
+export const localisedText = z.custom<LocalisedText>().superRefine((value, ctx) => {
+  for (const issue of looseText.safeParse(value).error?.issues ?? []) {
+    ctx.addIssue({ code: 'custom', path: issue.path, message: issue.message })
+  }
+})
 
 const adminPage = z.object({
   id,
   group: z.enum(['site', 'content', 'overview']),
-  label: text,
+  label: localisedText,
   to: z.string().regex(PAGE_PATH, 'must be lower case letters, digits, hyphens and "/"'),
   permission,
 })
 const siteSection = z.object({
   id,
   component: z.string().regex(COMPONENT_UID, 'must be "<category>.<name>"'),
-  label: text,
+  label: localisedText,
   panel: z.string().min(1),
   permission,
 })
-const statusChecks = z.object({ id, label: text, permission, run: handler })
+const statusChecks = z.object({
+  id,
+  label: localisedText,
+  permission,
+  run: handler<StatusChecksRegistration['run']>(),
+})
 const exportSection = z.object({
   id,
   version: z.string().regex(FORMAT_VERSION, 'must be "major.minor"'),
   personalData: z.boolean(),
-  label: text.optional(),
+  label: localisedText.optional(),
   permission,
-  write: handler,
-  read: handler,
+  write: handler<ExportSectionRegistration['write']>(),
+  read: handler<ExportSectionRegistration['read']>(),
 })
 
 /** What a registration is checked with: the first problem becomes the `TypeError`. */
@@ -57,22 +76,22 @@ function parse<T>(kind: string, schema: z.ZodType<T>, value: unknown): T {
 
 /** Checks an admin page registration. */
 export function parseAdminPage(value: unknown): AdminPageRegistration {
-  return parse('registerAdminPage', adminPage, value) as AdminPageRegistration
+  return parse('registerAdminPage', adminPage, value)
 }
 
 /** Checks a site section registration. */
 export function parseSiteSection(value: unknown): SiteSectionRegistration {
-  return parse('registerSiteSection', siteSection, value) as SiteSectionRegistration
+  return parse('registerSiteSection', siteSection, value)
 }
 
 /** Checks a status checks registration. */
 export function parseStatusChecks(value: unknown): StatusChecksRegistration {
-  return parse('registerStatusChecks', statusChecks, value) as StatusChecksRegistration
+  return parse('registerStatusChecks', statusChecks, value)
 }
 
 /** Checks an export section registration. */
 export function parseExportSection(value: unknown): ExportSectionRegistration {
-  return parse('registerExportSection', exportSection, value) as ExportSectionRegistration
+  return withoutUndefined(parse('registerExportSection', exportSection, value))
 }
 
 /**

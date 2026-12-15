@@ -1,4 +1,6 @@
 import type { Core } from '@strapi/strapi'
+import { z } from 'zod'
+import { readAs } from '../utils/shape'
 
 // Self-contained on purpose (standard, section 6): this migration keeps its own constants so it
 // keeps working after the rest of the plugin changes.
@@ -24,10 +26,21 @@ export interface RenameReport {
   layouts: number
 }
 
-interface Row {
-  id: number
-  [key: string]: unknown
-}
+// What is read of the rows it moves: a row without these could not be moved, and stops the boot.
+const actionRows = z.array(z.looseObject({ id: z.number(), action: z.string() }))
+const subjectRows = z.array(
+  z.looseObject({
+    id: z.number(),
+    action: z.string(),
+    role: z.looseObject({ id: z.number() }).nullish(),
+  })
+)
+const layoutRows = z.array(
+  z.looseObject({ id: z.number(), key: z.string(), value: z.string().nullish() })
+)
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null
 
 /**
  * Moves what Strapi stored under the UIDs `api::category.category` and `api::tag.tag` to the
@@ -43,12 +56,13 @@ interface Row {
  * exist yet (a fresh database) has nothing to migrate. A UID that is still a registered content
  * type (a host with its own `api::category.category`) is skipped and logged: its rows are the
  * host's.
+ * @throws `TypeError` when a row it would move lacks its `id`, `action` or `key`: the boot stops, as it did.
  */
 export async function renameLegacyUids(strapi: Core.Strapi): Promise<RenameReport> {
   const report: RenameReport = { actions: 0, subjects: 0, layouts: 0 }
   for (const [legacy, current] of Object.entries(LEGACY_TO_PLUGIN)) {
     // A host that still registers the legacy type owns its grants, subjects and layouts.
-    if (strapi.contentTypes[legacy as keyof typeof strapi.contentTypes]) {
+    if (legacy in strapi.contentTypes) {
       strapi.log.info(
         `micelio: kept the grants and layouts of ${legacy}: the host still registers that type`
       )
@@ -69,8 +83,12 @@ export async function renameLegacyUids(strapi: Core.Strapi): Promise<RenameRepor
  */
 async function hasTable(strapi: Core.Strapi, uid: string): Promise<boolean> {
   if (!strapi.db.metadata.has(uid)) return false
-  const tableName = strapi.db.metadata.get(uid).tableName as string | undefined
-  return Boolean(tableName) && (await strapi.db.getSchemaConnection().hasTable(tableName as string))
+  const tableName: unknown = strapi.db.metadata.get(uid).tableName
+  return (
+    typeof tableName === 'string' &&
+    tableName !== '' &&
+    (await strapi.db.getSchemaConnection().hasTable(tableName))
+  )
 }
 
 async function renameActions(
@@ -81,15 +99,16 @@ async function renameActions(
   current: string
 ): Promise<number> {
   if (!(await hasTable(strapi, uid))) return 0
-  const rows = (await strapi.db.query(uid).findMany({
+  const found: unknown = await strapi.db.query(uid).findMany({
     where: { action: { $startsWith: `${legacy}.` } },
     populate: { [owner]: { select: ['id'] } },
-  })) as (Row & { action: string })[]
+  })
+  const rows = readAs(actionRows, found, `the permissions of ${uid}`)
 
   for (const row of rows) {
     const action = `${current}${row.action.slice(legacy.length)}`
-    const ownerRow = row[owner] as Row | null
-    const twin = ownerRow
+    const ownerRow = row[owner]
+    const twin: unknown = isRecord(ownerRow)
       ? await strapi.db.query(uid).findOne({ where: { action, [owner]: ownerRow.id } })
       : null
     if (twin) {
@@ -108,13 +127,14 @@ async function renameSubjects(
 ): Promise<number> {
   const uid = 'admin::permission'
   if (!(await hasTable(strapi, uid))) return 0
-  const rows = (await strapi.db.query(uid).findMany({
+  const found: unknown = await strapi.db.query(uid).findMany({
     where: { subject: legacy },
     populate: { role: { select: ['id'] } },
-  })) as (Row & { action: string; role: Row | null })[]
+  })
+  const rows = readAs(subjectRows, found, 'the permissions of the admin roles')
 
   for (const row of rows) {
-    const twin = row.role
+    const twin: unknown = row.role
       ? await strapi.db
           .query(uid)
           .findOne({ where: { action: row.action, subject: current, role: row.role.id } })
@@ -149,9 +169,10 @@ async function renameLayouts(
 ): Promise<number> {
   const uid = 'strapi::core-store'
   if (!(await hasTable(strapi, uid))) return 0
-  const rows = (await strapi.db.query(uid).findMany({
+  const found: unknown = await strapi.db.query(uid).findMany({
     where: { key: { $startsWith: CONFIGURATION_KEY_PREFIX } },
-  })) as (Row & { key: string; value: string | null })[]
+  })
+  const rows = readAs(layoutRows, found, 'the content manager layouts')
 
   let changed = 0
   for (const row of rows) {

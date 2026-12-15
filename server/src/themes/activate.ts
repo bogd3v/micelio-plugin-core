@@ -187,7 +187,7 @@ export async function writeTheme(
           ? accentOverrides.map((override: Record<string, unknown>) => without(['id'], override))
           : [],
       },
-    } as never,
+    },
   })
 }
 
