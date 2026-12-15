@@ -57,12 +57,17 @@ const NO_SEO: SeoValues = {
 
 const text = (value: unknown): string => (typeof value === 'string' ? value : '')
 
+// An array too, as before: its members are read as those of an object.
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null
+
 /** The `seo` component as the Content Manager answers it, read with the defaults for what is missing. */
 export function seoOf(raw: unknown): SeoValues {
-  if (typeof raw !== 'object' || raw === null) return NO_SEO
-  const own = raw as Record<string, unknown>
-  const file = own.metaImage as Record<string, unknown> | null | undefined
-  const formats = file?.formats as { thumbnail?: { url?: unknown } } | null | undefined
+  if (!isObject(raw)) return NO_SEO
+  const own = raw
+  const file = isObject(own.metaImage) ? own.metaImage : undefined
+  const formats = isObject(file?.formats) ? file.formats : undefined
+  const thumbnail = isObject(formats?.thumbnail) ? formats.thumbnail : undefined
   const structured = own.structuredData
   return {
     metaTitle: text(own.metaTitle),
@@ -73,7 +78,7 @@ export function seoOf(raw: unknown): SeoValues {
             id: file.id,
             name: text(file.name) || undefined,
             url: text(file.url) || undefined,
-            thumbnail: text(formats?.thumbnail?.url) || undefined,
+            thumbnail: text(thumbnail?.url) || undefined,
             width: typeof file.width === 'number' ? file.width : null,
             height: typeof file.height === 'number' ? file.height : null,
             alternativeText: typeof file.alternativeText === 'string' ? file.alternativeText : null,

@@ -82,7 +82,7 @@ export function resolveIconName(
 
 /** The JSON Schema of a catalogue, `contract/icons.schema.json`: a name is one of the pinned ones. */
 export function iconsJsonSchema(catalogue: IconCatalogue): Record<string, unknown> {
-  const name = z.enum(catalogue.names as [string, ...string[]])
+  const name = z.enum(catalogue.names)
   const schema = z.toJSONSchema(
     z.object({
       set: z.literal(ICON_SET),

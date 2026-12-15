@@ -1,5 +1,5 @@
 import { Flex, Tr } from '@strapi/design-system'
-import styled, { css } from 'styled-components'
+import styled, { css, type DefaultTheme } from 'styled-components'
 
 /** The text input of the site form and of the search box. */
 export const Input = styled.input<{ $isMono?: boolean }>`
@@ -43,7 +43,7 @@ export const Select = styled.select`
 
 /** The header of a site's card, with a rule under it. */
 export const CardHeader = styled(Flex)`
-  border-bottom: 1px solid ${({ theme }) => theme.colors.neutral150};
+  border-bottom: 1px solid ${({ theme }: { theme: DefaultTheme }) => theme.colors.neutral150};
 `
 
 /** A value in the monospace stack, such as a slug. */
@@ -81,7 +81,7 @@ export const Row = styled(Tr)<{ $isSelected: boolean }>`
 
 /** The table's head row. */
 export const HeadRow = styled(Tr)`
-  background: ${({ theme }) => theme.colors.neutral100};
+  background: ${({ theme }: { theme: DefaultTheme }) => theme.colors.neutral100};
   ${tableEdges}
 
   && th {

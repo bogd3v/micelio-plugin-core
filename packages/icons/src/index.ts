@@ -10,6 +10,7 @@
 // comes from `folderOf`, not from a ternary in `readGlyph`: the tracer reads a `const` ternary as
 // two known values, gives up on the template and emits no glyph (`test/package.test.ts` checks it).
 import { readFile } from 'node:fs/promises'
+import { isIconIndex, isSpanishLabels } from './shape.js'
 import type { GlyphStyle, IconIndex, SpanishLabels } from './types.js'
 
 export type { GlyphStyle, IconEntry, IconIndex, Locale, SpanishLabels } from './types.js'
@@ -19,19 +20,33 @@ let index: Promise<IconIndex> | undefined
 let spanish: Promise<SpanishLabels> | undefined
 
 // Takes the URL, never a name: the caller writes the literal, where the tracer reads it.
-async function readJson<T>(file: URL): Promise<T> {
-  return JSON.parse(await readFile(file, 'utf8')) as T
+async function readJson<T>(file: URL, hasShape: (value: unknown) => value is T): Promise<T> {
+  const value: unknown = JSON.parse(await readFile(file, 'utf8'))
+  if (!hasShape(value)) {
+    throw new TypeError(
+      `@micelio/icons: ${file.pathname.split('/').slice(-2).join('/')} is not the file the package writes`
+    )
+  }
+  return value
 }
 
-/** The index of the catalogue: every name with its labels, category and aliases. */
+/**
+ * The index of the catalogue: every name with its labels, category and aliases.
+ *
+ * @throws `TypeError`, as a rejection, when `index.json` is not the file the package writes.
+ */
 export function loadIndex(): Promise<IconIndex> {
-  index ??= readJson<IconIndex>(new URL('../index.json', import.meta.url))
+  index ??= readJson(new URL('../index.json', import.meta.url), isIconIndex)
   return index
 }
 
-/** The Spanish labels: every category and the names the core uses. */
+/**
+ * The Spanish labels: every category and the names the core uses.
+ *
+ * @throws `TypeError`, as a rejection, when `labels/es.json` is not the file the package writes.
+ */
 export function loadSpanishLabels(): Promise<SpanishLabels> {
-  spanish ??= readJson<SpanishLabels>(new URL('../labels/es.json', import.meta.url))
+  spanish ??= readJson(new URL('../labels/es.json', import.meta.url), isSpanishLabels)
   return spanish
 }
 

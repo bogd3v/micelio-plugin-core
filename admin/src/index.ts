@@ -8,8 +8,7 @@ import { MicelioIcon } from './components/MicelioIcon'
 import { registerPage, registerSitePanel } from './pageRegistry'
 import { PLUGIN_ID } from './pluginId'
 import { getTranslation } from './utils/getTranslation'
-
-type Translations = Record<string, string>
+import { addToContentManager, translationsOf } from './utils/registration'
 
 const plugin: StrapiApp['appPlugins'][string] = {
   register(app) {
@@ -45,48 +44,35 @@ const plugin: StrapiApp['appPlugins'][string] = {
       components: {
         Input: async () => {
           const module = await import('./components/IconField')
+          // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- Strapi types the input with no props; the Content Manager passes it the field's
           return { default: module.IconField as unknown as ComponentType }
         },
       },
     })
   },
 
-  async bootstrap(app) {
-    // The Content Manager registers after the plugins have registered, so its API is reached here.
-    // The action is imported when it is needed: it imports the admin, which `require` cannot load
+  bootstrap(app) {
+    // Strapi does not wait for a plugin's bootstrap. The actions and panels are imported when the
+    // Content Manager takes them: they import the admin, which `require` cannot load
     // (`test/package.test.ts`), as the pages above are.
-    const { apis } = app.getPlugin('content-manager')
-    const add = apis.addDocumentHeaderAction
-    if (typeof add !== 'function') return
-    const { PreviewHeaderAction } = await import('./components/PreviewHeaderAction')
-    const { NewFromTemplateAction } = await import('./components/NewFromTemplateAction')
-    add([PreviewHeaderAction, NewFromTemplateAction])
-    const addPanel = apis.addEditViewSidePanel
-    if (typeof addPanel !== 'function') return
-    // The editorial panel goes first: it is the first panel of the core in the side, and a sibling
-    // plugin's panel, registered later, comes below it.
-    const { EditorialPanel } = await import('./components/EditorialPanel')
-    const { CostPanel } = await import('./components/CostPanelAction')
-    addPanel([EditorialPanel, CostPanel])
+    void addToContentManager(app, {
+      async headerActions() {
+        const { PreviewHeaderAction } = await import('./components/PreviewHeaderAction')
+        const { NewFromTemplateAction } = await import('./components/NewFromTemplateAction')
+        return [PreviewHeaderAction, NewFromTemplateAction]
+      },
+      // The editorial panel goes first: it is the first panel of the core in the side, and a
+      // sibling plugin's panel, registered later, comes below it.
+      async sidePanels() {
+        const { EditorialPanel } = await import('./components/EditorialPanel')
+        const { CostPanel } = await import('./components/CostPanelAction')
+        return [EditorialPanel, CostPanel]
+      },
+    })
   },
 
   async registerTrads({ locales }) {
-    return Promise.all(
-      locales.map(async (locale) => {
-        try {
-          const { default: data } = (await import(`./translations/${locale}.json`)) as {
-            default: Translations
-          }
-          const prefixed: Translations = {}
-          for (const [key, value] of Object.entries(data)) {
-            prefixed[getTranslation(key)] = value
-          }
-          return { data: prefixed, locale }
-        } catch {
-          return { data: {}, locale }
-        }
-      })
-    )
+    return Promise.all(locales.map(translationsOf))
   },
 }
 

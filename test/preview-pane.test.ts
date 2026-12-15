@@ -85,6 +85,10 @@ describe('the shortcuts of the preview', () => {
     expect(inField({ tagName: 'BUTTON' })).toEqual({ action: 'static' })
     expect(isTypingTarget(null)).toBe(false)
   })
+
+  it('reads an input whose type is not a string as a text input', () => {
+    expect(isTypingTarget({ tagName: 'INPUT', type: { toString: () => 'checkbox' } })).toBe(true)
+  })
 })
 
 describe('the protocol the admin speaks', () => {

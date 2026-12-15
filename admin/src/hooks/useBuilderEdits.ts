@@ -228,8 +228,9 @@ export function useBuilderEdits(ctx: EditContext): BuilderEdits {
     // What is not text is a file (an option is a string too, and the panel offers nothing else).
     if (isStep && typeof value !== 'string') say(t('builder.toast.files'))
     const address = isText ? addressOf(selectedBlock.key) : undefined
-    if (address && field)
-      frame.current?.post(patchMessage(address, { [field]: value as string }, []))
+    // `address` is set for a text field alone, whose value is a string.
+    if (address && field && typeof value === 'string')
+      frame.current?.post(patchMessage(address, { [field]: value }, []))
   }
   const setItem = (
     field: string,

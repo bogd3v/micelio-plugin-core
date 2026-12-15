@@ -71,9 +71,11 @@ export function useBudget(
           }
           return
         }
+        // The frontend's report goes to the CMS as it came: the server reads it.
+        const body: unknown = await report.json()
         const response = await clientRef.current.post<{ data: BudgetMeasurement }>(
           '/micelio/budget/measure',
-          { uid, documentId, locale, report: await report.json() }
+          { uid, documentId, locale, report: body }
         )
         if (isCurrent) setResource({ kind: 'ready', measurement: response.data.data })
       } catch (error) {

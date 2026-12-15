@@ -48,7 +48,7 @@ export const OPTIONS = {
 export type OptionName = keyof typeof OPTIONS
 
 /** The names of the vocabulary, in its order. */
-export const OPTION_NAMES = Object.keys(OPTIONS) as readonly OptionName[]
+export const OPTION_NAMES: readonly OptionName[] = Object.keys(OPTIONS).filter(isOptionName)
 
 /**
  * The values of an option that only some blocks may offer: articles never take `width: full`, and
@@ -72,4 +72,8 @@ export function valuesFor(
   const [first, ...rest] = OPTIONS[name].values.filter((value) => !isWithheld(name, value, block))
   if (first === undefined) throw new Error(`${block.id} offers no value of ${name}`)
   return [first, ...rest]
+}
+
+function isOptionName(name: string): name is OptionName {
+  return Object.prototype.hasOwnProperty.call(OPTIONS, name)
 }

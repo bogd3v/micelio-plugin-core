@@ -291,6 +291,33 @@ describe('the keyboard of the builder', () => {
     expect(await page.evaluate('document.activeElement?.tagName')).toBe('IFRAME')
   })
 
+  it('takes an arrow sent to the window, which has no element as its target', async () => {
+    const page = await openSeeded()
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    // A string: the suites' tsconfig has no DOM types.
+    await page.evaluate(
+      "window.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowDown', key: 'ArrowDown' }))"
+    )
+    await eventually(() => selectedRow(page)).toContain('Prose')
+    expect(errors).toEqual([])
+  })
+
+  it('takes the arrows of a choice sent to the window, which has no element as its target', async () => {
+    const page = await openSeeded()
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    // A string: the suites' tsconfig has no DOM types. ← cycles a choice, → enters the items.
+    await page.evaluate(
+      "for (const code of ['ArrowLeft', 'ArrowRight']) window.dispatchEvent(new KeyboardEvent('keydown', { code, key: code }))"
+    )
+    // A key that runs nothing leaves the selection as it was: none.
+    await page.keyboard.press('Shift+Slash')
+    await sheet(page).waitFor()
+    expect(await selectedRow(page)).toBeUndefined()
+    expect(errors).toEqual([])
+  })
+
   it('opens the palette and the search from the keys, and inserts after the selection', async () => {
     const page = await openSeeded()
     await page.keyboard.press('1')

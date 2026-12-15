@@ -111,10 +111,10 @@ export type AccentResult =
 
 const textOf = (value: unknown): string => (typeof value === 'string' ? value : '')
 
-const recordOf = (value: unknown): Record<string, unknown> =>
+const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {}
+
+const recordOf = (value: unknown): Record<string, unknown> => (isRecord(value) ? value : {})
 
 const nullableText = (value: unknown): string | null =>
   typeof value === 'string' && value !== '' ? value : null

@@ -220,8 +220,8 @@ export function filesOf(values: Record<string, unknown>, name: string): MediaFil
   return [value]
     .flat()
     .filter(
-      (file): file is MediaFile =>
-        typeof file === 'object' && file !== null && typeof (file as MediaFile).id === 'number'
+      (file: unknown): file is MediaFile =>
+        typeof file === 'object' && file !== null && 'id' in file && typeof file.id === 'number'
     )
 }
 

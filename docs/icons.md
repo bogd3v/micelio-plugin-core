@@ -25,7 +25,7 @@ An icon is a **name** of one set, [Tabler Icons](https://tabler.io/icons), at th
 
 ## The index and the search
 
-`index.json` lists every name with its English label (the name in sentence case: `map-pin` is `Map pin`), Tabler's category, its aliases (Tabler's tags, and the names it replaced) and whether a filled glyph exists. The core reads the index, the Spanish labels and the glyphs from `@micelio/icons` at run time (a dependency of the plugin). `searchIcons` matches every word of a query against the name, both labels, both category names and the aliases, ignoring case and accents; an exact name comes first.
+`index.json` lists every name with its English label (the name in sentence case: `map-pin` is `Map pin`), Tabler's category, its aliases (Tabler's tags, and the names it replaced) and whether a filled glyph exists. The core reads the index, the Spanish labels and the glyphs from `@micelio/icons` at run time (a dependency of the plugin). `loadIndex` and `loadSpanishLabels` check the file they read against the shape the package writes (`packages/icons/src/shape.ts`) and reject with a `TypeError` that names the file when it differs. `searchIcons` matches every word of a query against the name, both labels, both category names and the aliases, ignoring case and accents; an exact name comes first.
 
 ## The custom field
 

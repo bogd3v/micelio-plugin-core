@@ -19,12 +19,15 @@ export type OutgoingMessage = Extract<
   }
 >
 
-/** The envelope of a message to the frame. */
+/**
+ * The envelope of a message to the frame. Each builder below names the message it returns, which
+ * the envelope of its `type` is checked against.
+ */
 function envelope<T extends OutgoingMessage['type']>(
   type: T,
   payload: Extract<OutgoingMessage, { type: T }>['payload']
-): Extract<OutgoingMessage, { type: T }> {
-  return { v: PREVIEW_PROTOCOL_VERSION, type, payload } as Extract<OutgoingMessage, { type: T }>
+): { v: typeof PREVIEW_PROTOCOL_VERSION; type: T; payload: typeof payload } {
+  return { v: PREVIEW_PROTOCOL_VERSION, type, payload }
 }
 
 /** Outline a block, or an item of it, or nothing; `reveal` scrolls it into view. */

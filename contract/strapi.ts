@@ -4,6 +4,7 @@
 import { z } from 'zod'
 import { blockContentSchema, type Block } from './blocks'
 import { ICON_KEYWORD, STRAPI_KEYWORD, type IconDeclaration, type StrapiAnnotation } from './fields'
+import { ICON_FIELD } from './icons'
 
 /** The part of JSON Schema the field builders produce. */
 export interface JsonSchema {
@@ -26,6 +27,43 @@ export interface JsonSchema {
   [ICON_KEYWORD]?: Required<IconDeclaration>
 }
 
+// What `z.toJSONSchema` writes of a block, read back with the members the builders of `fields.ts`
+// give it: a member of another shape stops the read instead of reaching a component.
+const strapiAnnotation = z.discriminatedUnion('type', [
+  z.object({
+    type: z.enum(['string', 'text', 'richtext', 'integer', 'boolean', 'enumeration', 'json']),
+  }),
+  z.object({
+    type: z.literal('media'),
+    multiple: z.boolean(),
+    allowedTypes: z.array(z.enum(['images', 'videos', 'files'])),
+  }),
+  z.object({ type: z.literal('relation'), relation: z.literal('oneToOne'), target: z.string() }),
+  z.object({ type: z.literal('component'), component: z.string(), repeatable: z.boolean() }),
+  z.object({ type: z.literal('customField'), customField: z.literal(ICON_FIELD) }),
+])
+const jsonSchema: z.ZodType<JsonSchema> = z.lazy(() =>
+  z.looseObject({
+    type: z.string().exactOptional(),
+    properties: z.record(z.string(), jsonSchema).exactOptional(),
+    required: z.array(z.string()).exactOptional(),
+    items: jsonSchema.exactOptional(),
+    anyOf: z.array(jsonSchema).exactOptional(),
+    enum: z.array(z.string()).exactOptional(),
+    default: z.unknown().exactOptional(),
+    description: z.string().exactOptional(),
+    pattern: z.string().exactOptional(),
+    minLength: z.number().exactOptional(),
+    maxLength: z.number().exactOptional(),
+    minimum: z.number().exactOptional(),
+    maximum: z.number().exactOptional(),
+    minItems: z.number().exactOptional(),
+    maxItems: z.number().exactOptional(),
+    [STRAPI_KEYWORD]: strapiAnnotation.exactOptional(),
+    [ICON_KEYWORD]: z.object({ required: z.boolean(), alone: z.boolean() }).exactOptional(),
+  })
+)
+
 /** A Strapi attribute, as a component's JSON declares it. */
 export type StrapiAttribute = Record<string, unknown> & { type: string }
 
@@ -40,13 +78,25 @@ interface StrapiComponents {
   components: Record<string, StrapiAttributes>
 }
 
-/** The JSON Schema of a block's content as the content API answers it, `variant` included. */
+/**
+ * The JSON Schema of a block's content as the content API answers it, `variant` included.
+ *
+ * @throws `TypeError` when what zod writes of the block has a member of another shape than
+ * {@link JsonSchema} declares (an `enum` of numbers, an annotation Strapi does not know); the
+ * message names the block and the failing paths.
+ */
 export function blockJsonSchema(block: Block): JsonSchema {
-  const schema = z.toJSONSchema(blockContentSchema(block), { io: 'input' }) as JsonSchema & {
-    $schema?: string
+  const schema = z.toJSONSchema(blockContentSchema(block), { io: 'input' })
+  if (!isJsonSchema(schema)) {
+    const paths = jsonSchema
+      .safeParse(schema)
+      .error?.issues.map(({ path }) => path.map(String).join('.'))
+    throw new TypeError(
+      `the JSON Schema of the block ${block.id} has another shape at: ${paths?.join(', ') ?? ''}`
+    )
   }
   // The dialect is declared once, by the catalogue's schema.
-  delete schema.$schema
+  Reflect.deleteProperty(schema, '$schema')
   return { ...schema, [STRAPI_KEYWORD]: annotationOf(block) }
 }
 
@@ -128,6 +178,11 @@ function walk(parent: JsonSchema, prefix: string): Located[] {
       ...(inner.properties ? walk(inner, `${path}${schema.items ? '[]' : ''}.`) : []),
     ]
   })
+}
+
+// The value itself, not the copy zod parses: what is written is what zod wrote.
+function isJsonSchema(value: unknown): value is JsonSchema {
+  return jsonSchema.safeParse(value).success
 }
 
 function annotationOf(block: Block): StrapiAnnotation {
