@@ -1,8 +1,10 @@
 import type { Core, Modules, UID } from '@strapi/strapi'
 import { errors } from '@strapi/utils'
+import { z } from 'zod'
 import { SITE_UID } from '../constants/site'
 import { parseEditorialPolicy } from '../editorial/machine'
 import { normalizeHosts } from '../site-scope/hosts'
+import { readAs } from '../utils/shape'
 
 type Params = Record<string, unknown> & { data?: Record<string, unknown>; documentId?: string }
 
@@ -52,7 +54,7 @@ export function siteRules(strapi: Core.Strapi): Modules.Documents.Middleware.Mid
 
     const result = await next()
     if (data.isDefault === true) {
-      const saved = (result as { documentId?: string } | null)?.documentId ?? documentId
+      const saved = documentIdOf(result) ?? documentId
       await strapi.db.query(SITE).updateMany({
         where: { isDefault: true, documentId: { $ne: saved } },
         data: { isDefault: false },
@@ -70,9 +72,21 @@ async function hostsOfOtherSites(
   strapi: Core.Strapi,
   documentId: string | undefined
 ): Promise<Set<string>> {
-  const rows = (await strapi.db.query(SITE).findMany({
+  const found: unknown = await strapi.db.query(SITE).findMany({
     select: ['hosts'],
     where: documentId ? { documentId: { $ne: documentId } } : {},
-  })) as { hosts: unknown }[]
-  return new Set(rows.flatMap((row) => (Array.isArray(row.hosts) ? (row.hosts as string[]) : [])))
+  })
+  // `hosts` is read as it is: what is not a list of names takes no name.
+  const rows = readAs(z.array(z.looseObject({})), found, 'the hosts of the other sites')
+  return new Set(
+    rows.flatMap(({ hosts }) =>
+      Array.isArray(hosts) ? hosts.filter((host): host is string => typeof host === 'string') : []
+    )
+  )
+}
+
+// The `documentId` of what a write answers, when it is text.
+function documentIdOf(result: unknown): string | undefined {
+  if (typeof result !== 'object' || result === null || !('documentId' in result)) return undefined
+  return typeof result.documentId === 'string' ? result.documentId : undefined
 }

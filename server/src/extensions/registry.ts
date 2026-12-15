@@ -10,6 +10,7 @@ import type {
   SiteSectionRegistration,
   StatusChecksRegistration,
 } from '../types/extensions'
+import { readAs, withMethods } from '../utils/shape'
 import { runPluginChecks } from './checks'
 import { parseAdminPage, parseExportSection, parseSiteSection, parseStatusChecks } from './validate'
 
@@ -80,7 +81,14 @@ export function createExtensionRegistry(strapi: Core.Strapi): ExtensionRegistry 
         )
       }
       const attribute = attributeOf(section.id)
-      strapi.get('content-types').extend(SITE_UID, (contentType: { attributes: object }) => {
+      const contentTypes = readAs(
+        withMethods<{
+          extend(uid: string, extend: (contentType: { attributes: object }) => void): void
+        }>('extend'),
+        strapi.get('content-types'),
+        'the content type registry'
+      )
+      contentTypes.extend(SITE_UID, (contentType) => {
         Object.assign(contentType.attributes, {
           [attribute]: {
             type: 'component',

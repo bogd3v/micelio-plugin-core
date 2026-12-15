@@ -1,4 +1,6 @@
 import type { Core } from '@strapi/strapi'
+import { z } from 'zod'
+import { readAs, withMethods } from '../utils/shape'
 
 /**
  * Registers the permissions of the Block catalogue page, so a role can be given them in
@@ -10,7 +12,11 @@ import type { Core } from '@strapi/strapi'
  * may insert, so it is a separate, narrower grant.
  */
 export async function registerBlocksPermissions(strapi: Core.Strapi): Promise<void> {
-  await strapi.service('admin::permission').actionProvider.registerMany([
+  const schema = z.looseObject({
+    actionProvider: withMethods<{ registerMany(actions: object[]): Promise<void> }>('registerMany'),
+  })
+  const permissions = readAs(schema, strapi.service('admin::permission'), 'the permission service')
+  await permissions.actionProvider.registerMany([
     {
       section: 'plugins',
       displayName: 'Read the block catalogue of a site',

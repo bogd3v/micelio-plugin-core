@@ -52,6 +52,9 @@ export interface HeldPins {
 /** The pin of no theme: the instance's default applies. */
 export const EMPTY_PIN: ThemePin = { themeId: null, themeVersion: null, themeDigest: null }
 
+/** The fields of a pin as a write sends them: a value that is no text is compared as it is. */
+export type SentPin = Readonly<Partial<Record<keyof ThemePin, unknown>>>
+
 /** Whether a value is a plain object: not `null`, an array or a primitive. */
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -61,10 +64,19 @@ const isString = (value: unknown): value is string => typeof value === 'string'
 const optionalString = (value: unknown): string | undefined => (isString(value) ? value : undefined)
 
 // The states a frontend's status gives a pin (bogd3v/micelio#1033).
-const PIN_STATES = new Set(['installed', 'installing', 'failed'])
+const PIN_STATES: readonly FrontendInstalledPin['state'][] = ['installed', 'installing', 'failed']
 // The fields of bogd3v/micelio#1018: an older frontend answers none, and one of another shape is left out.
 const CHECK_STATUSES = new Set(['passed', 'failed', 'skipped', 'missing'])
-const ACCESSIBILITY_STATUSES = new Set(['passed', 'passed-with-core-failures', 'partial', 'failed'])
+const ACCESSIBILITY_STATUSES: readonly CatalogueAccessibility['status'][] = [
+  'passed',
+  'passed-with-core-failures',
+  'partial',
+  'failed',
+]
+
+/** Whether `value` is one of `members`. */
+const isOneOf = <T extends string>(members: readonly T[], value: unknown): value is T =>
+  members.some((member) => member === value)
 
 /**
  * The plan of activating `theme` on a frontend whose status and catalogue are given.
@@ -227,17 +239,20 @@ export function withStates(
   installed: ThemePin[],
   status: FrontendThemeStatus | null
 ): InstalledTheme[] {
-  return installed.map((pin) => {
-    const reported = status?.pins?.find((each) =>
-      isSamePin(pin, pinOf(each.id, each.version, each.digest))
-    )
-    return {
-      pin,
-      state: reported?.state ?? 'unknown',
-      reason: reported?.reason ?? null,
-      retryable: reported?.retryable ?? false,
-    }
-  })
+  return installed.map((pin) => withState(pin, status))
+}
+
+/** One pin of {@link withStates}: the pin with the state its frontend reports, `unknown` when none. */
+export function withState(pin: ThemePin, status: FrontendThemeStatus | null): InstalledTheme {
+  const reported = status?.pins?.find((each) =>
+    isSamePin(pin, pinOf(each.id, each.version, each.digest))
+  )
+  return {
+    pin,
+    state: reported?.state ?? 'unknown',
+    reason: reported?.reason ?? null,
+    retryable: reported?.retryable ?? false,
+  }
 }
 
 /** What a catalogue says may be added, or `null` when the frontend has not read the registry's index. */
@@ -261,7 +276,7 @@ export function indexOf(catalogue: FrontendThemeCatalogue | null): ThemeIndex | 
 }
 
 /** Whether two pins name the same theme; empty fields are equal to missing ones. */
-export function isSamePin(a: ThemePin, b: ThemePin): boolean {
+export function isSamePin(a: SentPin, b: SentPin): boolean {
   return (
     (a.themeId || null) === (b.themeId || null) &&
     (a.themeVersion || null) === (b.themeVersion || null) &&
@@ -437,15 +452,14 @@ function accessibilityOf(value: unknown): CatalogueAccessibility | null | undefi
   if (value === null) return null
   if (
     !isRecord(value) ||
-    !isString(value.status) ||
-    !ACCESSIBILITY_STATUSES.has(value.status) ||
+    !isOneOf(ACCESSIBILITY_STATUSES, value.status) ||
     typeof value.current !== 'boolean' ||
     !(value.date === null || isString(value.date))
   ) {
     return undefined
   }
   return {
-    status: value.status as CatalogueAccessibility['status'],
+    status: value.status,
     current: value.current,
     date: value.date,
   }
@@ -461,8 +475,7 @@ function reportedPinOf(value: unknown): FrontendInstalledPin[] {
     !isString(value.id) ||
     !isString(value.version) ||
     !isString(value.digest) ||
-    !isString(value.state) ||
-    !PIN_STATES.has(value.state)
+    !isOneOf(PIN_STATES, value.state)
   ) {
     return []
   }
@@ -471,7 +484,7 @@ function reportedPinOf(value: unknown): FrontendInstalledPin[] {
       id: value.id,
       version: value.version,
       digest: value.digest,
-      state: value.state as FrontendInstalledPin['state'],
+      state: value.state,
       reason: isString(value.reason) ? value.reason : null,
       retryable: value.retryable === true,
     },

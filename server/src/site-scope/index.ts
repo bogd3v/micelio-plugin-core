@@ -42,11 +42,12 @@ export interface ContentTypeSchema {
  * ```
  */
 export function withSiteScope<T extends ContentTypeSchema>(schema: T): T {
+  const micelio = schema.pluginOptions?.micelio
   return {
     ...schema,
     pluginOptions: {
       ...schema.pluginOptions,
-      micelio: { ...(schema.pluginOptions?.micelio as object | undefined), siteScoped: true },
+      micelio: { ...(typeof micelio === 'object' ? micelio : {}), siteScoped: true },
     },
     attributes: {
       ...schema.attributes,

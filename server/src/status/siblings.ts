@@ -75,9 +75,12 @@ export function describeSiblings(
       siteSections: idsOf(registrations.siteSections),
       statusChecks: idsOf(registrations.statusChecks),
       exportSections: idsOf(registrations.exportSections),
-      hidden: Object.values(registrations).some((list) =>
-        owned(list).some(({ permission }) => !can(permission))
-      ),
+      hidden: [
+        registrations.adminPages,
+        registrations.siteSections,
+        registrations.statusChecks,
+        registrations.exportSections,
+      ].some((list) => owned(list).some(({ permission }) => !can(permission))),
     }
   })
 }

@@ -2,6 +2,7 @@ import type { Core } from '@strapi/strapi'
 import { extensionsOf } from '../extensions'
 import { readSites, readStatus } from '../status/read'
 import type { HostCheckReport } from '../types/host-check'
+import type { HostCheckService } from './host-check'
 import type { StatusReport } from '../types/status'
 
 /**
@@ -29,7 +30,7 @@ export default ({ strapi }: { strapi: Core.Strapi }): StatusService => {
 
   const runOnce = async (): Promise<HostCheckReport> => {
     try {
-      const report = (await strapi.plugin('micelio').service('hostCheck').run()) as HostCheckReport
+      const report = await strapi.plugin('micelio').service<HostCheckService>('hostCheck').run()
       const sites = await readSites(strapi)
       await extensionsOf(strapi).runStatusChecks(
         sites.map(({ documentId, slug }) => ({ documentId, slug }))

@@ -1,11 +1,12 @@
 import type { Core } from '@strapi/strapi'
+import { z } from 'zod'
 import packageJson from '../../../package.json'
 import { BLOCKS } from '../../../contract/blocks'
 import { SITE_UID } from '../constants/site'
 import { extensionsOf } from '../extensions'
 import { readFrontend } from '../host-check/facts'
 import { contractsOf, describeSiblings, siblingPlugins } from './siblings'
-import type { HostCheckReport } from '../types/host-check'
+import type { HostCheckService } from '../services/host-check'
 import type {
   SiteTheme,
   SiteWithSections,
@@ -13,17 +14,19 @@ import type {
   StatusReport,
   StatusSite,
 } from '../types/status'
+import { readAs } from '../utils/shape'
 
-interface SiteRow {
-  documentId: string
-  locale: string | null
-  name: string | null
-  slug: string
-  hosts: unknown
-  isDefault: boolean | null
-  url: string | null
-  [attribute: string]: unknown
-}
+// What is read of a site's rows: the populated sections and `theme`, and `hosts`, are read as they are.
+const siteRow = z.looseObject({
+  documentId: z.string(),
+  locale: z.string().nullish(),
+  name: z.string().nullish(),
+  slug: z.string(),
+  isDefault: z.boolean().nullish(),
+  url: z.string().nullish(),
+})
+
+type SiteRow = z.output<typeof siteRow>
 
 /**
  * Gathers what the status page shows.
@@ -40,8 +43,7 @@ export async function readStatus(
   can: (permission: string) => boolean = () => true
 ): Promise<StatusReport> {
   const sites = await readSites(strapi)
-  const latest = strapi.plugin('micelio').service('hostCheck').latest() as
-    HostCheckReport | undefined
+  const latest = strapi.plugin('micelio').service<HostCheckService>('hostCheck').latest()
   return {
     plugin: { version: packageJson.version, coreLine: packageJson.micelio },
     sites,
@@ -63,7 +65,11 @@ export async function readStatus(
   }
 }
 
-/** One entry per site, in the default locale when the site has it, the default site first. */
+/**
+ * One entry per site, in the default locale when the site has it, the default site first.
+ *
+ * @throws `TypeError` when a site has a NULL `documentId` or `slug`: a route that lets it through answers 500.
+ */
 export async function readSites(strapi: Core.Strapi): Promise<StatusSite[]> {
   return (await readSiteRows(strapi, {})).map(toSite)
 }
@@ -97,11 +103,12 @@ async function readSiteRows(
     getDefaultLocale: () => Promise<string>
   }>('locales')
   const defaultLocale = await locales.getDefaultLocale()
-  const rows = (await strapi.db.query(SITE_UID).findMany({
+  const found: unknown = await strapi.db.query(SITE_UID).findMany({
     select: ['documentId', 'locale', 'name', 'slug', 'hosts', 'isDefault', 'url'],
     populate,
     orderBy: { slug: 'asc' },
-  })) as SiteRow[]
+  })
+  const rows = readAs(z.array(siteRow), found, 'the rows of the sites')
   const byDocument = new Map<string, SiteRow>()
   for (const row of rows) {
     const kept = byDocument.get(row.documentId)
@@ -126,12 +133,15 @@ function toSite(row: SiteRow): StatusSite {
 
 /** The id and version of a site's `theme` component; `null` when it has none or no id. */
 function themeOf(theme: unknown): SiteTheme | null {
-  const { themeId, themeVersion } = (theme ?? {}) as Record<string, unknown>
+  const { themeId, themeVersion } = isRecord(theme) ? theme : {}
   if (typeof themeId !== 'string' || themeId === '') return null
   return { id: themeId, version: typeof themeVersion === 'string' ? themeVersion : '' }
 }
 
-function originOf(url: string | null): string | null {
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null
+
+function originOf(url: string | null | undefined): string | null {
   if (!url) return null
   try {
     // Only the origin: a `url` could carry credentials, a path or a query.

@@ -22,7 +22,7 @@ import {
   pinFrom,
   planAddition,
   refusalOfRemoval,
-  withStates,
+  withState,
   type InstalledRefusal,
 } from './rules'
 
@@ -104,7 +104,7 @@ export async function installAndActivateTheme(
   if (!status) throw unavailable(asked)
   return withSite(strapi, request.site, async (site) => {
     const { pin } = await addPin(strapi, site, request, index)
-    const theme = withStates([pin], status)[0]!
+    const theme = withState(pin, status)
     const isActive = isSamePin(pin, pinFrom(site.theme))
     if (!isActive && theme.state === 'installed') {
       await writePin(strapi, site, pin, 'activate', adminUserId)

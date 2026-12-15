@@ -1,4 +1,5 @@
 import type { Core } from '@strapi/strapi'
+import { readAs, withMethods } from '../utils/shape'
 import { EDITORIAL_COMPONENT_CATEGORY } from '../constants/editorial'
 import { PAGE_COMPONENT_CATEGORY } from '../constants/page-settings'
 import { SITE_COMPONENT_CATEGORY } from '../constants/site'
@@ -53,7 +54,12 @@ export function registerComponents(strapi: Core.Strapi): void {
       })
     )
   )
-  strapi.get('components').add(components)
+  const registry = readAs(
+    withMethods<{ add(components: Record<string, unknown>): void }>('add'),
+    strapi.get('components'),
+    'the component registry'
+  )
+  registry.add(components)
 }
 
 function pascalCase(kebab: string): string {

@@ -1,5 +1,7 @@
 import type { Core } from '@strapi/strapi'
 import { STATUS_REFRESH_JOB } from '../constants/extensions'
+import type { AboutService } from '../services/about'
+import type { StatusService } from '../services/status'
 
 /**
  * Registers the cron job that runs the host check and the plugins' checks on `statusRefreshRule`.
@@ -17,12 +19,12 @@ export function registerStatusRefresh(strapi: Core.Strapi): boolean {
     [STATUS_REFRESH_JOB]: {
       async task() {
         try {
-          await strapi.plugin('micelio').service('status').runHostCheck()
+          await strapi.plugin('micelio').service<StatusService>('status').runHostCheck()
         } catch (error) {
           strapi.log.error(`micelio: the daily status refresh failed: ${String(error)}`)
         }
         try {
-          await strapi.plugin('micelio').service('about').refresh({ force: true })
+          await strapi.plugin('micelio').service<AboutService>('about').refresh({ force: true })
         } catch (error) {
           strapi.log.error(`micelio: the daily About refresh failed: ${String(error)}`)
         }

@@ -29,15 +29,17 @@ export async function checkForUpdate(): Promise<AboutUpdate> {
       signal: AbortSignal.timeout(FEED_TIMEOUT_MS),
     })
     if (!response.ok) return { state: 'unknown' }
-    const release = (await response.json()) as { tag_name?: unknown; html_url?: unknown } | null
-    const latest = typeof release?.tag_name === 'string' ? VERSION.exec(release.tag_name) : null
+    const answer: unknown = await response.json()
+    const release: Partial<Record<string, unknown>> =
+      typeof answer === 'object' && answer !== null ? { ...answer } : {}
+    const latest = typeof release.tag_name === 'string' ? VERSION.exec(release.tag_name) : null
     const line = VERSION.exec(`${packageJson.micelio}.0`)
     if (!latest || !line) return { state: 'unknown' }
     const isNewer =
       Number(latest[1]) > Number(line[1]) ||
       (Number(latest[1]) === Number(line[1]) && Number(latest[2]) > Number(line[2]))
     if (!isNewer) return { state: 'current' }
-    const url = typeof release?.html_url === 'string' ? release.html_url : ''
+    const url = typeof release.html_url === 'string' ? release.html_url : ''
     return { state: 'available', version: `${latest[1]}.${latest[2]}.${latest[3]}`, url }
   } catch {
     // Unreachable, slow or not JSON: the page says it could not tell, and tries again tomorrow.

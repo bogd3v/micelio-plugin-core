@@ -3,11 +3,8 @@ import type { Context } from 'koa'
 import { SITE_UID } from '../constants/site'
 import { extensionsOf } from '../extensions'
 import { readSitesWithSections } from '../status/read'
+import { abilityOf } from '../utils/admin-request'
 import { sendProblem } from '../utils/problem'
-
-interface UserAbility {
-  can(action: string, subject?: string): boolean
-}
 
 type Handler = (ctx: Context) => Promise<void>
 
@@ -19,11 +16,9 @@ const READ_SITES = 'plugin::content-manager.explorer.read'
  * points: see `docs/api.md`.
  */
 export default ({ strapi }: { strapi: Core.Strapi }): Record<'pages' | 'sites', Handler> => {
-  const abilityOf = (ctx: Context) => ctx.state.userAbility as UserAbility | undefined
-
   return {
     async pages(ctx) {
-      const ability = abilityOf(ctx)
+      const ability = abilityOf(ctx.state)
       ctx.body = {
         data: extensionsOf(strapi)
           .adminPages()
@@ -32,7 +27,7 @@ export default ({ strapi }: { strapi: Core.Strapi }): Record<'pages' | 'sites', 
       }
     },
     async sites(ctx) {
-      const ability = abilityOf(ctx)
+      const ability = abilityOf(ctx.state)
       if (ability?.can(READ_SITES, SITE_UID) !== true) {
         sendProblem(ctx, {
           type: 'about:blank',

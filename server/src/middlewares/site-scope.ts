@@ -1,4 +1,5 @@
 import type { Core } from '@strapi/strapi'
+import { z } from 'zod'
 import { BlockOptionError, BLOCK_OPTION_INVALID } from '../block-options/error'
 import { BlockGroupError } from '../block-groups/error'
 import { BlockNotAllowedError } from '../block-settings/error'
@@ -26,10 +27,16 @@ import { TEMPLATE_CODES } from '../constants/page-templates'
 import { FixedBlockError } from '../page-templates/error'
 import { pickSite, type SiteSummary } from '../site-scope/resolve'
 import { sendProblem } from '../utils/problem'
+import { readAs } from '../utils/shape'
 import { withoutUndefined } from '../utils/without-undefined'
 
 const UNKNOWN_SITE_STATUS = 404
 const BLOCK_OPTION_STATUS = 400
+
+// What is read of a site's rows: `hosts` is read as it is.
+const siteRows = z.array(
+  z.looseObject({ documentId: z.string(), slug: z.string(), isDefault: z.boolean().nullish() })
+)
 
 /**
  * Resolves the site of a content API request and leaves it in `ctx.state.micelio.site`.
@@ -55,7 +62,7 @@ const siteScope: Core.MiddlewareFactory = (_config, { strapi }) => {
     const site = pickSite(
       await loadSites(strapi),
       withoutUndefined({
-        slug: slug === undefined ? undefined : String(slug),
+        slug: slug === undefined ? undefined : textOf(slug),
         host: ctx.request.hostname,
       })
     )
@@ -65,7 +72,7 @@ const siteScope: Core.MiddlewareFactory = (_config, { strapi }) => {
         title: 'Not Found',
         status: UNKNOWN_SITE_STATUS,
         detail:
-          slug === undefined ? 'There is no default site.' : `There is no site "${String(slug)}".`,
+          slug === undefined ? 'There is no default site.' : `There is no site "${textOf(slug)}".`,
         code: 'unknownSite',
       })
       return
@@ -216,17 +223,26 @@ export default siteScope
 
 async function loadSites(strapi: Core.Strapi): Promise<SiteSummary[]> {
   // One row per locale; the fields read here are not localised.
-  const rows = (await strapi.db.query(SITE_UID).findMany({
+  const found: unknown = await strapi.db.query(SITE_UID).findMany({
     select: ['documentId', 'slug', 'hosts', 'isDefault'],
-  })) as { documentId: string; slug: string; hosts: unknown; isDefault: boolean }[]
+  })
+  const rows = readAs(siteRows, found, 'the sites of the request')
   const sites = new Map<string, SiteSummary>()
   for (const row of rows) {
     sites.set(row.documentId, {
       documentId: row.documentId,
       slug: row.slug,
       hosts: Array.isArray(row.hosts) ? row.hosts.filter((host) => typeof host === 'string') : [],
-      isDefault: row.isDefault,
+      isDefault: row.isDefault === true,
     })
   }
   return [...sites.values()]
+}
+
+// A query parameter as text, as `String` writes it: a repeated one (`?site=a&site=b`) is a list, and
+// one with brackets (`?site[a]=b`) an object.
+function textOf(value: unknown): string {
+  if (typeof value === 'string') return value
+  if (Array.isArray(value)) return value.map(textOf).join(',')
+  return Object.prototype.toString.call(value)
 }

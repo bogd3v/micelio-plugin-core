@@ -1,4 +1,5 @@
-import type { Core } from '@strapi/strapi'
+import type { Core, Schema } from '@strapi/strapi'
+import { z } from 'zod'
 import packageJson from '../../../package.json'
 import { BLOCKS } from '../../../contract/blocks'
 import { EDITORIAL_ATTRIBUTE } from '../constants/editorial'
@@ -9,6 +10,7 @@ import { readSites } from '../status/read'
 import { siblingPlugins } from '../status/siblings'
 import type { AboutFrontend, AboutReport, AboutUpdate } from '../types/about'
 import type { StatusSite } from '../types/status'
+import { readAs } from '../utils/shape'
 import { checkForUpdate } from './update-check'
 
 /** What the daily check found; the page reads it, it never triggers a request. */
@@ -18,13 +20,18 @@ export interface AboutChecks {
   update: AboutUpdate
 }
 
-interface SiteRow {
-  documentId: string
-  slug: string
-  isDefault: boolean
-  modules?: Record<string, unknown> | null
-  theme?: { themeId?: string | null; themeVersion?: string | null } | null
-}
+// What is read of a site's rows.
+const siteRows = z.array(
+  z.looseObject({
+    documentId: z.string(),
+    slug: z.string(),
+    isDefault: z.boolean().nullish(),
+    modules: z.looseObject({}).nullish(),
+    theme: z
+      .looseObject({ themeId: z.string().nullish(), themeVersion: z.string().nullish() })
+      .nullish(),
+  })
+)
 
 /**
  * Asks each site's frontend for `/_health` and reads the release feed, and answers what they said.
@@ -70,6 +77,7 @@ async function readFrontends(sites: StatusSite[]): Promise<AboutFrontend[]> {
  * @remarks
  * Makes no request: the frontends and the release feed are those of `checks`, which the daily job,
  * the boot and "Run checks again" fill.
+ * @throws `TypeError` when a site has a NULL `documentId` or `slug`: the route answers 500.
  */
 export async function readAbout(
   strapi: Core.Strapi,
@@ -99,11 +107,12 @@ export async function readAbout(
 
 /** The default site's theme pin; `null` when the site has none. */
 async function defaultTheme(strapi: Core.Strapi): Promise<AboutReport['theme']> {
-  const rows = (await strapi.db.query(SITE_UID).findMany({
+  const found: unknown = await strapi.db.query(SITE_UID).findMany({
     select: ['documentId', 'slug', 'isDefault'],
     where: { isDefault: true },
     populate: { theme: true },
-  })) as SiteRow[]
+  })
+  const rows = readAs(siteRows, found, 'the default site')
   const pin = rows.find((row) => row.theme?.themeId)?.theme
   return pin?.themeId ? { themeId: pin.themeId, themeVersion: pin.themeVersion ?? null } : null
 }
@@ -112,10 +121,11 @@ async function diagnosticsOf(
   strapi: Core.Strapi,
   report: Omit<AboutReport, 'diagnostics'>
 ): Promise<string> {
-  const rows = (await strapi.db.query(SITE_UID).findMany({
+  const found: unknown = await strapi.db.query(SITE_UID).findMany({
     select: ['documentId', 'slug', 'isDefault'],
     populate: { modules: true, theme: true },
-  })) as SiteRow[]
+  })
+  const rows = readAs(siteRows, found, 'the rows of the sites')
   const sites = [...new Map(rows.map((row) => [row.documentId, row])).values()].sort((a, b) =>
     a.isDefault === b.isDefault ? (a.slug < b.slug ? -1 : 1) : a.isDefault ? -1 : 1
   )
@@ -133,7 +143,7 @@ async function diagnosticsOf(
     const id = site.theme?.themeId
     if (!id) continue
     const label = `${id} ${site.theme?.themeVersion ?? 'unpinned'}`
-    themes.set(label, (themes.get(label) ?? false) || site.isDefault)
+    themes.set(label, (themes.get(label) ?? false) || site.isDefault === true)
   }
   const frontend = report.frontends[0]
   return [
@@ -152,7 +162,8 @@ async function diagnosticsOf(
 
 async function countInReview(strapi: Core.Strapi): Promise<number> {
   let total = 0
-  for (const [uid, schema] of Object.entries(strapi.contentTypes)) {
+  const types: Record<string, Schema.ContentType> = { ...strapi.contentTypes }
+  for (const [uid, schema] of Object.entries(types)) {
     if (!isEditorial(schema)) continue
     try {
       total += await strapi.db.query(uid).count({

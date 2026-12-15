@@ -22,6 +22,8 @@ import { siteCreatedHook } from './sites/hooks'
 import { siteScopeDocuments } from './site-scope/documents'
 import { siteRules } from './sites/rules'
 import { themeDocuments } from './themes/documents'
+import type { ReusableBlocksService } from './services/reusable-blocks'
+import { readAs, withMethods } from './utils/shape'
 import type { EntryPayload } from './types/hooks'
 
 /** Register phase: runs before the database is ready. */
@@ -34,7 +36,12 @@ const register = ({ strapi }: { strapi: Core.Strapi }): void => {
   // Before any plugin bootstraps: users-permissions deletes the permissions of an action that no
   // longer exists in its own bootstrap, and the rename has to reach them first (ADR-0017,
   // amendment of 2026-10-23).
-  strapi.hook('strapi::content-types.beforeSync').register(async () => {
+  const beforeSync = readAs(
+    withMethods<{ register(handler: () => Promise<void>): void }>('register'),
+    strapi.hook('strapi::content-types.beforeSync'),
+    'the hook strapi::content-types.beforeSync'
+  )
+  beforeSync.register(async () => {
     const report = await renameLegacyUids(strapi)
     if (report.actions + report.subjects + report.layouts > 0) {
       strapi.log.info(`[micelio] moved legacy category and tag UIDs: ${JSON.stringify(report)}`)
@@ -65,7 +72,7 @@ const register = ({ strapi }: { strapi: Core.Strapi }): void => {
   })
   // A reusable block's publish, republish or unpublish lists the pages that show it (ADR-0022).
   const republish = (payload: EntryPayload) =>
-    strapi.plugin('micelio').service('reusableBlocks').republish(payload)
+    strapi.plugin('micelio').service<ReusableBlocksService>('reusableBlocks').republish(payload)
   hooksOf(strapi).on('afterPublish', republish)
   hooksOf(strapi).on('afterUnpublish', republish)
 }
