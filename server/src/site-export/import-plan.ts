@@ -27,10 +27,9 @@ import { deserialiseData, type DeserialiseContext, type RefState } from './deser
 import { ExportError } from './errors'
 import type { ExistingPolicy, ImportRequest } from './importer'
 import { keepBoth } from './keep-both'
-import { exportedTypes, type ExportedType } from './model'
+import { componentAttributesOf, exportedTypes, type ExportedType } from './model'
 import { mayChangeTheme } from '../themes/documents'
-import { attributesOfHost, isContentTypeUid } from '../page-templates/read'
-import type { Attribute, Attributes } from './serialise'
+import { isContentTypeUid } from '../page-templates/read'
 import type { ExportDocument, ExportValue, ExportVersion } from './types'
 import { readAs, withMethods } from '../utils/shape'
 import { withoutUndefined } from '../utils/without-undefined'
@@ -68,12 +67,6 @@ const targetSchema = z.looseObject({
   slug: z.string(),
   isNew: z.boolean(),
 })
-// The host declares its components: an import goes on with any attribute it can read a property of.
-const attributesSchema = z.record(
-  z.string(),
-  z.custom<Attribute>((value) => value !== null && value !== undefined)
-)
-
 /** What an import found out before writing: the archive, its types, the site and what exists. */
 export interface Plan {
   staged: StagedArchive
@@ -469,11 +462,6 @@ export function deserialiseContext(
     fileOf: (sha256) => files.get(sha256),
     hasMedia: (sha256) => media.has(sha256),
   }
-}
-
-/** The attributes of a component the target registers, or `undefined`. */
-export function componentAttributesOf(strapi: Core.Strapi, uid: string): Attributes | undefined {
-  return readAs(attributesSchema.optional(), attributesOfHost(strapi)(uid), `component ${uid}`)
 }
 
 /** The data of the archive's site, in its first version. */

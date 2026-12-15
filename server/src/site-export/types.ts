@@ -1,7 +1,12 @@
 // The archive of format 1.x as the exporter writes it (`docs/export-format.md`).
 
-/** A reference to a media file of the archive, by its SHA-256. */
-export interface MediaRef {
+/**
+ * A reference to a media file of the archive, by its SHA-256.
+ *
+ * @remarks
+ * A type and not an interface, so that it is an {@link ExportValue} of `data` as it is.
+ */
+export type MediaRef = {
   media: string
 }
 
@@ -90,7 +95,8 @@ export interface Manifest {
   micelio: string
   strapi: string
   site: { documentId: string; slug: string }
-  locales: { code: string; name: string; isDefault: boolean }[]
+  /** `name` is `null` for a locale the instance stores without one. */
+  locales: { code: string; name: string | null; isDefault: boolean }[]
   theme: { id: string; version: string | null; digest: string | null } | null
   fediverse: { actorId: string; handle: string } | null
   personal: boolean

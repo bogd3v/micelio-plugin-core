@@ -1,14 +1,18 @@
 // The content types of an archive and their documents, as the exporter writes them and the
 // importer compares them with what the target holds.
-import type { Core, UID } from '@strapi/strapi'
+import type { Core } from '@strapi/strapi'
+import { z } from 'zod'
 import { REUSABLE_BLOCK_UID } from '../constants/reusable-blocks'
 import { SITE_UID } from '../constants/site'
+import { attributesOfHost, isContentTypeUid } from '../page-templates/read'
 import { isSiteScoped, SITE_ATTRIBUTE } from '../site-scope'
+import { readAs, withMethods } from '../utils/shape'
 import { exportNameOf, exportPolicyOf, isWritten } from './names'
 import {
   populateOf,
   serialiseData,
   toTimestamp,
+  type Attribute,
   type Attributes,
   type SerialiseContext,
 } from './serialise'
@@ -24,7 +28,24 @@ export interface ExportedType {
 }
 
 /** A stored row of a document, as `strapi.db.query` answers it. */
-export type Row = Record<string, unknown> & { documentId: string; locale?: string | null }
+export type Row = Record<string, unknown> & {
+  documentId: string
+  locale?: string | null | undefined
+}
+
+interface LocalizedTypes {
+  isLocalizedContentType(schema: object): unknown
+}
+
+// The host declares its types and components: an export or an import goes on with any attribute it
+// can read a property of.
+const attributesSchema = z.record(
+  z.string(),
+  z.custom<Attribute>((value) => value !== null && value !== undefined)
+)
+// A row whose document_id is NULL is matched by no `$in` below, as before: it stays out.
+const ownedSchema = z.array(z.looseObject({ documentId: z.string().nullable() }))
+const rowsSchema = z.array(z.looseObject({ documentId: z.string(), locale: z.string().nullish() }))
 
 /**
  * The site type and every site-scoped type the archive writes: the reusable blocks first, which
@@ -34,15 +55,25 @@ export type Row = Record<string, unknown> & { documentId: string; locale?: strin
  */
 export function exportedTypes(strapi: Core.Strapi, personal: boolean): ExportedType[] {
   const types: ExportedType[] = []
-  for (const [uid, schema] of Object.entries(strapi.contentTypes)) {
+  const i18n = strapi.plugin('i18n')
+  const localized = i18n
+    ? readAs(
+        withMethods<LocalizedTypes>('isLocalizedContentType'),
+        i18n.service('content-types'),
+        'the content types service of i18n'
+      )
+    : undefined
+  for (const uid of Object.keys(strapi.contentTypes).filter((key) =>
+    isContentTypeUid(strapi, key)
+  )) {
+    const schema = strapi.contentType(uid)
     if (uid !== SITE_UID && !isSiteScoped(schema)) continue
-    if (!isWritten(exportPolicyOf(schema as never), personal)) continue
+    if (!isWritten(exportPolicyOf(schema), personal)) continue
     types.push({
       uid,
-      name: exportNameOf(uid, schema as never),
+      name: exportNameOf(uid, schema),
       attributes: attributesOf(strapi, uid),
-      isLocalized:
-        strapi.plugin('i18n')?.service('content-types').isLocalizedContentType(schema) === true,
+      isLocalized: localized?.isLocalizedContentType(schema) === true,
       hasDrafts: schema.options?.draftAndPublish === true,
     })
   }
@@ -69,21 +100,33 @@ export async function siteRowsOf(
   context: SerialiseContext
 ): Promise<Row[]> {
   const query = strapi.db.query(type.uid)
-  const owned = (await query.findMany({
+  const found: unknown = await query.findMany({
     select: ['documentId'],
     where: { [SITE_ATTRIBUTE]: { documentId: site.documentId } },
-  })) as Row[]
+  })
+  const owned = readAs(ownedSchema, found, `the documents of ${type.uid}`)
   const documentIds = [...new Set(owned.map((row) => row.documentId))]
   if (documentIds.length === 0) return []
-  return (await query.findMany({
+  const rows: unknown = await query.findMany({
     where: { documentId: { $in: documentIds } },
     populate: populateOf(type.attributes, context, new Set([SITE_ATTRIBUTE])),
-  })) as Row[]
+  })
+  return readAs(rowsSchema, rows, `the rows of ${type.uid}`)
 }
 
-/** The attributes of a content type as the loaded schema holds them. */
+/**
+ * The attributes of a content type as the loaded schema holds them.
+ *
+ * @throws `TypeError` when the host has no content type `uid`.
+ */
 export function attributesOf(strapi: Core.Strapi, uid: string): Attributes {
-  return strapi.contentType(uid as UID.ContentType).attributes as unknown as Attributes
+  const schema = isContentTypeUid(strapi, uid) ? strapi.contentType(uid) : undefined
+  return readAs(attributesSchema, schema?.attributes, `the attributes of ${uid}`)
+}
+
+/** The attributes of a component the host registers, or `undefined`. */
+export function componentAttributesOf(strapi: Core.Strapi, uid: string): Attributes | undefined {
+  return readAs(attributesSchema.optional(), attributesOfHost(strapi)(uid), `component ${uid}`)
 }
 
 /** The documents of an archive's content file, from the stored rows of their versions. */
