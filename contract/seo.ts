@@ -156,9 +156,8 @@ export function heroFileOf(hero: Readonly<Record<string, unknown>>): unknown {
  * ({@link SEO_LIMITS}`.descriptionMin`): a short lead is skipped. Empty when no block has one.
  */
 export function firstParagraphOf(blocks: readonly unknown[]): string {
-  for (const block of blocks) {
-    if (typeof block !== 'object' || block === null) continue
-    const own = block as Record<string, unknown>
+  for (const own of blocks) {
+    if (!isObject(own)) continue
     const field = TEXT_FIELDS[String(own.__component)]
     const paragraph =
       field === undefined ? '' : firstParagraph(own[field], SEO_LIMITS.descriptionMin)
@@ -265,13 +264,12 @@ export function structuredDataProblem(value: unknown): string | null {
   if (JSON.stringify(parsed).length > STRUCTURED_DATA_MAX) {
     return `It is longer than ${STRUCTURED_DATA_MAX} characters`
   }
-  const nodes = Array.isArray(parsed) ? parsed : [parsed]
+  const nodes: unknown[] = Array.isArray(parsed) ? parsed : [parsed]
   if (nodes.length === 0) return 'It is an empty list'
-  for (const node of nodes) {
-    if (typeof node !== 'object' || node === null || Array.isArray(node)) {
+  for (const own of nodes) {
+    if (!isObject(own) || Array.isArray(own)) {
       return 'It must be a JSON object, or a list of them'
     }
-    const own = node as Record<string, unknown>
     if (typeof own['@context'] !== 'string' && typeof own['@context'] !== 'object') {
       return 'Each object needs a "@context", such as "https://schema.org"'
     }
@@ -280,4 +278,9 @@ export function structuredDataProblem(value: unknown): string | null {
     }
   }
   return null
+}
+
+// An array counts too, as before: a block that is a list has no `__component`.
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
 }

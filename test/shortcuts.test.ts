@@ -10,6 +10,7 @@ import {
   type Where,
 } from '../admin/src/shortcuts'
 import { EMPTY_HISTORY, redo, remember, undo } from '../admin/src/utils/builder/history'
+import { DEVICES } from '../admin/src/utils/previewPane'
 import en from '../admin/src/translations/en.json'
 import es from '../admin/src/translations/es.json'
 
@@ -57,6 +58,11 @@ describe('the table of shortcuts', () => {
     }
   })
 
+  it('gives the width action one key for each device of the toolbar', () => {
+    const device = SHORTCUTS.find(({ id }) => id === 'device')
+    expect(device?.keys.length).toBe(DEVICES.length)
+  })
+
   it('has a label in both locales for each action and group, and no label without one', () => {
     for (const locale of [en, es] as Record<string, string>[]) {
       for (const { id } of SHORTCUTS) expect(locale[`shortcuts.${id}`], id).toBeTruthy()
@@ -101,6 +107,22 @@ describe('the table of shortcuts', () => {
       'palette'
     )
     expect(matchShortcut(enter, CALM)?.id).toBe('palette')
+  })
+
+  it('runs the cycle of a choice only with an option control under the key', () => {
+    const cycle = SHORTCUTS.find(({ id }) => id === 'cycle')
+    const elsewhere: Where[] = [
+      CALM,
+      { ...CALM, isOnList: true },
+      { ...CALM, isInteractive: true },
+      { ...CALM, isOnList: true, isCarrying: true },
+    ]
+    for (const chord of cycle?.keys ?? []) {
+      for (const where of elsewhere) {
+        expect(matchShortcut(pressOf(chord), where)?.id).not.toBe('cycle')
+      }
+    }
+    expect(cycle?.keys.length).toBeGreaterThan(0)
   })
 
   it('gives the arrows to the choice they are on, and to a block picked up', () => {

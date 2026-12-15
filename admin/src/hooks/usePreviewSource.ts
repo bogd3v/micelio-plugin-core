@@ -105,16 +105,18 @@ export function usePreviewSource(
   const themeId = theme?.id
   const themeVersion = theme?.version
   const refreshGrant = options.refreshGrant ?? true
-  // The effect follows the overrides by value: a caller builds a new list on every render.
+  // The effect follows the overrides by value: a caller builds a new list on every render. It reads
+  // the list of the render whose value it follows.
   const overridesKey =
     options.accentOverrides === undefined ? undefined : JSON.stringify(options.accentOverrides)
+  const overridesRef = useRef(options.accentOverrides)
+  overridesRef.current = options.accentOverrides
 
   useEffect(() => {
     if (!uid || !documentId) return
     let isCurrent = true
     let timer: number | undefined
-    const accentOverrides =
-      overridesKey === undefined ? undefined : (JSON.parse(overridesKey) as PreviewAccentOverride[])
+    const accentOverrides = overridesKey === undefined ? undefined : overridesRef.current
     void (async () => {
       try {
         const target = await askForTarget(

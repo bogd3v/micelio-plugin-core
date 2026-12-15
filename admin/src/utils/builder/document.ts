@@ -44,7 +44,11 @@ export interface EditorialFacts {
   note: string | null
 }
 
-const EDITORIAL_STATES = new Set(['draft', 'in_review', 'scheduled', 'published'])
+const EDITORIAL_STATES: readonly EditorialState[] = ['draft', 'in_review', 'scheduled', 'published']
+
+// An array too, as before: its members are read as those of an object.
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null
 
 /**
  * The editorial component of an answer of the Content Manager, when the type has one: `undefined`
@@ -52,14 +56,11 @@ const EDITORIAL_STATES = new Set(['draft', 'in_review', 'scheduled', 'published'
  * view's editorial panel reads an entry the same way.
  */
 export function editorialOf(data: Record<string, unknown>): EditorialFacts | undefined {
-  const component = data.editorial as Record<string, unknown> | null | undefined
   if (!('editorial' in data)) return undefined
+  const component = isObject(data.editorial) ? data.editorial : undefined
   const state = component?.state
   return {
-    state:
-      typeof state === 'string' && EDITORIAL_STATES.has(state)
-        ? (state as EditorialState)
-        : 'draft',
+    state: EDITORIAL_STATES.find((each) => each === state) ?? 'draft',
     publishAt: text(component?.publishAt) ?? null,
     note: text(component?.note) ?? null,
   }
@@ -86,7 +87,7 @@ export const text = (value: unknown): string | undefined =>
  */
 export function toDocument(answer: CmAnswer, documentId: string): BuilderDocument {
   const { data, meta } = answer
-  const site = data.site as { slug?: unknown; name?: unknown } | null | undefined
+  const site = isObject(data.site) ? data.site : undefined
   const other = meta?.availableStatus?.[0]
   const published = typeof other?.updatedAt === 'string' ? other.updatedAt : undefined
   const updatedAt = text(data.updatedAt)
@@ -106,11 +107,8 @@ export function toDocument(answer: CmAnswer, documentId: string): BuilderDocumen
       : [],
     fixed: Array.isArray(data.templateFixed)
       ? data.templateFixed.filter(
-          (mark): mark is { block: string; nth: number } =>
-            typeof mark === 'object' &&
-            mark !== null &&
-            typeof (mark as { block?: unknown }).block === 'string' &&
-            typeof (mark as { nth?: unknown }).nth === 'number'
+          (mark: unknown): mark is { block: string; nth: number } =>
+            isObject(mark) && typeof mark.block === 'string' && typeof mark.nth === 'number'
         )
       : [],
     held: [],

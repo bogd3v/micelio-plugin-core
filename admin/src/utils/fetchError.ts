@@ -32,8 +32,8 @@ export type Outcome<T> = { ok: true; data: T } | { ok: false; code?: string; det
  */
 export function outcomeOf<T>(answer: { data: unknown }): Outcome<T> {
   const body = answer.data
-  if (typeof body === 'object' && body !== null) {
-    const { status, code, detail, data, error } = body as Record<string, unknown>
+  if (isObject(body)) {
+    const { status, code, detail, data, error } = body
     if (typeof status === 'number' && status >= 400) {
       return withoutUndefined({
         ok: false,
@@ -41,7 +41,12 @@ export function outcomeOf<T>(answer: { data: unknown }): Outcome<T> {
         detail: typeof detail === 'string' ? detail : undefined,
       })
     }
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- the plugin's own route answers `T`; each caller names it
     if (error === undefined && data !== undefined) return { ok: true, data: data as T }
   }
   return { ok: false }
 }
+
+// An array too, as before: its members are read as those of an object.
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null

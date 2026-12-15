@@ -9,6 +9,7 @@ import {
   type Block,
 } from '../contract/blocks'
 import { ICON_KEYWORD, component, icon, iconFields, part, string, text } from '../contract/fields'
+import { STRAPI_KEYWORD } from '../contract/fields'
 import { OPTION_NAMES } from '../contract/options'
 import { OPTIONS } from '../contract/options'
 import { strapiComponents, type StrapiAttributes } from '../contract/strapi'
@@ -739,3 +740,13 @@ function normalized(attributes: StrapiAttributes): StrapiAttributes {
     ])
   )
 }
+
+describe('the JSON Schema of a block', () => {
+  it('is refused when a field carries an annotation Strapi does not know, naming the block and the path', () => {
+    const entry = iconBlock({ shape: z.string().meta({ [STRAPI_KEYWORD]: { type: 'geometry' } }) })
+    expect(() => blockJsonSchema(entry)).toThrow(TypeError)
+    expect(() => blockJsonSchema(entry)).toThrow(
+      /block icon-grid .* properties\.items\.anyOf\.0\.items\.properties\.shape\.x-strapi/
+    )
+  })
+})

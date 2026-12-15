@@ -5,7 +5,11 @@ import type { IconEntry, IconIndex } from '../src/types'
 export interface TablerEntry {
   name: string
   category: string
-  tags: string[]
+  /**
+   * Mostly words; a few are numbers (`911`), and one is `null` (the tag `null` of `number-0`). Each
+   * is read as text.
+   */
+  tags: (string | number | null)[]
   styles: { outline?: unknown; filled?: unknown }
 }
 

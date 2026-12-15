@@ -43,16 +43,27 @@ export interface Carry {
 }
 
 function whereOf(target: EventTarget | null, isCarrying: boolean): Where {
-  const element = target instanceof Element ? target : null
+  const element = elementOf(target)
+  const isWithin = (selector: string): boolean =>
+    element !== null && element.closest(selector) !== null
   return {
     isField: isTypingTarget(target),
-    isInPreview: element?.closest('[data-shortcut-region="preview"]') != null,
-    isOnList: element?.closest('[data-block-key]') != null,
-    isOnControl: element?.closest('[data-option-control]') != null,
-    isInteractive:
-      element?.closest('button, a[href], summary, input, [role="button"], [role="tab"]') != null,
+    isInPreview: isWithin('[data-shortcut-region="preview"]'),
+    isOnList: isWithin('[data-block-key]'),
+    isOnControl: isWithin('[data-option-control]'),
+    isInteractive: isWithin('button, a[href], summary, input, [role="button"], [role="tab"]'),
     isCarrying,
   }
+}
+
+/** The element a key press was pressed on; `null` for one sent to the window or the document. */
+function elementOf(target: EventTarget | null): Element | null {
+  return target instanceof Element ? target : null
+}
+
+/** The key of the row of the block list that holds `target`, if one does. */
+function rowKeyOf(target: EventTarget | null): string | null | undefined {
+  return elementOf(target)?.closest('[data-block-key]')?.getAttribute('data-block-key')
 }
 
 /** Moves focus to a region of the page: `panel`, or the frame of `preview`. */
@@ -101,9 +112,7 @@ export function useBuilderShortcuts(ctx: ShortcutContext): { carrying: Carry | u
         case 'block': {
           if (blocks.length === 0) return false
           // From the row that has focus, else from the selection.
-          const focusedKey = (event.target as Element)
-            .closest('[data-block-key]')
-            ?.getAttribute('data-block-key')
+          const focusedKey = rowKeyOf(event.target)
           const from = focusedKey ? blocks.findIndex(({ key }) => key === focusedKey) : position
           const next = index === 0 ? from + 1 : from < 0 ? blocks.length - 1 : from - 1
           return pick(blocks[Math.min(blocks.length - 1, Math.max(0, next))], isFromList)
@@ -139,9 +148,7 @@ export function useBuilderShortcuts(ctx: ShortcutContext): { carrying: Carry | u
           edits.move(index === 0 ? -1 : 1)
           return true
         case 'carry': {
-          const key = (event.target as Element)
-            .closest('[data-block-key]')
-            ?.getAttribute('data-block-key')
+          const key = rowKeyOf(event.target)
           const carry = carryRef.current
           if (index > 0) {
             if (!carry) return false
@@ -177,13 +184,19 @@ export function useBuilderShortcuts(ctx: ShortcutContext): { carrying: Carry | u
           return true
         case 'undo':
           return index === 0 ? c.undo() : c.redo()
-        case 'cycle':
-          return cycleOption(event.target as Element, index === 0 ? -1 : 1, c.isReadOnly)
+        case 'cycle': {
+          const from = elementOf(event.target)
+          return from !== null && cycleOption(from, index === 0 ? -1 : 1, c.isReadOnly)
+        }
         case 'reset':
           return !c.isReadOnly && edits.resetOptions()
-        case 'device':
-          c.setDevice(DEVICES[index]!.id)
+        case 'device': {
+          // The table gives the action a key for each device (`test/shortcuts.test.ts`).
+          const device = DEVICES[index]
+          if (!device) return false
+          c.setDevice(device.id)
           return true
+        }
         case 'static':
           c.setMode((mode) => (mode === 'live' ? 'static' : 'live'))
           return true
@@ -252,7 +265,8 @@ function cycleOption(from: Element, step: -1 | 1, isReadOnly: boolean): boolean 
   const row = from.closest('[data-option-control]')
   if (isReadOnly || !row) return false
   const choices = [...row.querySelectorAll<HTMLButtonElement>('button')]
-  const at = choices.indexOf(from.closest('button')!)
+  const focused = from.closest('button')
+  const at = focused === null ? -1 : choices.indexOf(focused)
   // The last choice goes on to the first, and the first back to the last.
   const next = choices[(at + step + choices.length) % choices.length]
   if (at < 0 || !next || next === choices[at]) return false

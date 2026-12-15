@@ -43,11 +43,10 @@ export function newKey(): string {
 export function readBlocks(zone: unknown): BuilderBlock[] {
   if (!Array.isArray(zone)) return []
   return zone.flatMap((raw): BuilderBlock[] => {
-    if (!isRecord(raw) || typeof raw.__component !== 'string') return []
-    const { __component, id, ...fields } = raw as RawComponent
-    return [
-      { key: newKey(), ...(typeof id === 'number' ? { id } : {}), component: __component, fields },
-    ]
+    if (!isRecord(raw)) return []
+    const { __component: component, id, ...fields } = raw
+    if (typeof component !== 'string') return []
+    return [{ key: newKey(), ...(typeof id === 'number' ? { id } : {}), component, fields }]
   })
 }
 
@@ -340,8 +339,8 @@ export function applyAnswer(
     schemas
   ).map((block, index) => {
     // A block that kept its ids stays the same object, so what renders it does not render again.
-    const before = current[index]!
-    return JSON.stringify(block) === JSON.stringify(before) ? before : block
+    const before = current[index]
+    return before !== undefined && JSON.stringify(block) === JSON.stringify(before) ? before : block
   })
   return adoptIds(saved, answered, cleaned)
 }

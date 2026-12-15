@@ -118,16 +118,16 @@ const NON_TEXT_INPUTS = [
 
 /** Whether a shortcut would land in a field the editor types in or chooses from with the keys. */
 export function isTypingTarget(target: unknown): boolean {
-  const element = target as {
-    tagName?: unknown
-    isContentEditable?: unknown
-    type?: unknown
-  } | null
-  if (!element || typeof element.tagName !== 'string') return false
-  const tag = element.tagName.toUpperCase()
+  if (typeof target !== 'object' || target === null) return false
+  const tagName: unknown = Reflect.get(target, 'tagName')
+  const isContentEditable: unknown = Reflect.get(target, 'isContentEditable')
+  const type: unknown = Reflect.get(target, 'type')
+  if (typeof tagName !== 'string') return false
+  const tag = tagName.toUpperCase()
+  // An input's `type` is a string; one without it is a text input.
   if (tag === 'INPUT')
-    return !NON_TEXT_INPUTS.includes(String(element.type ?? 'text').toLowerCase())
-  return element.isContentEditable === true || tag === 'TEXTAREA' || tag === 'SELECT'
+    return !NON_TEXT_INPUTS.includes((typeof type === 'string' ? type : 'text').toLowerCase())
+  return isContentEditable === true || tag === 'TEXTAREA' || tag === 'SELECT'
 }
 
 /**

@@ -175,7 +175,7 @@ function fieldTable(attributes: Record<string, StrapiAttribute>): string {
 function typeOf(attribute: StrapiAttribute): string {
   switch (attribute.type) {
     case 'media':
-      return `media${attribute.multiple ? ', several' : ''} (${(attribute.allowedTypes as string[]).join(', ')})`
+      return `media${attribute.multiple ? ', several' : ''} (${textsOf(attribute.allowedTypes).join(', ')})`
     case 'component':
       return `\`${String(attribute.component)}\`${attribute.repeatable ? ', repeatable' : ''}`
     case 'relation':
@@ -190,20 +190,38 @@ function typeOf(attribute: StrapiAttribute): string {
 function detailsOf(attribute: StrapiAttribute): string {
   const details: string[] = []
   if (attribute.enum)
-    details.push((attribute.enum as string[]).map((value) => `\`${value}\``).join(', '))
+    details.push(
+      textsOf(attribute.enum)
+        .map((value) => `\`${value}\``)
+        .join(', ')
+    )
   // A `|` inside a table cell, even in code, ends the cell unless it is escaped.
-  if (attribute.regex) details.push(`matches \`${String(attribute.regex).replaceAll('|', '\\|')}\``)
+  if (attribute.regex) details.push(`matches \`${textOf(attribute.regex).replaceAll('|', '\\|')}\``)
   if (attribute.minLength !== undefined)
-    details.push(`at least ${String(attribute.minLength)} characters`)
+    details.push(`at least ${textOf(attribute.minLength)} characters`)
   if (attribute.maxLength !== undefined)
-    details.push(`at most ${String(attribute.maxLength)} characters`)
-  if (attribute.min !== undefined) details.push(`at least ${String(attribute.min)}`)
-  if (attribute.max !== undefined) details.push(`at most ${String(attribute.max)}`)
-  if (attribute.default !== undefined) details.push(`default \`${String(attribute.default)}\``)
-  if (attribute.description) details.push(String(attribute.description))
+    details.push(`at most ${textOf(attribute.maxLength)} characters`)
+  if (attribute.min !== undefined) details.push(`at least ${textOf(attribute.min)}`)
+  if (attribute.max !== undefined) details.push(`at most ${textOf(attribute.max)}`)
+  if (attribute.default !== undefined) details.push(`default \`${textOf(attribute.default)}\``)
+  if (attribute.description) details.push(textOf(attribute.description))
   if (attribute.customField === ICON_FIELD)
     details.push("a name of the icon catalogue, drawn in the block's `iconStyle`")
   return details.join('; ')
+}
+
+// A value of an attribute, which `contract/strapi.ts` copies from the JSON Schema, as the reference
+// writes it: a string, a number or a boolean as it reads; anything else as its JSON, so that it
+// never reads `[object Object]`.
+function textOf(value: unknown): string {
+  return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'
+    ? String(value)
+    : JSON.stringify(value)
+}
+
+// A list of an attribute (`enum`, `allowedTypes`), each member as `textOf` writes it.
+function textsOf(value: unknown): string[] {
+  return Array.isArray(value) ? value.map((member: unknown) => textOf(member)) : [textOf(value)]
 }
 
 async function write(file: URL, content: string, parser: 'json' | 'markdown'): Promise<void> {
