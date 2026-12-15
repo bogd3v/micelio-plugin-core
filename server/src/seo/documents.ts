@@ -1,5 +1,5 @@
 import { errors } from '@strapi/utils'
-import type { Core, Modules, UID } from '@strapi/strapi'
+import type { Core, Modules } from '@strapi/strapi'
 import { structuredDataProblem } from '../../../contract/seo'
 import { SEO_ATTRIBUTE, SEO_COMPONENT_UID, STRUCTURED_DATA_INVALID } from '../constants/seo'
 import { SITE_UID } from '../constants/site'
@@ -9,6 +9,9 @@ import { hasSeo } from '.'
 import { withoutUndefined } from '../utils/without-undefined'
 
 type Params = Record<string, unknown> & { data?: Record<string, unknown>; documentId?: string }
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null
 
 const text = (value: unknown): string => (typeof value === 'string' ? value : '')
 
@@ -23,9 +26,9 @@ function documentIdOf(value: unknown): string | undefined {
 
 /** Whether the host's `shared.seo` requires `metaDescription`, so a component without one is refused when the page is published. */
 function requiresDescription(strapi: Core.Strapi): boolean {
-  const component = strapi.components[SEO_COMPONENT_UID as UID.Component]
-  const attributes = component?.attributes as Record<string, { required?: boolean }> | undefined
-  return attributes?.metaDescription?.required === true
+  const component = strapi.components[SEO_COMPONENT_UID]
+  const attributes: Record<string, { required?: boolean }> = component?.attributes ?? {}
+  return attributes.metaDescription?.required === true
 }
 
 /**
@@ -62,12 +65,11 @@ export function seoDocuments(strapi: Core.Strapi): Modules.Documents.Middleware.
     const uid = context.uid
     const schema = strapi.contentTypes[uid]
     if (!schema || !hasPageSettings(schema) || !hasSeo(schema)) return next()
-    const params = context.params as Params
+    const params: Params = context.params
     const data = params.data
     if (!data) return next()
     const given = data[SEO_ATTRIBUTE]
-    const own =
-      typeof given === 'object' && given !== null ? (given as Record<string, unknown>) : {}
+    const own = isObject(given) ? given : {}
     if ('structuredData' in own) {
       const problem = structuredDataProblem(own.structuredData)
       if (problem) {
@@ -116,10 +118,10 @@ export function seoDocuments(strapi: Core.Strapi): Modules.Documents.Middleware.
     if (!current && 'site' in data) {
       const siteId = documentIdOf(data.site)
       const site = siteId
-        ? ((await strapi.documents(SITE_UID as UID.ContentType).findOne({
+        ? await strapi.documents(SITE_UID).findOne({
             documentId: siteId,
             fields: ['name', 'slug'],
-          } as never)) as { name?: unknown; slug?: unknown } | null)
+          })
         : null
       effective.siteName = text(site?.name) || text(site?.slug)
     }

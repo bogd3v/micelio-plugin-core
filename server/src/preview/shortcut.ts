@@ -1,4 +1,4 @@
-import type { Core } from '@strapi/strapi'
+import type { Core, Schema } from '@strapi/strapi'
 import { isSiteScoped } from '../site-scope'
 
 /** What Strapi hands the `admin.preview` handler: the entry its "Open preview" button was pressed on. */
@@ -19,9 +19,9 @@ export function previewPageUrl(
   uid: string,
   { documentId, locale }: PreviewHandlerParams
 ): string | undefined {
-  const schema = strapi.contentType(uid as never) as
-    | { kind?: string; attributes?: Record<string, { type?: string }>; pluginOptions?: object }
-    | undefined
+  // Strapi answers `undefined` for a UID it does not know, which its own type leaves out.
+  const host: { contentType(uid: string): Schema.ContentType | undefined } = strapi
+  const schema = host.contentType(uid)
   const hasDynamicZone = Object.values(schema?.attributes ?? {}).some(
     ({ type }) => type === 'dynamiczone'
   )

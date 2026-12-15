@@ -9,6 +9,9 @@ import { PREVIEW_GRANT_HEADER } from '../constants/preview'
 import type { BudgetReport } from '../types/budget'
 import { parseWeightReport } from './rules'
 
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null
+
 /** What a request to the frontend's weight route needs. */
 export interface WeightRequest {
   /** The site's `url`, the frontend's origin. */
@@ -105,7 +108,8 @@ export async function requestWeight(
       })
     } catch (error) {
       // The error names the cause (a refused connection, a timeout, a redirect); it never holds the grant.
-      const reason = (error as { cause?: { message?: unknown } }).cause?.message
+      const from = isObject(error) ? error.cause : undefined
+      const reason = isObject(from) ? from.message : undefined
       const cause = typeof reason === 'string' ? reason : ''
       throw new WeightUnavailableError(
         `The frontend did not answer the weight request: ${error instanceof Error ? error.message : 'unknown error'}${cause ? ` (${cause})` : ''}`

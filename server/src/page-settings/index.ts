@@ -40,7 +40,7 @@ export function withPageSettings<T extends ContentTypeSchema>(schema: T): T {
     ...schema,
     pluginOptions: {
       ...schema.pluginOptions,
-      micelio: { ...(schema.pluginOptions?.micelio as object | undefined), pageSettings: true },
+      micelio: Object.assign({}, schema.pluginOptions?.micelio, { pageSettings: true }),
     },
     attributes: {
       ...schema.attributes,

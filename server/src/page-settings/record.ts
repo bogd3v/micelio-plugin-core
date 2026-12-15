@@ -1,6 +1,6 @@
 import type { Core } from '@strapi/strapi'
 import { REDIRECT_UID, SLUG_CHANGE_RULE } from '../constants/page-settings'
-import { pathOfSlug, planRedirects, type RedirectRow } from './redirects'
+import { pathOfSlug, planRedirects } from './redirects'
 
 /** The page whose published slug changes. */
 export interface SlugChange {
@@ -26,7 +26,7 @@ export async function recordSlugChange(strapi: Core.Strapi, change: SlugChange):
   const from = pathOfSlug(change.from)
   const to = pathOfSlug(change.to)
   const redirects = strapi.documents(REDIRECT_UID)
-  const existing = (await redirects.findMany({
+  const rows = await redirects.findMany({
     filters: {
       $and: [
         { site: { documentId: change.site } },
@@ -38,11 +38,18 @@ export async function recordSlugChange(strapi: Core.Strapi, change: SlugChange):
     },
     fields: ['documentId', 'from', 'to'],
     limit: 100,
-  } as never)) as unknown as RedirectRow[]
+  })
+  // As text, so that a column of another type, which no address equals, stays what it was: no match.
+  const existing = rows.map((row) => ({
+    documentId: row.documentId,
+    from: String(row.from),
+    to: String(row.to),
+  }))
   const plan = planRedirects({ from, to }, existing)
   for (const documentId of plan.remove) await redirects.delete({ documentId })
+  const data: Record<string, unknown> = { to }
   for (const documentId of plan.retarget) {
-    await redirects.update({ documentId, data: { to } as never })
+    await redirects.update({ documentId, data })
   }
   if (plan.create) {
     await redirects.create({
@@ -51,7 +58,7 @@ export async function recordSlugChange(strapi: Core.Strapi, change: SlugChange):
         entryLocale: change.locale,
         rule: SLUG_CHANGE_RULE,
         site: change.site,
-      } as never,
+      },
     })
   }
 }

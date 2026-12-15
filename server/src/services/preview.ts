@@ -1,4 +1,5 @@
 import type { Core } from '@strapi/strapi'
+import { z } from 'zod'
 import {
   PREVIEW_CREDENTIAL_RETENTION_SECONDS,
   PREVIEW_CREDENTIAL_UID,
@@ -26,6 +27,7 @@ import type {
   PreviewTarget,
   PreviewTokenAnswer,
 } from '../types/preview'
+import { withoutUndefined } from '../utils/without-undefined'
 
 /** The `preview` service: `strapi.plugin('micelio').service('preview')`, behind the preview routes. */
 export interface PreviewService {
@@ -94,39 +96,54 @@ export class PreviewUnavailableError extends Error {
   }
 }
 
-type CredentialRow = Omit<
-  PreviewCredentialRecord,
-  'expiresAt' | 'usedAt' | 'revokedAt' | 'theme' | 'accentOverrides'
-> & {
-  id: number
-  theme: PreviewCredentialRecord['theme'] | null
-  accentOverrides: PreviewCredentialRecord['accentOverrides'] | null
-  expiresAt: string | Date
-  usedAt: string | Date | null
-  revokedAt: string | Date | null
-}
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+const moment = z.union([z.string(), z.date()])
+
+// A stored credential. `null` is a column its kind does not use, or one added after it was stored.
+const credentialRow = z.looseObject({
+  id: z.number(),
+  kind: z.enum(['token', 'grant', 'system']),
+  hash: z.string(),
+  siteDocumentId: z.string(),
+  contentType: z.string(),
+  entryDocumentId: z.string(),
+  entryLocale: z.string().nullable(),
+  adminUser: z.number().nullable(),
+  adminOrigin: z.string().nullable(),
+  entryVersion: z.string().nullable(),
+  reusableBlockDocumentId: z.string().nullable(),
+  reusableBlockVersion: z.string().nullable(),
+  theme: z.looseObject({ id: z.string(), version: z.string() }).nullable(),
+  accentOverrides: z.array(z.looseObject({ mode: z.string(), color: z.string() })).nullable(),
+  expiresAt: moment,
+  usedAt: moment.nullable(),
+  revokedAt: moment.nullable(),
+})
+
+type CredentialRow = z.output<typeof credentialRow>
 
 export default ({ strapi }: { strapi: Core.Strapi }): PreviewService => {
   const store = () => strapi.db.query(PREVIEW_CREDENTIAL_UID)
 
   async function save(record: PreviewCredentialRecord): Promise<void> {
     // The store is read through `strapi.db.query`, so only the create names the site.
-    const site = (await strapi.db
+    const site: unknown = await strapi.db
       .query(SITE_UID)
-      .findOne({ where: { documentId: record.siteDocumentId }, select: ['id'] })) as {
-      id: number
-    } | null
-    await store().create({ data: { ...record, site: site?.id } })
+      .findOne({ where: { documentId: record.siteDocumentId }, select: ['id'] })
+    await store().create({ data: { ...record, site: isRecord(site) ? site.id : undefined } })
   }
 
+  /** The stored credential of a value; a row that does not have the shape of one is none, as an unknown value is. */
   async function find(
     kinds: PreviewCredentialKind[],
     value: string
   ): Promise<CredentialRow | null> {
-    const row = (await store().findOne({
+    const row: unknown = await store().findOne({
       where: { hash: hashCredential(value), kind: { $in: kinds } },
-    })) as CredentialRow | null
-    return row
+    })
+    return credentialRow.safeParse(row).data ?? null
   }
 
   async function removeExpired(): Promise<void> {
@@ -162,12 +179,10 @@ export default ({ strapi }: { strapi: Core.Strapi }): PreviewService => {
 
   return {
     async issueToken(binding) {
-      const site = (await strapi.db
+      const site: unknown = await strapi.db
         .query(SITE_UID)
-        .findOne({ where: { documentId: binding.siteDocumentId }, select: ['url'] })) as {
-        url?: string | null
-      } | null
-      const url = previewUrlOf(site?.url)
+        .findOne({ where: { documentId: binding.siteDocumentId }, select: ['url'] })
+      const url = previewUrlOf(isRecord(site) ? site.url : undefined)
       if (!url) throw new PreviewUnavailableError(binding.siteDocumentId)
       await removeExpired()
       const { value, record } = issueCredential('token', binding)
@@ -256,8 +271,8 @@ export default ({ strapi }: { strapi: Core.Strapi }): PreviewService => {
 }
 
 /** `<url>/_preview` for a site's `url`, or `undefined` when it has none. */
-function previewUrlOf(url: string | null | undefined): URL | undefined {
-  if (!url) return undefined
+function previewUrlOf(url: unknown): URL | undefined {
+  if (typeof url !== 'string' || url === '') return undefined
   try {
     const target = new URL(url)
     target.pathname = `${target.pathname.replace(/\/+$/, '')}${PREVIEW_PATH}`
@@ -281,7 +296,7 @@ function targetOf(row: PreviewTarget): PreviewTarget {
 
 /** The reusable block and version a system grant bound to a reference names; `null` for any other credential. */
 function referenceOf(record: PreviewCredentialRecord): PreviewReusableBlockVersion | null {
-  if (record.kind !== 'system' || record.reusableBlockDocumentId == null) return null
+  if (record.kind !== 'system' || record.reusableBlockDocumentId === null) return null
   return { documentId: record.reusableBlockDocumentId, version: record.reusableBlockVersion ?? '' }
 }
 
@@ -296,8 +311,10 @@ function toRecord(row: CredentialRow): PreviewCredentialRecord {
     reusableBlockDocumentId: row.reusableBlockDocumentId,
     reusableBlockVersion: row.reusableBlockVersion,
     // A column without an override reads back as `null`; the record leaves the key out.
-    ...(row.theme != null ? { theme: row.theme } : {}),
-    ...(row.accentOverrides != null ? { accentOverrides: row.accentOverrides } : {}),
+    ...withoutUndefined({
+      theme: row.theme ?? undefined,
+      accentOverrides: row.accentOverrides ?? undefined,
+    }),
     expiresAt: new Date(row.expiresAt),
     usedAt: row.usedAt ? new Date(row.usedAt) : null,
     revokedAt: row.revokedAt ? new Date(row.revokedAt) : null,

@@ -1,20 +1,20 @@
-import type { Core, UID } from '@strapi/strapi'
+import type { Core, Schema } from '@strapi/strapi'
+import { z } from 'zod'
 import { EDITORIAL_ATTRIBUTE } from '../constants/editorial'
 import { SITE_ATTRIBUTE } from '../site-scope'
 import type { InReviewSite } from '../types/editorial'
+import { readAs } from '../utils/shape'
 import { isEditorial } from '.'
 
-interface Row {
-  documentId: string
-  locale?: string | null
-  updatedAt?: string | Date | null
-  title?: unknown
-  name?: unknown
-  slug?: unknown
-  editorial?: { note?: string | null } | null
-  site?: { documentId: string; name?: string | null; slug?: string | null } | null
-  createdBy?: { id: number } | null
-}
+// What is read of the database. The fields that name an entry or its site, and the note, are not
+// declared: whatever they hold is read as before.
+const rowSchema = z.looseObject({
+  documentId: z.string(),
+  locale: z.string().nullish(),
+  updatedAt: z.union([z.string(), z.date(), z.number()]).nullish(),
+  editorial: z.looseObject({}).nullish(),
+  site: z.looseObject({ documentId: z.string().nullish() }).nullish(),
+})
 
 // The fields that name an entry, in the order the list tries them.
 const TITLE_FIELDS = ['title', 'name', 'slug'] as const
@@ -40,23 +40,25 @@ const text = (value: unknown): string | undefined =>
  * with the entry and a field, for each field it lists: the title is the first of `title`, `name` and
  * `slug` the caller may read (none: the document id), and the note is `null` when the caller may not
  * read the `editorial.note` field.
+ * @throws `TypeError` when a draft in review has no `documentId`: the route answers 500.
  */
 export async function listInReview(
   strapi: Core.Strapi,
   mayRead: (uid: string, entry?: object, field?: string) => boolean
 ): Promise<InReviewSite[]> {
   const sites = new Map<string, InReviewSite>()
-  for (const uid of Object.keys(strapi.contentTypes) as UID.ContentType[]) {
-    const schema = strapi.contentType(uid)
+  const types: Record<string, Schema.ContentType> = { ...strapi.contentTypes }
+  for (const [uid, schema] of Object.entries(types)) {
     if (!isEditorial(schema) || !mayRead(uid)) continue
-    const rows = (await strapi.db.query(uid).findMany({
+    const found: unknown = await strapi.db.query(uid).findMany({
       where: { publishedAt: null, [EDITORIAL_ATTRIBUTE]: { state: 'in_review' } },
       populate: {
         [EDITORIAL_ATTRIBUTE]: true,
         [SITE_ATTRIBUTE]: { select: ['documentId', 'name', 'slug'] },
         createdBy: { select: ['id'] },
       },
-    })) as Row[]
+    })
+    const rows = readAs(z.array(rowSchema), found, `the entries of ${uid} in review`)
     for (const row of rows) {
       if (!mayRead(uid, row)) continue
       // An entry the caller may read is listed; a field it may not read is left out of it.

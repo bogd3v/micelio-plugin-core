@@ -1,4 +1,5 @@
 import type { Core, UID } from '@strapi/strapi'
+import { z } from 'zod'
 import {
   heaviestBlocks,
   isMeasurable,
@@ -11,11 +12,13 @@ import { requestWeight, WeightUnavailableError } from '../budget/weight-client'
 import type { PluginConfig } from '../config'
 import { REFERENCE_MEASURE_CONCURRENCY } from '../constants/budget'
 import { TransitionError } from '../editorial/transitions'
+import { contentTypeOfHost, isContentTypeUid } from '../page-templates/read'
 import { referenceFields, reusableBlockDraftVersion, storedReferences } from '../reusable-blocks'
 import type { ReferencingPage } from '../reusable-blocks/error'
 import type { BudgetMeasurement, BudgetReport, BudgetTarget } from '../types/budget'
 import type { PreviewService } from './preview'
 import type { ReusableBlocksService } from './reusable-blocks'
+import { readAs } from '../utils/shape'
 import { withoutUndefined } from '../utils/without-undefined'
 
 /** A page named by a refusal of a reusable block's publish: the `page` member of its problem detail. */
@@ -98,13 +101,21 @@ export interface BudgetService {
   assertReferenceUnchanged(measurement: ReferenceMeasurement, block: BudgetTarget): Promise<void>
 }
 
-interface DraftRow {
-  documentId: string
-  locale?: string | null
-  updatedAt?: string | Date | null
-  pageType?: unknown
-  site?: { documentId: string; slug?: string | null; url?: string | null } | null
-}
+// What is read of the database. `pageType` is not declared: `pageTypeOf` takes whatever it holds.
+const draftRow = z.looseObject({
+  documentId: z.string(),
+  locale: z.string().nullish(),
+  updatedAt: z.union([z.string(), z.date()]).nullish(),
+  site: z
+    .looseObject({
+      documentId: z.string(),
+      slug: z.string().nullish(),
+      url: z.string().nullish(),
+    })
+    .nullish(),
+})
+
+type DraftRow = z.output<typeof draftRow>
 
 const UNAVAILABLE_DETAIL =
   'The frontend could not measure the page, so it cannot be checked against its budget'
@@ -121,17 +132,22 @@ export default ({ strapi }: { strapi: Core.Strapi }): BudgetService => {
     target: BudgetTarget,
     status: 'draft' | 'published' = 'draft'
   ): Promise<DraftRow | null> {
-    return await strapi.documents(target.uid as UID.ContentType).findOne({
+    const known = z.custom<UID.ContentType>(
+      (value) => typeof value === 'string' && isContentTypeUid(strapi, value)
+    )
+    const uid = readAs(known, target.uid, 'the type to measure')
+    const found = await strapi.documents(uid).findOne({
       documentId: target.documentId,
-      locale: target.locale ?? undefined,
+      ...withoutUndefined({ locale: target.locale ?? undefined }),
       status,
       populate: { site: { fields: ['documentId', 'slug', 'url'] } },
-    } as never)
+    })
+    return readAs(draftRow.nullable(), found, 'the draft to measure')
   }
 
   function standingOf(draft: DraftRow, report: BudgetReport): BudgetMeasurement {
     const slug = draft.site?.slug ?? null
-    const pageType = pageTypeOf(draft, budgets(), slug)
+    const pageType = pageTypeOf({ pageType: draft.pageType }, budgets(), slug)
     const budgetKb = budgetKbOf(budgets(), slug, pageType)
     return {
       ...report,
@@ -260,10 +276,7 @@ export default ({ strapi }: { strapi: Core.Strapi }): BudgetService => {
   }
 
   function applies(uid: string): boolean {
-    return (
-      measuredTypesOf(budgets()).includes(uid) &&
-      isMeasurable(strapi.contentType(uid as UID.ContentType))
-    )
+    return measuredTypesOf(budgets()).includes(uid) && isMeasurable(contentTypeOfHost(strapi, uid))
   }
 
   return {

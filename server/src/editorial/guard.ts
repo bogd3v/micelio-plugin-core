@@ -3,15 +3,18 @@ import { errors } from '@strapi/utils'
 import { EDITORIAL_ATTRIBUTE } from '../constants/editorial'
 import { isEditorial } from '.'
 import { isInsideTransition } from './context'
+import { withoutUndefined } from '../utils/without-undefined'
 
 type Params = Record<string, unknown> & {
   data?: Record<string, unknown>
   documentId?: string
-  locale?: string
   status?: string
 }
 
 const PUBLISHING_ACTIONS = new Set(['publish', 'unpublish'])
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /**
  * The document service middleware that keeps publishing in the hands of the transitions.
@@ -30,7 +33,7 @@ const PUBLISHING_ACTIONS = new Set(['publish', 'unpublish'])
 export function editorialGuard(strapi: Core.Strapi): Modules.Documents.Middleware.Middleware {
   return async (context, next) => {
     if (isInsideTransition() || !isEditorial(strapi.contentType(context.uid))) return next()
-    const params = context.params as Params
+    const params: Params = context.params
 
     if (
       PUBLISHING_ACTIONS.has(context.action) ||
@@ -40,18 +43,18 @@ export function editorialGuard(strapi: Core.Strapi): Modules.Documents.Middlewar
       throw new errors.ForbiddenError('Entries are published through the editorial transitions')
     }
     if (context.action === 'create') {
-      const sent = params.data?.[EDITORIAL_ATTRIBUTE] as { state?: unknown } | null | undefined
-      if (sent?.state !== undefined && sent.state !== 'draft') {
+      const state = stateOf(params.data?.[EDITORIAL_ATTRIBUTE])
+      if (state !== undefined && state !== 'draft') {
         throw new errors.ValidationError('A new entry starts in the draft editorial state')
       }
       params.data = { ...params.data, [EDITORIAL_ATTRIBUTE]: { state: 'draft' } }
     }
     if (context.action === 'update' && params.data) {
-      const stored = await storedEditorial(strapi, context.uid, params)
+      const stored = await storedEditorial(strapi, context.uid, context.params)
       const data = { ...params.data }
       if (EDITORIAL_ATTRIBUTE in data) {
-        const sent = data[EDITORIAL_ATTRIBUTE] as { state?: unknown } | null
-        if (sent?.state !== undefined && sent.state !== (stored?.state ?? 'draft')) {
+        const state = stateOf(data[EDITORIAL_ATTRIBUTE])
+        if (state !== undefined && state !== (stored?.state ?? 'draft')) {
           throw new errors.ValidationError('The editorial state changes only through a transition')
         }
         delete data[EDITORIAL_ATTRIBUTE]
@@ -60,8 +63,8 @@ export function editorialGuard(strapi: Core.Strapi): Modules.Documents.Middlewar
         data[EDITORIAL_ATTRIBUTE] = {
           state: 'draft',
           publishAt: null,
-          reviewedBy: stored.reviewedBy?.id ?? null,
-          publishedBy: stored.publishedBy?.id ?? null,
+          reviewedBy: idOf(stored.reviewedBy),
+          publishedBy: idOf(stored.publishedBy),
           note: stored.note ?? null,
         }
       }
@@ -71,23 +74,24 @@ export function editorialGuard(strapi: Core.Strapi): Modules.Documents.Middlewar
   }
 }
 
-interface StoredEditorial {
-  state?: string
-  reviewedBy?: { id: number } | null
-  publishedBy?: { id: number } | null
-  note?: string | null
-}
+/** The `state` of the editorial component a write sends, whatever it holds. */
+const stateOf = (sent: unknown): unknown => (isRecord(sent) ? sent.state : undefined)
 
+/** The `id` of a populated relation, or `null` when it is empty. */
+export const idOf = (related: unknown): unknown => (isRecord(related) ? (related.id ?? null) : null)
+
+/** The editorial component of the stored draft, or `null` when it has none. */
 async function storedEditorial(
   strapi: Core.Strapi,
   uid: UID.ContentType,
-  params: Params
-): Promise<StoredEditorial | null> {
-  const entry = (await strapi.documents(uid).findOne({
+  params: { documentId?: string; locale?: string }
+): Promise<Record<string, unknown> | null> {
+  const entry = await strapi.documents(uid).findOne({
     documentId: params.documentId ?? '',
-    locale: params.locale,
+    ...withoutUndefined({ locale: params.locale }),
     status: 'draft',
     populate: { [EDITORIAL_ATTRIBUTE]: { populate: ['reviewedBy', 'publishedBy'] } },
-  } as never)) as { editorial?: StoredEditorial | null } | null
-  return entry?.editorial ?? null
+  })
+  const editorial: unknown = entry?.[EDITORIAL_ATTRIBUTE]
+  return isRecord(editorial) ? editorial : null
 }

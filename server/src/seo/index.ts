@@ -1,12 +1,24 @@
 import type { Core } from '@strapi/strapi'
 import { SEO_ATTRIBUTE, SEO_COMPONENT_UID, SEO_LIFTED_LIMITS } from '../constants/seo'
 
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null
+
+/** The attributes of a component, and the copy of them Strapi keeps of its schema. */
+interface LimitedComponent {
+  attributes?: Partial<Record<string, object>>
+  __schema__?: { attributes?: Partial<Record<string, object>> }
+}
+
 /** Whether a content type schema has the SEO component of the host (`seo`, a `shared.seo` component). */
 export function hasSeo(schema: { attributes?: object } | undefined): boolean {
-  const attribute = (
-    schema?.attributes as Record<string, { type?: string; component?: string }> | undefined
-  )?.[SEO_ATTRIBUTE]
-  return attribute?.type === 'component' && attribute.component === SEO_COMPONENT_UID
+  const attributes: Partial<Record<string, unknown>> = { ...schema?.attributes }
+  const attribute = attributes[SEO_ATTRIBUTE]
+  return (
+    isObject(attribute) &&
+    attribute.type === 'component' &&
+    attribute.component === SEO_COMPONENT_UID
+  )
 }
 
 /**
@@ -19,18 +31,12 @@ export function hasSeo(schema: { attributes?: object } | undefined): boolean {
  * every boot and changes nothing the second time.
  */
 export function liftSeoLimits(strapi: Core.Strapi): void {
-  const component = (
-    strapi.components as unknown as Record<
-      string,
-      {
-        attributes?: Record<string, { maxLength?: number }>
-        __schema__?: { attributes?: Record<string, { maxLength?: number }> }
-      }
-    >
-  )[SEO_COMPONENT_UID]
+  const components: Partial<Record<string, LimitedComponent>> = { ...strapi.components }
+  const component = components[SEO_COMPONENT_UID]
   for (const attributes of [component?.attributes, component?.__schema__?.attributes]) {
     for (const name of SEO_LIFTED_LIMITS) {
-      if (attributes?.[name]) delete attributes[name].maxLength
+      const attribute: { maxLength?: unknown } | undefined = attributes?.[name]
+      if (attribute) delete attribute.maxLength
     }
   }
 }
