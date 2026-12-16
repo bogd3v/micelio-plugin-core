@@ -16,6 +16,7 @@ import {
   Toast,
 } from '../components/builder/layout'
 import { Motion } from '../components/builder/Motion'
+import { LeaveDialog } from '../components/builder/LeaveDialog'
 import { Palette } from '../components/builder/Palette'
 import { ChevronLeftIcon } from '../components/builder/icons'
 import { Notice } from '../components/Notice'
@@ -23,6 +24,7 @@ import { useBlockLookup } from '../hooks/useBlockLookup'
 import { useBuilderCatalogue, type BuilderCatalogue } from '../hooks/useBuilderCatalogue'
 import { useBuilderEdits } from '../hooks/useBuilderEdits'
 import { useBuilderShortcuts } from '../hooks/useBuilderShortcuts'
+import { useLeaveGuard } from '../hooks/useLeaveGuard'
 import { useTemplateDocument } from '../hooks/useTemplateDocument'
 import { useMessages } from '../messages'
 import { TEMPLATES_MANAGE_PERMISSION } from '../permissions'
@@ -213,33 +215,30 @@ function TemplateBuilder() {
     return entry ? nameOf(entry, language) : block.component
   }
 
-  // A page you leave unsaved is lost: the browser asks first.
-  useEffect(() => {
-    if (!state.isDirty) return
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault()
-    window.addEventListener('beforeunload', warn)
-    return () => window.removeEventListener('beforeunload', warn)
-  }, [state.isDirty])
+  const leaving = useLeaveGuard(state.isDirty)
+  const leaveDialog = leaving.isAsking ? (
+    <LeaveDialog
+      title={t('leave.template.title')}
+      reason={t('leave.template.dirty')}
+      onStay={leaving.stay}
+      onLeave={leaving.leave}
+    />
+  ) : null
 
-  if (state.resource.kind === 'error') {
+  const problem =
+    state.resource.kind === 'error'
+      ? t(state.resource.status === 404 ? 'template.edit.missing' : 'template.edit.error')
+      : catalogueResource.kind === 'error'
+        ? t(`builder.error.${catalogueResource.reason}`)
+        : undefined
+  if (problem) {
     return (
       <Page.Main>
         <Page.Title>{t('template.edit.title')}</Page.Title>
         <Box padding={6}>
-          <Typography role="alert">
-            {t(state.resource.status === 404 ? 'template.edit.missing' : 'template.edit.error')}
-          </Typography>
+          <Typography role="alert">{problem}</Typography>
         </Box>
-      </Page.Main>
-    )
-  }
-  if (catalogueResource.kind === 'error') {
-    return (
-      <Page.Main>
-        <Page.Title>{t('template.edit.title')}</Page.Title>
-        <Box padding={6}>
-          <Typography role="alert">{t(`builder.error.${catalogueResource.reason}`)}</Typography>
-        </Box>
+        {leaveDialog}
       </Page.Main>
     )
   }
@@ -430,6 +429,7 @@ function TemplateBuilder() {
             )}
           </Columns>
         </Shell>
+        {leaveDialog}
         {toast ? (
           <Toast key={toast.id} role="status">
             <span>{toast.text}</span>

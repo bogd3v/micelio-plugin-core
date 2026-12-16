@@ -86,7 +86,9 @@ see its structure, the pages made from it (with the version each started from) a
   only the content types it lists (`PREVIEW_CONTENT_TYPES`), and a template is not one. Each block
   also says whether new pages keep its sample text or start cleared, and whether it is fixed.
   **Save as v2** makes the next version and records what changed in its history. Pages made from
-  the template are not touched.
+  the template are not touched. A template has no autosave: leaving the editor with changes that are
+  not saved asks first, with **Stay** and **Leave without saving** for a link of the admin or the
+  browser's Back, and with the browser's own question for a reload, closing the tab or leaving the admin.
 - **Duplicate** copies a template to the site at version 1. **Export JSON** is the file above.
 - **Retire** hides a template from **New page**; pages made from it are untouched, and **Restore**
   brings it back. A template a theme ships is read-only: duplicate it to change it.
