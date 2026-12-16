@@ -38,6 +38,8 @@ export interface BuilderSession {
   ) => Promise<string>
   /** Opens the builder on a page as a new admin, with the options of its browser. */
   open: (uid: string, documentId: string, options?: OpenOptions) => Promise<Page>
+  /** Signs in as a new admin, with the options of its browser, and opens `path` of the admin. */
+  signIn: (path: string, options?: OpenOptions) => Promise<Page>
 }
 
 interface OpenOptions {
@@ -91,6 +93,45 @@ export function useBuilderSession(): BuilderSession {
     browser = await chromium.launch()
   })
 
+  async function signIn(path: string, options: OpenOptions = {}): Promise<Page> {
+    admins += 1
+    const email = `keys-${admins}@example.com`
+    await (strapi.service('admin::user') as AdminUsers).create({
+      email,
+      firstname: 'Admin',
+      lastname: 'Keys',
+      password: PASSWORD,
+      roles: [superAdminId],
+      isActive: true,
+      ...(options.language ? { preferedLanguage: options.language } : {}),
+    })
+    const context = await browser.newContext({
+      viewport: options.viewport ?? { width: 1280, height: 900 },
+      bypassCSP: true,
+    })
+    contexts.push(context)
+    if (options.theme) {
+      await context.addInitScript(
+        (theme) => localStorage.setItem('STRAPI_THEME', theme),
+        options.theme
+      )
+    }
+    if (options.platform) {
+      await context.addInitScript(
+        (platform) => Object.defineProperty(navigator, 'platform', { get: () => platform }),
+        options.platform
+      )
+    }
+    const page = await context.newPage()
+    await page.goto(`${base}/admin/auth/login`)
+    await page.locator('input[name="email"]').fill(email)
+    await page.locator('input[name="password"]').fill(PASSWORD)
+    await page.getByRole('button', { name: 'Login' }).click()
+    await page.waitForURL(/\/admin(?!\/auth)/)
+    await page.goto(`${base}${path}`)
+    return page
+  }
+
   afterEach(async () => {
     for (const context of contexts.splice(0)) await context.close()
   })
@@ -120,44 +161,14 @@ export function useBuilderSession(): BuilderSession {
       return created.documentId
     },
     async open(uid, documentId, options = {}) {
-      admins += 1
-      const email = `keys-${admins}@example.com`
-      await (strapi.service('admin::user') as AdminUsers).create({
-        email,
-        firstname: 'Admin',
-        lastname: 'Keys',
-        password: PASSWORD,
-        roles: [superAdminId],
-        isActive: true,
-        ...(options.language ? { preferedLanguage: options.language } : {}),
-      })
-      const context = await browser.newContext({
-        viewport: options.viewport ?? { width: 1280, height: 900 },
-        bypassCSP: true,
-      })
-      contexts.push(context)
-      if (options.theme) {
-        await context.addInitScript(
-          (theme) => localStorage.setItem('STRAPI_THEME', theme),
-          options.theme
-        )
-      }
-      if (options.platform) {
-        await context.addInitScript(
-          (platform) => Object.defineProperty(navigator, 'platform', { get: () => platform }),
-          options.platform
-        )
-      }
-      const page = await context.newPage()
-      await page.goto(`${base}/admin/auth/login`)
-      await page.locator('input[name="email"]').fill(email)
-      await page.locator('input[name="password"]').fill(PASSWORD)
-      await page.getByRole('button', { name: 'Login' }).click()
-      await page.waitForURL(/\/admin(?!\/auth)/)
-      await page.goto(`${base}/admin/plugins/micelio/builder/${uid}/${documentId}?locale=en`)
+      const page = await signIn(
+        `/admin/plugins/micelio/builder/${uid}/${documentId}?locale=en`,
+        options
+      )
       await page.getByRole('region', { name: /Page blocks|Bloques de la página/ }).waitFor()
       return page
     },
+    signIn,
   }
 }
 
