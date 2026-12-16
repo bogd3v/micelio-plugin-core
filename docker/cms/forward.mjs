@@ -22,6 +22,22 @@ export function forward(listenPort, target) {
     .listen(listenPort, '127.0.0.1')
 }
 
+/**
+ * The forward the CMS needs to reach itself at its public address: from the port of
+ * `CMS_PUBLIC_URL`, which is the host's, to the port it listens on, `PORT`.
+ *
+ * @param {Readonly<Record<string, string | undefined>>} env
+ * @returns {{ listenPort: number, target: string } | null} `null` when the two ports are the same
+ *   or `CMS_PUBLIC_URL` is not set.
+ */
+export function ownPortForward(env) {
+  if (!env.CMS_PUBLIC_URL) return null
+  // A URL leaves out the default port of its scheme, and compose.dev.yml builds an http one.
+  const listenPort = Number(new URL(env.CMS_PUBLIC_URL).port || 80)
+  if (listenPort === Number(env.PORT)) return null
+  return { listenPort, target: `127.0.0.1:${env.PORT}` }
+}
+
 if (process.argv[1] === new URL(import.meta.url).pathname) {
   forward(Number(process.argv[2]), process.argv[3])
 }
