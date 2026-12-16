@@ -198,7 +198,8 @@ The builder page (issue #49, [the guide](../guide/builder.md)) is `pages/Builder
   `BuilderPage` calls in a fixed order, which is the order their effects run in:
   `useBuilderContent.ts` (the draft and the catalogue of its site), `useBuilderPreview.ts` (where
   the frame loads from, what it reported and what it weighs), `useBuilderPalette.ts` (the rows, the
-  search and the recent blocks), `useRenderedBlocks.ts` (the blocks the frame shows, with the render
+  search and the recent blocks; `Palette` keeps which categories are open with
+  `usePaletteOpen.ts`, in the browser's storage), `useRenderedBlocks.ts` (the blocks the frame shows, with the render
   mode of each island), `useWantedBlock.ts` (selects the block the address names) and `useNow.ts`
   (the clock of the saved time).
 - `hooks/useLeaveGuard.ts` asks before an editor with unsaved changes is left: `beforeunload` for a

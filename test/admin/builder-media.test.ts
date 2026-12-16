@@ -8,6 +8,7 @@ import { cleanupStrapi, setupStrapi } from '../strapi/harness'
 import { startPreviewSite, type PreviewSite } from '../strapi/preview-site'
 import type { AdminApiTokens, AdminUsers } from './admin-services'
 import type { PageElement } from './page-dom'
+import { openEveryCategory } from './palette-open'
 
 const PAGE_UID = 'api::page.page'
 const PASSWORD = 'Password1234'
@@ -121,6 +122,7 @@ describe('the media fields of the builder panel', () => {
       bypassCSP: true,
     })
     contexts.push(context)
+    await openEveryCategory(context)
     const page = await context.newPage()
     await page.goto(`${base}/admin/auth/login`)
     await page.locator('input[name="email"]').fill(email)

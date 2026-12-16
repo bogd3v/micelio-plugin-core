@@ -73,6 +73,22 @@ export const SITE_MODULES = [
 export type SiteModule = (typeof SITE_MODULES)[number]
 
 /**
+ * The categories of the catalogue, in the order the builder's palette lists them (#210): where an
+ * editor looks for a block, whatever zone it is allowed in.
+ */
+export const BLOCK_CATEGORIES = [
+  'structure',
+  'writing',
+  'media',
+  'data',
+  'conversion',
+  'people',
+] as const
+
+/** The category of a block: one of {@link BLOCK_CATEGORIES}. */
+export type BlockCategory = (typeof BLOCK_CATEGORIES)[number]
+
+/**
  * A block of the catalogue: `{ id, schema, options, cost, static }` (ADR-0018, section 1).
  *
  * @remarks
@@ -86,6 +102,16 @@ export interface Block {
   id: string
   /** Where the block lives today: a page section, an article and About block, or both. */
   group: BlockGroup
+  /**
+   * Where the palette lists the block: one category per block, whatever its zone. Required; a new
+   * block's entry sets its own.
+   */
+  category: BlockCategory
+  /**
+   * Other words for the block, in English and Spanish, that the palette's search also matches
+   * ("carousel" and "carrusel" find `gallery`). Lower case; optional.
+   */
+  synonyms?: readonly string[]
   /** The Strapi component that stores the block's content, with its parts nested. */
   schema: Part
   /**

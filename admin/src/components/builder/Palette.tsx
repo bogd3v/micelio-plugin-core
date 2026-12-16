@@ -1,17 +1,20 @@
 import { Typography } from '@strapi/design-system'
-import { useId, type RefObject } from 'react'
+import { useId, type KeyboardEvent, type RefObject } from 'react'
 import { useIntl } from 'react-intl'
 import styled, { useTheme, type DefaultTheme } from 'styled-components'
 
+import { BLOCK_CATEGORIES } from '../../../../contract/blocks'
+import { usePaletteOpen } from '../../hooks/usePaletteOpen'
 import { useMessages } from '../../messages'
 import { setGhost } from '../../utils/builder/ghost'
 import {
   budgetNote,
   highlight,
+  isCategory,
   type PaletteGroup,
   type PaletteRow,
 } from '../../utils/builder/palette'
-import { BlockGlyph } from './icons'
+import { BlockGlyph, ChevronRightIcon, DownIcon } from './icons'
 import { IslandBadge } from './IslandBadge'
 import { islandOf, weightText } from '../../utils/builder/islands'
 
@@ -57,6 +60,49 @@ const List = styled.ul`
   list-style: none;
   margin: 0;
   padding: 0;
+`
+
+/** The rows of an open category: indented, with a 24 px glyph (the Palette by category artboard). */
+const CategoryList = styled(List)`
+  padding-left: 10px;
+  & > li > button {
+    padding: 6px 8px;
+  }
+  & > li > button > span:first-child {
+    width: 24px;
+    height: 24px;
+  }
+  & > li > p {
+    padding-left: 42px;
+  }
+`
+
+/** The header of a category: a disclosure button with a chevron, the name and the count. */
+const CategoryButton = styled.button`
+  all: unset;
+  box-sizing: border-box;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border-top: 1px solid ${({ theme }) => theme.colors.neutral150};
+  font-size: 12px;
+  font-weight: 600;
+  color: ${({ theme }) => theme.colors.neutral800};
+  cursor: pointer;
+  &:hover {
+    background: ${({ theme }) => theme.colors.neutral100};
+  }
+  &:focus-visible {
+    outline: 2px solid ${({ theme }) => theme.colors.primary600};
+    outline-offset: -2px;
+  }
+`
+
+const Count = styled.span`
+  font-weight: 400;
+  color: ${({ theme }) => theme.colors.neutral600};
 `
 
 const Item = styled.li<{ $isDragging: boolean }>`
@@ -172,6 +218,8 @@ interface PaletteProps {
   onDragEnd: () => void
   /** The editor may not edit this page: the rows do nothing. */
   isReadOnly: boolean
+  /** The catalogue `id` of the block the editor inserted last, whose category opens by default. */
+  lastInserted: string | undefined
   /**
    * Opens the sheet of keyboard shortcuts, the pointer's way to what `?` opens. The template
    * editor has no keyboard layer, so it passes none and the link is not drawn.
@@ -203,8 +251,35 @@ export function Palette(props: PaletteProps) {
   const { groups, search, onSearch, matched, total } = props
   const isSearching = search.trim() !== ''
   const note = budgetNote(props.leftKb ?? 0, locale)
+  const last = groups
+    .flatMap((group) => group.rows)
+    .find((row) => row.entry.id === props.lastInserted)
+  const { open, toggle } = usePaletteOpen(last?.entry.category)
+  // The arrows move across the headers and rows that are shown; → opens a category, ← closes it.
+  const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    const target = event.target instanceof HTMLElement ? event.target : null
+    if (!target?.matches('[data-palette-nav]')) return
+    const category = target.closest('section')?.querySelector<HTMLElement>('[data-category]')
+    const name = BLOCK_CATEGORIES.find((id) => id === category?.dataset.category)
+    const isHeader = target === category
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      const shown = [
+        ...event.currentTarget.querySelectorAll<HTMLElement>('[data-palette-nav]'),
+      ].filter((element) => element.closest('[hidden]') === null)
+      const at = shown.indexOf(target)
+      shown[event.key === 'ArrowDown' ? at + 1 : at - 1]?.focus()
+    } else if (event.key === 'ArrowRight' && isHeader && name) {
+      if (!open.includes(name)) toggle(name, true)
+    } else if (event.key === 'ArrowLeft' && category && name) {
+      if (open.includes(name)) toggle(name, false)
+      category.focus()
+    } else return
+    // Handled here: the builder's own keys (`shortcuts.ts`) leave a key that is prevented alone.
+    event.preventDefault()
+  }
   return (
-    <Aside aria-label={t('builder.palette.label')}>
+    <Aside aria-label={t('builder.palette.label')} onKeyDown={onKeyDown}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
         <Typography variant="sigma" tag="h2" textColor="neutral600">
           {t('builder.palette.title')}
@@ -259,12 +334,9 @@ export function Palette(props: PaletteProps) {
       ) : null}
       {groups
         .filter((group) => group.rows.length > 0)
-        .map((group) => (
-          <section key={group.id} aria-labelledby={`${id}-${group.id}`}>
-            <GroupLabel id={`${id}-${group.id}`}>
-              {t(`builder.palette.group.${group.id}`)}
-            </GroupLabel>
-            <List>
+        .map((group) => {
+          const rows = (
+            <>
               {group.rows.map((row) => {
                 const rowId = `${id}-${group.id}-${row.entry.id}`
                 const kind = row.state === 'ok' ? 'ok' : row.state
@@ -309,6 +381,7 @@ export function Palette(props: PaletteProps) {
                       aria-disabled={isDisabled || props.isReadOnly}
                       aria-describedby={row.state === 'ok' ? undefined : `${rowId}-note`}
                       data-block={row.entry.id}
+                      data-palette-nav=""
                       onClick={() => {
                         if (!isDisabled && !props.isReadOnly) props.onInsert(row)
                       }}
@@ -336,9 +409,45 @@ export function Palette(props: PaletteProps) {
                   </Item>
                 )
               })}
-            </List>
-          </section>
-        ))}
+            </>
+          )
+          if (!isCategory(group.id)) {
+            return (
+              <section key={group.id} aria-labelledby={`${id}-${group.id}`}>
+                <GroupLabel id={`${id}-${group.id}`}>
+                  {t(`builder.palette.group.${group.id}`)}
+                </GroupLabel>
+                <List>{rows}</List>
+              </section>
+            )
+          }
+          const category = group.id
+          const isOpen = open.includes(category)
+          return (
+            <section key={group.id} aria-labelledby={`${id}-${group.id}`}>
+              <h3 style={{ margin: 0 }}>
+                <CategoryButton
+                  type="button"
+                  id={`${id}-${group.id}`}
+                  aria-expanded={isOpen}
+                  aria-controls={`${id}-${group.id}-rows`}
+                  data-palette-nav=""
+                  data-category={category}
+                  onClick={() => toggle(category, !isOpen)}
+                >
+                  <span aria-hidden="true" style={{ display: 'inline-flex' }}>
+                    {isOpen ? <DownIcon /> : <ChevronRightIcon />}
+                  </span>
+                  <span style={{ flexGrow: 1 }}>{t(`builder.palette.category.${category}`)}</span>{' '}
+                  <Count>{group.rows.length}</Count>
+                </CategoryButton>
+              </h3>
+              <CategoryList id={`${id}-${group.id}-rows`} hidden={!isOpen}>
+                {rows}
+              </CategoryList>
+            </section>
+          )
+        })}
       <Foot>
         <p style={{ margin: '0 0 8px', fontSize: 12 }}>
           {t('builder.palette.help.before')} <kbd>{t('builder.palette.help.key')}</kbd>{' '}
@@ -346,6 +455,16 @@ export function Palette(props: PaletteProps) {
         </p>
         <div>
           <kbd>⌥↑</kbd> <kbd>⌥↓</kbd> {t('builder.palette.keys.move')}
+        </div>
+        <div>
+          {/* `/` is a key of the builder's keyboard, which a page without the sheet lacks. */}
+          {props.onShowShortcuts ? (
+            <>
+              <kbd>/</kbd> {t('builder.palette.keys.search')} ·{' '}
+            </>
+          ) : null}
+          <kbd>→</kbd> {t('builder.palette.keys.open')} · <kbd>←</kbd>{' '}
+          {t('builder.palette.keys.close')}
         </div>
         {props.onShowShortcuts ? (
           <ShortcutsLink type="button" onClick={props.onShowShortcuts}>

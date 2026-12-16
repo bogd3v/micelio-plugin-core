@@ -37,6 +37,8 @@ export const SECTION_BLOCKS: readonly Block[] = [
   {
     id: 'hero',
     group: 'section',
+    category: 'structure',
+    synonyms: ['header', 'masthead', 'banner', 'cabecera', 'portada', 'encabezado'],
     schema: part('section.hero', {
       blockId: BLOCK_ID,
       eyebrow: EYEBROW,
@@ -65,6 +67,16 @@ export const SECTION_BLOCKS: readonly Block[] = [
   {
     id: 'feature-grid',
     group: 'section',
+    category: 'structure',
+    synonyms: [
+      'features',
+      'benefits',
+      'cards',
+      'características',
+      'ventajas',
+      'beneficios',
+      'tarjetas',
+    ],
     schema: part('section.feature-grid', {
       blockId: BLOCK_ID,
       eyebrow: EYEBROW,
@@ -84,6 +96,8 @@ export const SECTION_BLOCKS: readonly Block[] = [
   {
     id: 'media-showcase',
     group: 'section',
+    category: 'structure',
+    synonyms: ['image and text', 'video', 'spotlight', 'imagen y texto', 'destacado'],
     schema: part('section.media-showcase', {
       blockId: BLOCK_ID,
       title: string(),
@@ -103,6 +117,17 @@ export const SECTION_BLOCKS: readonly Block[] = [
   {
     id: 'stats',
     group: 'section',
+    category: 'data',
+    synonyms: [
+      'numbers',
+      'metrics',
+      'figures',
+      'kpi',
+      'cifras',
+      'estadísticas',
+      'métricas',
+      'números',
+    ],
     schema: part('section.stats', {
       blockId: BLOCK_ID,
       eyebrow: EYEBROW,
@@ -121,6 +146,17 @@ export const SECTION_BLOCKS: readonly Block[] = [
   {
     id: 'logo-cloud',
     group: 'section',
+    category: 'conversion',
+    synonyms: [
+      'logos',
+      'clients',
+      'partners',
+      'brands',
+      'sponsors',
+      'clientes',
+      'marcas',
+      'patrocinadores',
+    ],
     schema: part('section.logo-cloud', {
       blockId: BLOCK_ID,
       eyebrow: EYEBROW,
@@ -140,6 +176,8 @@ export const SECTION_BLOCKS: readonly Block[] = [
   {
     id: 'testimonials',
     group: 'section',
+    category: 'people',
+    synonyms: ['reviews', 'quotes', 'customers', 'opiniones', 'testimonios', 'reseñas'],
     schema: part('section.testimonials', {
       blockId: BLOCK_ID,
       eyebrow: EYEBROW,
@@ -158,6 +196,8 @@ export const SECTION_BLOCKS: readonly Block[] = [
   {
     id: 'pricing',
     group: 'section',
+    category: 'conversion',
+    synonyms: ['plans', 'prices', 'tiers', 'precios', 'planes', 'tarifas'],
     schema: part('section.pricing', {
       blockId: BLOCK_ID,
       eyebrow: EYEBROW,
@@ -178,6 +218,15 @@ export const SECTION_BLOCKS: readonly Block[] = [
   {
     id: 'faq',
     group: 'section',
+    category: 'conversion',
+    synonyms: [
+      'accordion',
+      'questions',
+      'answers',
+      'preguntas frecuentes',
+      'preguntas',
+      'acordeón',
+    ],
     schema: part('section.faq', {
       blockId: BLOCK_ID,
       eyebrow: EYEBROW,
@@ -196,6 +245,8 @@ export const SECTION_BLOCKS: readonly Block[] = [
   {
     id: 'cta',
     group: 'section',
+    category: 'conversion',
+    synonyms: ['call to action', 'button', 'llamada a la acción', 'botón'],
     schema: part('section.cta', {
       blockId: BLOCK_ID,
       eyebrow: EYEBROW,
@@ -217,6 +268,8 @@ export const SECTION_BLOCKS: readonly Block[] = [
   {
     id: 'post-list',
     group: 'section',
+    category: 'data',
+    synonyms: ['blog', 'articles', 'posts', 'news', 'entradas', 'artículos', 'noticias'],
     schema: part('section.post-list', {
       blockId: BLOCK_ID,
       eyebrow: EYEBROW,
@@ -239,6 +292,8 @@ export const SECTION_BLOCKS: readonly Block[] = [
   {
     id: 'newsletter',
     group: 'section',
+    category: 'conversion',
+    synonyms: ['subscribe', 'email', 'sign up', 'mailing list', 'suscripción', 'boletín', 'correo'],
     schema: part('section.newsletter', {
       blockId: BLOCK_ID,
       eyebrow: EYEBROW,
@@ -267,6 +322,18 @@ export const SECTION_BLOCKS: readonly Block[] = [
     // absorbs `slider`, whose layout is its `slider` variant. `items` replaces the bare `images` list.
     id: 'gallery',
     group: 'both',
+    category: 'media',
+    synonyms: [
+      'carousel',
+      'slider',
+      'images',
+      'photos',
+      'lightbox',
+      'carrusel',
+      'galería',
+      'fotos',
+      'imágenes',
+    ],
     schema: part('section.gallery', {
       blockId: BLOCK_ID,
       eyebrow: EYEBROW,
@@ -305,6 +372,8 @@ export const SECTION_BLOCKS: readonly Block[] = [
   {
     id: 'scene',
     group: 'section',
+    category: 'media',
+    synonyms: ['3d', 'model', 'modelo', 'escena'],
     schema: part('section.scene', {
       blockId: BLOCK_ID,
       eyebrow: EYEBROW,

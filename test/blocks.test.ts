@@ -693,6 +693,7 @@ function iconBlock(fields: Parameters<typeof part>[1]): Block {
   return {
     id: 'icon-grid',
     group: 'section',
+    category: 'structure',
     schema: part('section.icon-grid', {
       items: component(part('section.icon-item', fields), { repeatable: true }),
     }),

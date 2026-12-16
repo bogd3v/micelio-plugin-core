@@ -8,6 +8,7 @@ import { cleanupStrapi, setupStrapi } from '../strapi/harness'
 import { startPreviewSite, type PreviewSite } from '../strapi/preview-site'
 import type { TransitionsService } from '../../server/src/services/transitions'
 import type { AdminApiTokens, AdminUsers } from './admin-services'
+import { openEveryCategory } from './palette-open'
 
 // A site-scoped, editorial page type with page settings, measured at publish (issue #57).
 // The browser's own window, typed here: the root tsconfig has no DOM types.
@@ -86,6 +87,7 @@ describe('the review flow in the builder', () => {
       ...(options.timezoneId ? { timezoneId: options.timezoneId } : {}),
     })
     contexts.push(context)
+    await openEveryCategory(context)
     const page = await context.newPage()
     await page.goto(`${base}/admin/auth/login`)
     await page.locator('input[name="email"]').fill(email)

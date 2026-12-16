@@ -26,6 +26,7 @@ import {
   matches,
   nameOf,
   offeredEntries,
+  openCategories,
   pushRecent,
   stateOf,
   type CatalogueEntry,
@@ -153,6 +154,7 @@ describe('the fields of the panel', () => {
 const entry = (id: string, over: Partial<CatalogueEntry> = {}): CatalogueEntry => ({
   id,
   group: 'section',
+  category: 'structure',
   component: `section.${id}`,
   options: {},
   label: {},
@@ -226,15 +228,15 @@ describe('the palette', () => {
   it('groups recently used first, then the catalogue’s groups; a search is one group of results', () => {
     const rows = [
       row(entry('hero')),
-      row(entry('quote', { group: 'article' })),
+      row(entry('quote', { group: 'article', category: 'writing' })),
       row(entry('gallery')),
     ]
     expect(
       groupRows(rows, '', ['gallery']).map((g) => [g.id, g.rows.map((r) => r.entry.id)])
     ).toEqual([
       ['recent', ['gallery']],
-      ['section', ['hero', 'gallery']],
-      ['article', ['quote']],
+      ['structure', ['hero', 'gallery']],
+      ['writing', ['quote']],
     ])
     expect(groupRows(rows, 'gal', ['gallery']).map((g) => [g.id, g.rows.length])).toEqual([
       ['results', 1],
@@ -244,11 +246,11 @@ describe('the palette', () => {
     const heavy = [
       row(entry('hero')),
       row(entry('scene'), 'overBudget'),
-      row(entry('quote', { group: 'article' })),
+      row(entry('quote', { group: 'article', category: 'writing' })),
     ]
     expect(groupRows(heavy, '', []).map((g) => [g.id, g.rows.map((r) => r.entry.id)])).toEqual([
-      ['section', ['hero']],
-      ['article', ['quote']],
+      ['structure', ['hero']],
+      ['writing', ['quote']],
       ['overBudget', ['scene']],
     ])
     // A search keeps it among the results, with its note.
@@ -257,29 +259,64 @@ describe('the palette', () => {
     expect(pushRecent(['a', 'b', 'c'], 'd')).toEqual(['d', 'a', 'b'])
   })
 
-  it('lists a block of both zones once, with the sections', () => {
+  it('lists a block of both zones once, in its category', () => {
     const rows = [
       row(entry('hero')),
-      row(entry('prose', { group: 'both' })),
-      row(entry('quote', { group: 'article' })),
+      row(entry('prose', { group: 'both', category: 'writing' })),
+      row(entry('quote', { group: 'article', category: 'writing' })),
     ]
     expect(groupRows(rows, '', []).map((g) => [g.id, g.rows.map((r) => r.entry.id)])).toEqual([
-      ['section', ['hero', 'prose']],
-      ['article', ['quote']],
+      ['structure', ['hero']],
+      ['writing', ['prose', 'quote']],
     ])
+  })
+
+  it('lists the categories in the catalogue’s order and leaves out one with no block allowed', () => {
+    const rows = [
+      row(entry('testimonials', { category: 'people' })),
+      row(entry('quote', { group: 'article', category: 'writing' }), 'notAllowed'),
+      row(entry('stats', { category: 'data' }), 'notAllowed'),
+      row(entry('hero')),
+      row(entry('table', { group: 'both', category: 'data' })),
+    ]
+    expect(groupRows(rows, '', []).map((g) => [g.id, g.rows.map((r) => r.entry.id)])).toEqual([
+      ['structure', ['hero']],
+      // A category keeps a block it does not allow while another of its blocks is allowed.
+      ['data', ['stats', 'table']],
+      ['people', ['testimonials']],
+    ])
+    // A search still finds the block of a category that is not shown, with its note.
+    expect(groupRows(rows, 'quote', [])[0]!.rows.map((r) => r.entry.id)).toEqual(['quote'])
+  })
+
+  it('matches a synonym in English or Spanish, ignoring case and accents', () => {
+    const gallery = row(entry('gallery', { synonyms: ['carousel', 'carrusel', 'galería'] }))
+    expect(matches(gallery, 'Carrusel')).toBe(true)
+    expect(matches(gallery, 'carousel')).toBe(true)
+    expect(matches(gallery, 'galeria')).toBe(true)
+    expect(matches(gallery, 'acordeon')).toBe(false)
+    const faq = row(entry('faq', { synonyms: ['acordeón'] }))
+    expect(matches(faq, 'ACORDEON')).toBe(true)
+  })
+
+  it('opens the categories the browser kept, else the category of the block inserted last', () => {
+    expect(openCategories(['people', 'writing', 'nothing'], 'media')).toEqual(['writing', 'people'])
+    expect(openCategories([], 'media')).toEqual([])
+    expect(openCategories(null, 'media')).toEqual(['media'])
+    expect(openCategories({ writing: true }, undefined)).toEqual([])
   })
 
   it('lists the reusable entry in no group, a search included', () => {
     const rows = [
       row(entry('hero')),
       row(entry('reusable')),
-      row(entry('quote', { group: 'article' })),
+      row(entry('quote', { group: 'article', category: 'writing' })),
     ]
     expect(
       groupRows(rows, '', ['reusable']).map((g) => [g.id, g.rows.map((r) => r.entry.id)])
     ).toEqual([
-      ['section', ['hero']],
-      ['article', ['quote']],
+      ['structure', ['hero']],
+      ['writing', ['quote']],
     ])
     expect(groupRows(rows, 'reus', [])).toEqual([{ id: 'results', rows: [] }])
   })

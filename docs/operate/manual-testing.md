@@ -52,15 +52,17 @@ Without it the page still previews, and the builder shows no outline over it.
    and press **Open in the builder**, or open
    `http://localhost:1337/admin/plugins/micelio/builder/api::page.page/<documentId>` directly.
 2. The toolbar shows the title, **Draft**, and the page weight meter.
-   The palette lists the blocks of the site's catalogue that the Page type accepts,
-   each with its cost, and a blue badge with the kind's icon on the heavy ones.
+   The palette lists the blocks of the site's catalogue that the Page type accepts, by category
+   (Structure, Writing, Media, Data, Conversion, People, each with its count; closed in a new
+   browser), each with its cost, and a blue badge with the kind's icon on the heavy ones.
    Click the search box and type `scene`: the match is in bold and the count reads "1 of N match".
+   Type `carrusel` instead: **Gallery** is the one result, found by its Spanish synonym.
 3. Click the "Open source, in plain words" text in the frame: it gets a solid outline,
    a label with its name and position, and up, down and duplicate buttons.
    The panel on the right shows its fields.
    Change the text: the frame shows it as you type, and about a second later the toolbar says
    _Saved_ and the frame loads the draft once.
-4. Select a block in **Page blocks** and click **Prose** in the palette:
+4. Select a block in **Page blocks**, open **Writing** in the palette and click **Prose**:
    it is inserted after the selection, selected, and saved.
    Press `⌥↑` (`Alt+ArrowUp`) with the new block selected: it moves up in the list and the frame.
 5. Drag a row of the palette into the frame: the gaps between blocks appear,
@@ -96,8 +98,9 @@ Open the builder on "Open source, in plain words", as above, and put the mouse a
    elsewhere. `Esc` closes it and focus returns to where it was.
 2. Press `/` and type `scene`; press `Esc`: the search clears. Press `2`, then `↓` and `↑`: the
    selection moves in the list and the frame. `⌘1` focuses the panel, `⌘2` the frame.
-3. With a block selected press `Enter`: focus goes to the palette's search. `Tab` to a row and
-   press `Enter`: the block is inserted after the selection.
+3. With a block selected press `Enter`: focus goes to the palette's search. `Tab` to a category,
+   press `→` (it opens; `←` closes it), `↓` to a row and press `Enter`: the block is inserted after
+   the selection. Reload: the category you left open is still open.
 4. Press `⌥↑` and `⌥↓`: the block moves. Press `⌘D`, then `⌘⌫`, then `⌘Z` and `⇧⌘Z`: the copy
    appears, goes, comes back and goes again.
 5. Focus a row of **Page blocks** (`Tab`), press `Space`, then `↓` (the sentence under the list is
@@ -116,7 +119,7 @@ Open the builder on "Open source, in plain words", as above, and put the mouse a
 
 Open the builder on "Open source, in plain words", as above, with two images at hand to upload.
 
-1. Click **Gallery** in the palette. The panel on the right shows **Images \***, **+ Add files**
+1. Open **Media** in the palette and click **Gallery**. The panel on the right shows **Images \***, **+ Add files**
    and _A file is required_. The toolbar says _Not saved: a required field is empty_, the block is
    marked _Needs content_ in the list, and the Content Manager's Page shows no gallery.
 2. Press **+ Add files**. Strapi's own Media Library opens (the one the Content Manager opens):
@@ -149,7 +152,7 @@ poster and a Playground with no expected output. The commands run on the stack o
 
 1. In Content Manager → Page, open "Islands without their alternative" and copy its `documentId`.
    Open `http://localhost:1337/admin/plugins/micelio/builder/api::page.page/<documentId>`.
-2. In the palette, **Scene** and **Playground** each have a blue badge: a cube for the Scene
+2. In the palette, open **Media**: **Scene** and **Playground** each have a blue badge: a cube for the Scene
    (3D) and `</>` for the Playground (runtime). The two rows of **Page blocks** carry the same
    badge. Hover a badge: its title says the kind, how it loads and what it weighs
    ("3D island · in view · 151.3 kB").
@@ -357,7 +360,7 @@ steps above can send them to review. The frontend must allow the admin's origin
 6. **A full-bleed hero with only a background.** In Content Manager → Page press **Create new
    entry**, type the **title** `A covered page`, press **Regenerate** next to **slug**, choose
    **Example Site** in **site** and press **Save**. Press **Preview** in the header, then **Open in
-   the builder**. In the palette click **Hero**, type a **Title**, press **Full-Bleed** under
+   the builder**. In the palette open **Structure**, click **Hero**, type a **Title**, press **Full-Bleed** under
    **Variant**, and under **Background** (leave **Media** empty) press **Choose a file**, tick
    `card-islands.png` (one of the seed's images of 1200 by 630) and press **Finish**. When the
    toolbar reads _Saved_, press the gear and open **SEO and social**: **Social image** names

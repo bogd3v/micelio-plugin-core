@@ -1,6 +1,6 @@
 # Block catalogue
 
-The blocks a page is made of, as a contract ([ADR-0018](https://github.com/bogd3v/micelio/blob/main/docs/adr/0018-blocks-as-a-contract.md)): each block has a stable `id`, the `schema` of the Strapi component that stores its content, its presentation `options`, its `cost` and its `static` alternative, and optionally the `module` of `site.modules` it needs. The catalogue is the builder's palette and the theme creator's reference.
+The blocks a page is made of, as a contract ([ADR-0018](https://github.com/bogd3v/micelio/blob/main/docs/adr/0018-blocks-as-a-contract.md)): each block has a stable `id`, the `schema` of the Strapi component that stores its content, its presentation `options`, its `cost`, its `static` alternative and its `category`, and optionally the `module` of `site.modules` it needs and the `synonyms` the palette's search matches ([Categories](#categories)). The catalogue is the builder's palette and the theme creator's reference.
 
 The first catalogue was the 19 blocks of ADR-0018, section 6, read from `micelio-cms` `v0.4.0`; it has 20 now: `rich-text` (`section.rich-text`, the page's Markdown section) left it and `prose` (`shared.rich-text`) is the one Markdown block, allowed in a page and in an article ([Prose](#prose), micelio-cms#445), `slider` (`shared.slider`) left it for the `slider` variant of `gallery`, which takes captions and credits and is allowed in both zones ([Gallery](#gallery), micelio-cms#446), `reusable` (`section.reusable`) references a reusable block ([Reusable](#reusable), ADR-0022), `code` (`shared.code`) shows code with a file name, highlighted lines and a caption ([Code](#code), micelio-cms#448), and `table` (`shared.table`) is a table of data with a caption and header cells ([Table](#table), micelio-cms#449). It changes no block's content: the components stay in `micelio-cms` until the cut-over of release line 0.7. The presentation options of the vocabulary ([below](#presentation-options)) are the one addition.
 
@@ -13,7 +13,7 @@ The first catalogue was the 19 blocks of ADR-0018, section 6, read from `micelio
 | `contract/article-blocks.ts`  | The entries stored in a `shared.*` component, the ones allowed in both zones (`prose`, `code`, `table`) included                                                         |
 | `contract/block-parts.ts`     | What the entries share: the parts (`section.link`, `shared.image-credit`) and the fields every block or section has (`blockId`, `eyebrow`, `anchor`, `group`)            |
 | `contract/block-options.ts`   | `variant` and `presentation`, with which an entry declares its options                                                                                                   |
-| `contract/block-types.ts`     | The types of an entry and the modules of a site                                                                                                                          |
+| `contract/block-types.ts`     | The types of an entry, the modules of a site and the categories of the palette ([Categories](#categories))                                                               |
 | `contract/fields.ts`          | The builders the fields are written with (zod)                                                                                                                           |
 | `contract/options.ts`         | The presentation options vocabulary: the ten names and their values                                                                                                      |
 | `contract/blocks.schema.json` | Generated: the JSON Schema of each block's content as the content API answers it, published as `./blocks.schema.json`                                                    |
@@ -31,9 +31,25 @@ When an instance boots with a catalogue that differs from the one it last booted
 
 - its parts (nested components) go in `contract/block-parts.ts`, each with its documentation comment;
 - its options are declared in the entry: `variant(...)` for its own, `presentation(...)` for names of the vocabulary. A new name or value goes in `contract/options.ts`;
+- its `category` is set in the entry, and its `synonyms` if it has other names ([Categories](#categories));
 - `npm run blocks:generate` writes the schema and the reference, in the same pull request.
 
 A change to the catalogue follows ADR-0018, section 2: a new block, option, option value or optional field is a MINOR; removing or renaming one, or a new required field without a content migration, is a MAJOR (before 1.0.0, a `0.y`).
+
+## Categories
+
+Every entry has a `category`, where the builder's palette lists it whatever zone it is allowed in (#210): one of `structure`, `writing`, `media`, `data`, `conversion` and `people`, in the order the palette shows them (`BLOCK_CATEGORIES`, `contract/block-types.ts`). `group` stays the zone a block is allowed in. An entry may add `synonyms`: other words for the block, in English and Spanish and in lower case, that the palette's search matches as it matches the name ("carousel" and "carrusel" find `gallery`, "accordion" finds `faq`); the search ignores case and accents. Both are metadata of the entry, not content: neither is in `contract/blocks.schema.json`, which describes what a block stores, nor in the fingerprint `blockCatalogueChanged` compares, so they change no stored block. `GET /micelio/blocks` answers them ([`docs/api.md`](api.md)) and the reference below lists them. Adding them was a MINOR of the contract (ADR-0018, section 2); a new block's entry sets its own `category`.
+
+| Category     | Blocks                                               |
+| ------------ | ---------------------------------------------------- |
+| `structure`  | `hero`, `feature-grid`, `media-showcase`, `reusable` |
+| `writing`    | `prose`, `quote`, `code`, `table`                    |
+| `media`      | `media`, `gallery`, `scene`, `playground`            |
+| `data`       | `stats`, `post-list`                                 |
+| `conversion` | `cta`, `pricing`, `newsletter`, `faq`, `logo-cloud`  |
+| `people`     | `testimonials`                                       |
+
+`reusable` has a category because every entry has one, but the palette never lists it under it: a reference is inserted from the site's reusable blocks ([Reusable](#reusable)).
 
 ## Presentation options
 
@@ -310,32 +326,33 @@ The CSS of 2026-12-03 is the core's rules alone: the theme's own file is no long
 
 ## Blocks
 
-| id               | Component                | `variant` (default first)         | Other options                                    | CSS (B gzip) | JS (B gzip) | Island                 |
-| ---------------- | ------------------------ | --------------------------------- | ------------------------------------------------ | ------------ | ----------- | ---------------------- |
-| `hero`           | `section.hero`           | `centered`, `split`, `full-bleed` | `layout`, `align`, `tone`, `height`, `iconStyle` | 737          | 1580        | No                     |
-| `feature-grid`   | `section.feature-grid`   | `grid`, `list`, `bento`           | `columns`, `density`, `align`, `tone`            | 643          | 1350        | No                     |
-| `media-showcase` | `section.media-showcase` | `left`, `right`, `stacked`        | `align`, `tone`, `ratio`, `iconStyle`            | 214          | 1398        | No                     |
-| `stats`          | `section.stats`          | `row`, `cards`                    | `columns`, `align`, `tone`                       | 527          | 540         | No                     |
-| `logo-cloud`     | `section.logo-cloud`     | `row`, `marquee`                  | `columns`, `density`, `align`, `tone`            | 497          | 1446        | No                     |
-| `testimonials`   | `section.testimonials`   | `single`, `grid`                  | `layout`, `columns`, `density`, `align`, `tone`  | 599          | 1482        | No                     |
-| `pricing`        | `section.pricing`        | `cards`, `table`                  | `columns`, `align`, `tone`, `iconStyle`          | 805          | 1297        | No                     |
-| `faq`            | `section.faq`            | `list`, `two-columns`             | `density`, `align`, `tone`                       | 527          | 525         | No                     |
-| `cta`            | `section.cta`            | `banner`, `card`                  | `layout`, `align`, `tone`, `iconStyle`           | 483          | 931         | No                     |
-| `post-list`      | `section.post-list`      | `cards`, `list`, `featured`       | `columns`, `density`, `align`, `tone`            | 375          | 790         | No                     |
-| `newsletter`     | `section.newsletter`     | `inline`, `card`                  | `align`, `tone`                                  | 814          | 1593        | No                     |
-| `gallery`        | `section.gallery`        | `grid`, `masonry`, `slider`       | `width`, `density`, `align`, `tone`              | 1970         | 3888        | `lightbox` (media)     |
-| `scene`          | `section.scene`          | `background`, `inline`            | `align`, `tone`, `height`                        | 601          | 1303        | `scene` (3d)           |
-| `prose`          | `shared.rich-text`       |                                   |                                                  | 1895         | 610         | No                     |
-| `quote`          | `shared.quote`           |                                   | `width`, `align`                                 | 293          | 259         | No                     |
-| `media`          | `shared.media`           |                                   | `width`, `ratio`                                 | 543          | 1400        | No                     |
-| `playground`     | `shared.playground`      |                                   | `height`                                         | 633          | 1758        | `playground` (runtime) |
-| `code`           | `shared.code`            |                                   | `width`                                          | 1240         | 867         | No                     |
-| `table`          | `shared.table`           |                                   | `width`, `density`                               | 805          | 1186        | No                     |
-| `reusable`       | `section.reusable`       |                                   |                                                  | 814          | 1593        | No                     |
+| id               | Component                | Category     | `variant` (default first)         | Other options                                    | CSS (B gzip) | JS (B gzip) | Island                 |
+| ---------------- | ------------------------ | ------------ | --------------------------------- | ------------------------------------------------ | ------------ | ----------- | ---------------------- |
+| `hero`           | `section.hero`           | `structure`  | `centered`, `split`, `full-bleed` | `layout`, `align`, `tone`, `height`, `iconStyle` | 737          | 1580        | No                     |
+| `feature-grid`   | `section.feature-grid`   | `structure`  | `grid`, `list`, `bento`           | `columns`, `density`, `align`, `tone`            | 643          | 1350        | No                     |
+| `media-showcase` | `section.media-showcase` | `structure`  | `left`, `right`, `stacked`        | `align`, `tone`, `ratio`, `iconStyle`            | 214          | 1398        | No                     |
+| `stats`          | `section.stats`          | `data`       | `row`, `cards`                    | `columns`, `align`, `tone`                       | 527          | 540         | No                     |
+| `logo-cloud`     | `section.logo-cloud`     | `conversion` | `row`, `marquee`                  | `columns`, `density`, `align`, `tone`            | 497          | 1446        | No                     |
+| `testimonials`   | `section.testimonials`   | `people`     | `single`, `grid`                  | `layout`, `columns`, `density`, `align`, `tone`  | 599          | 1482        | No                     |
+| `pricing`        | `section.pricing`        | `conversion` | `cards`, `table`                  | `columns`, `align`, `tone`, `iconStyle`          | 805          | 1297        | No                     |
+| `faq`            | `section.faq`            | `conversion` | `list`, `two-columns`             | `density`, `align`, `tone`                       | 527          | 525         | No                     |
+| `cta`            | `section.cta`            | `conversion` | `banner`, `card`                  | `layout`, `align`, `tone`, `iconStyle`           | 483          | 931         | No                     |
+| `post-list`      | `section.post-list`      | `data`       | `cards`, `list`, `featured`       | `columns`, `density`, `align`, `tone`            | 375          | 790         | No                     |
+| `newsletter`     | `section.newsletter`     | `conversion` | `inline`, `card`                  | `align`, `tone`                                  | 814          | 1593        | No                     |
+| `gallery`        | `section.gallery`        | `media`      | `grid`, `masonry`, `slider`       | `width`, `density`, `align`, `tone`              | 1970         | 3888        | `lightbox` (media)     |
+| `scene`          | `section.scene`          | `media`      | `background`, `inline`            | `align`, `tone`, `height`                        | 601          | 1303        | `scene` (3d)           |
+| `prose`          | `shared.rich-text`       | `writing`    |                                   |                                                  | 1895         | 610         | No                     |
+| `quote`          | `shared.quote`           | `writing`    |                                   | `width`, `align`                                 | 293          | 259         | No                     |
+| `media`          | `shared.media`           | `media`      |                                   | `width`, `ratio`                                 | 543          | 1400        | No                     |
+| `playground`     | `shared.playground`      | `media`      |                                   | `height`                                         | 633          | 1758        | `playground` (runtime) |
+| `code`           | `shared.code`            | `writing`    |                                   | `width`                                          | 1240         | 867         | No                     |
+| `table`          | `shared.table`           | `writing`    |                                   | `width`, `density`                               | 805          | 1186        | No                     |
+| `reusable`       | `section.reusable`       | `structure`  |                                   |                                                  | 814          | 1593        | No                     |
 
 ### `hero`
 
 - **Component:** `section.hero` (page sections)
+- **Category:** `structure`; the palette's search also finds it by "header", "masthead", "banner", "cabecera", "portada", "encabezado"
 - **Options:**
   - `variant`: `centered`, `split`, `full-bleed`; default `centered`
   - `layout`: `centered`, `split`, `stacked`; default `centered`
@@ -363,6 +380,7 @@ The CSS of 2026-12-03 is the core's rules alone: the theme's own file is no long
 ### `feature-grid`
 
 - **Component:** `section.feature-grid` (page sections)
+- **Category:** `structure`; the palette's search also finds it by "features", "benefits", "cards", "características", "ventajas", "beneficios", "tarjetas"
 - **Options:**
   - `variant`: `grid`, `list`, `bento`; default `grid`
   - `columns`: `2`, `3`, `4`; default `3`
@@ -385,6 +403,7 @@ The CSS of 2026-12-03 is the core's rules alone: the theme's own file is no long
 ### `media-showcase`
 
 - **Component:** `section.media-showcase` (page sections)
+- **Category:** `structure`; the palette's search also finds it by "image and text", "video", "spotlight", "imagen y texto", "destacado"
 - **Options:**
   - `variant`: `left`, `right`, `stacked`; default `left`
   - `align`: `start`, `center`; default `start`
@@ -406,6 +425,7 @@ The CSS of 2026-12-03 is the core's rules alone: the theme's own file is no long
 ### `stats`
 
 - **Component:** `section.stats` (page sections)
+- **Category:** `data`; the palette's search also finds it by "numbers", "metrics", "figures", "kpi", "cifras", "estadísticas", "métricas", "números"
 - **Options:**
   - `variant`: `row`, `cards`; default `row`
   - `columns`: `2`, `3`, `4`; default `3`
@@ -426,6 +446,7 @@ The CSS of 2026-12-03 is the core's rules alone: the theme's own file is no long
 ### `logo-cloud`
 
 - **Component:** `section.logo-cloud` (page sections)
+- **Category:** `conversion`; the palette's search also finds it by "logos", "clients", "partners", "brands", "sponsors", "clientes", "marcas", "patrocinadores"
 - **Options:**
   - `variant`: `row`, `marquee`; default `row`
   - `columns`: `2`, `3`, `4`, `6`; default `3`
@@ -447,6 +468,7 @@ The CSS of 2026-12-03 is the core's rules alone: the theme's own file is no long
 ### `testimonials`
 
 - **Component:** `section.testimonials` (page sections)
+- **Category:** `people`; the palette's search also finds it by "reviews", "quotes", "customers", "opiniones", "testimonios", "reseñas"
 - **Options:**
   - `variant`: `single`, `grid`; default `single`
   - `layout`: `centered`, `split`, `stacked`; default `centered`
@@ -469,6 +491,7 @@ The CSS of 2026-12-03 is the core's rules alone: the theme's own file is no long
 ### `pricing`
 
 - **Component:** `section.pricing` (page sections)
+- **Category:** `conversion`; the palette's search also finds it by "plans", "prices", "tiers", "precios", "planes", "tarifas"
 - **Options:**
   - `variant`: `cards`, `table`; default `cards`
   - `columns`: `2`, `3`, `4`; default `3`
@@ -491,6 +514,7 @@ The CSS of 2026-12-03 is the core's rules alone: the theme's own file is no long
 ### `faq`
 
 - **Component:** `section.faq` (page sections)
+- **Category:** `conversion`; the palette's search also finds it by "accordion", "questions", "answers", "preguntas frecuentes", "preguntas", "acordeón"
 - **Options:**
   - `variant`: `list`, `two-columns`; default `list`
   - `density`: `comfortable`, `compact`; default `comfortable`
@@ -511,6 +535,7 @@ The CSS of 2026-12-03 is the core's rules alone: the theme's own file is no long
 ### `cta`
 
 - **Component:** `section.cta` (page sections)
+- **Category:** `conversion`; the palette's search also finds it by "call to action", "button", "llamada a la acción", "botón"
 - **Options:**
   - `variant`: `banner`, `card`; default `banner`
   - `layout`: `centered`, `split`, `stacked`; default `centered`
@@ -534,6 +559,7 @@ The CSS of 2026-12-03 is the core's rules alone: the theme's own file is no long
 ### `post-list`
 
 - **Component:** `section.post-list` (page sections)
+- **Category:** `data`; the palette's search also finds it by "blog", "articles", "posts", "news", "entradas", "artículos", "noticias"
 - **Options:**
   - `variant`: `cards`, `list`, `featured`; default `cards`
   - `columns`: `2`, `3`, `4`; default `3`
@@ -559,6 +585,7 @@ The CSS of 2026-12-03 is the core's rules alone: the theme's own file is no long
 ### `newsletter`
 
 - **Component:** `section.newsletter` (page sections)
+- **Category:** `conversion`; the palette's search also finds it by "subscribe", "email", "sign up", "mailing list", "suscripción", "boletín", "correo"
 - **Options:**
   - `variant`: `inline`, `card`; default `inline`
   - `align`: `start`, `center`; default `start`
@@ -583,6 +610,7 @@ The CSS of 2026-12-03 is the core's rules alone: the theme's own file is no long
 ### `gallery`
 
 - **Component:** `section.gallery` (page sections, and article and About blocks)
+- **Category:** `media`; the palette's search also finds it by "carousel", "slider", "images", "photos", "lightbox", "carrusel", "galería", "fotos", "imágenes"
 - **Options:**
   - `variant`: `grid`, `masonry`, `slider`; default `grid`
   - `width`: `prose`, `wide`, `full`; default `prose`
@@ -606,6 +634,7 @@ The CSS of 2026-12-03 is the core's rules alone: the theme's own file is no long
 ### `scene`
 
 - **Component:** `section.scene` (page sections)
+- **Category:** `media`; the palette's search also finds it by "3d", "model", "modelo", "escena"
 - **Options:**
   - `variant`: `background`, `inline`; default `background`
   - `align`: `start`, `center`; default `start`
@@ -631,6 +660,7 @@ The CSS of 2026-12-03 is the core's rules alone: the theme's own file is no long
 ### `prose`
 
 - **Component:** `shared.rich-text` (page sections, and article and About blocks)
+- **Category:** `writing`; the palette's search also finds it by "text", "rich text", "markdown", "paragraph", "texto", "párrafo"
 - **Options:** none
 - **Cost:** 1895 B of CSS and 610 B of JS, gzip
 - **Static:** Itself: the block needs no JavaScript. A Mermaid diagram inside it is the `mermaid` island, and shows its source until it loads.
@@ -643,6 +673,7 @@ The CSS of 2026-12-03 is the core's rules alone: the theme's own file is no long
 ### `quote`
 
 - **Component:** `shared.quote` (article and About blocks)
+- **Category:** `writing`; the palette's search also finds it by "blockquote", "citation", "pull quote", "cita"
 - **Options:**
   - `width`: `prose`, `wide`; default `prose`
   - `align`: `start`, `center`; default `start`
@@ -658,6 +689,7 @@ The CSS of 2026-12-03 is the core's rules alone: the theme's own file is no long
 ### `media`
 
 - **Component:** `shared.media` (article and About blocks)
+- **Category:** `media`; the palette's search also finds it by "image", "video", "file", "figure", "imagen", "vídeo", "archivo"
 - **Options:**
   - `width`: `prose`, `wide`; default `prose`
   - `ratio`: `16:9`, `4:3`, `1:1`, `auto`; default `16:9`
@@ -674,6 +706,7 @@ The CSS of 2026-12-03 is the core's rules alone: the theme's own file is no long
 ### `playground`
 
 - **Component:** `shared.playground` (article and About blocks)
+- **Category:** `media`; the palette's search also finds it by "code runner", "sandbox", "interactive", "run code", "ejecutar código", "interactivo"
 - **Options:**
   - `height`: `s`, `m`, `l`, `full`; default `m`
 - **Cost:** 633 B of CSS and 1758 B of JS, gzip; the `playground` island (budget `playground`) loads 67645 B of JS, gzip, once used
@@ -693,6 +726,7 @@ The CSS of 2026-12-03 is the core's rules alone: the theme's own file is no long
 ### `code`
 
 - **Component:** `shared.code` (page sections, and article and About blocks)
+- **Category:** `writing`; the palette's search also finds it by "snippet", "source", "syntax", "código", "fragmento"
 - **Options:**
   - `width`: `prose`, `wide`, `full`; default `prose`
 - **Cost:** 1240 B of CSS and 867 B of JS, gzip
@@ -710,6 +744,7 @@ The CSS of 2026-12-03 is the core's rules alone: the theme's own file is no long
 ### `table`
 
 - **Component:** `shared.table` (page sections, and article and About blocks)
+- **Category:** `writing`; the palette's search also finds it by "spreadsheet", "rows", "columns", "tabla", "filas", "columnas"
 - **Options:**
   - `width`: `prose`, `wide`, `full`; default `prose`
   - `density`: `comfortable`, `compact`; default `comfortable`
@@ -727,6 +762,7 @@ The CSS of 2026-12-03 is the core's rules alone: the theme's own file is no long
 ### `reusable`
 
 - **Component:** `section.reusable` (page sections)
+- **Category:** `structure`; the palette's search also finds it by "shared", "global", "reutilizable", "compartido"
 - **Options:** none
 - **Cost:** 814 B of CSS and 1593 B of JS, gzip
 - **Static:** The block it references, as that block renders with no JavaScript; nothing while the target has no published version in the page's locale.

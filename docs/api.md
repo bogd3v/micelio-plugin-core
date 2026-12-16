@@ -595,9 +595,9 @@ its locale and the conditions of the caller's role), so a role with `blocks.read
 empty list. A page's `title` is the first of its `title`, `name` and `slug` fields that the role
 may read; when it may read none, the title is the page's `documentId`. The `used` count of the view does not depend on the caller.
 
-`GET /micelio/blocks` answers `{ "data": [{ id, group, component, schema, options, cost,
-static, module? }] }`:
-one entry per block of the catalogue, in its order. `group` is `section` (a page's), `article` or `both` (`prose`, `gallery`, `code` and `table`, allowed in a page and in an article). `schema` is the block's JSON Schema, the one
+`GET /micelio/blocks` answers `{ "data": [{ id, group, category, synonyms?, component, schema,
+options, cost, static, module? }] }`:
+one entry per block of the catalogue, in its order. `group` is `section` (a page's), `article` or `both` (`prose`, `gallery`, `code` and `table`, allowed in a page and in an article). `category` is where the builder's palette lists the block (`structure`, `writing`, `media`, `data`, `conversion` or `people`) and `synonyms` the other words its search matches ([`docs/blocks.md`](blocks.md#categories)). `schema` is the block's JSON Schema, the one
 under `$defs` in `contract/blocks.schema.json`; [`docs/blocks.md`](blocks.md) describes the fields
 and the reference of every block.
 
