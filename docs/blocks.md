@@ -135,7 +135,7 @@ Its own measure is not declared yet: it declares the cost of `pricing` as measur
 
 It renders the `lightbox` island (budget `lightbox`, kind `media`), opened from a thumbnail. Its static alternative is `items`: every image is a link to its file, with its caption and credit, so the page is complete without JavaScript, and the `slider` variant shows its first slide until its controls are hydrated. A page whose gallery has no items is refused at send to review, publish and republish with `islandAlternativeMissing` ([Islands](#islands)).
 
-Its `cost` is not measured yet (the renderer and the island are the third pull request of micelio-cms#446). One renderer draws both layouts, so it declares the CSS and JS of the old `gallery` and `slider` added (1970 B and 3866 B), and the island the JS of `slider` (2615 B, 2.6 kB, so it loads in view), which also shows one image at a time with its caption, until `npm run perf` of `micelio` measures them.
+Its `cost` is measured: the row of 2026-12-09 of `docs/performance.md` of `micelio` (the third pull request of micelio-cms#446, measured again on the final diff on 2026-12-10, two builds of each theme) gives CSS 1413 B in both themes, JS 3884 B (`bogota`) and 3888 B (`starter`), and 1567 B for the island, the 1.53 KB of the `lightbox` budget. It declares the larger JS, 3888 B, and the island's 1567 B (1.5 kB, so it loads in view). The CSS stays 1970 B, the old `gallery` and `slider` added: the row's CSS is the core's rules alone, not the quantity of the first table ([Measured again since](#measured-again-since)).
 
 ## Reusable
 
@@ -247,7 +247,7 @@ node test/fixtures/micelio-cms-components.mjs <micelio-cms checkout> <tag>
 - **CSS** is every rule of the built CSS whose selector names the block (`[data-section=<id>]` and the block's own classes, `scripts/blocks/cost.mjs` lists them) in the core's stylesheets and the theme's, gzipped together. A rule that names two blocks counts for both; the rules every section shares (`.myc-section`, `.myc-section-head`, the item grid) are not counted.
 - **An island** takes its bytes from its budget in `scripts/perf/budgets.json` of `micelio`: `scriptGzKb` as `scripts/perf/measure.mjs` measures it in dynamic mode, the same in both themes. `scene` (budget `scene`) loads 151.27 KB of JS in 2 requests; `playground` (budget `playground`, the SQL runtime) loads 66.06 KB of JS and 340.64 KB of WebAssembly in 4 requests. Its other runtimes have their own budgets: `playground:python` 266.48 KB of JS and 2,676.82 KB of WebAssembly, `playground:javascript` 18.75 KB and 194.35 KB.
 
-The commands of the first measurement, from a checkout of `micelio` at `v0.4.0` (Node 22 or later), once per theme. The script now also lists files that `v0.4.0` does not have (the icon component, the sprite's composable and the files of `code`), so it stops on such a build: a block is measured on a later `micelio`.
+The commands of the first measurement, from a checkout of `micelio` at `v0.4.0` (Node 22 or later), once per theme. The script now also lists files that `v0.4.0` does not have (the icon component, the sprite's composable, the files of `code` and the slider and helpers of `gallery`), so it stops on such a build: a block is measured on a later `micelio`.
 
 ```bash
 npm ci
@@ -302,8 +302,9 @@ The measurements behind the values declared since then, in gzip bytes, from the 
 | `post-list`      | 2026-11-30 | 375  | 789          | 790           | 790            |
 | `code`           | 2026-12-02 | 1240 | 867          | 865           | 867            |
 | `newsletter`     | 2026-11-20 | 814  | 1584         | 1593          | 1593           |
+| `gallery`        | 2026-12-09 | 1413 | 3884         | 3888          | 3888           |
 
-The CSS of 2026-12-03 is the core's rules alone: the theme's own file is no longer in the bundle, so it is not the quantity of the first table, and `hero`, `cta` and `pricing` keep the CSS they declared.
+The CSS of 2026-12-03 is the core's rules alone: the theme's own file is no longer in the bundle, so it is not the quantity of the first table, and `hero`, `cta` and `pricing` keep the CSS they declared. So is the CSS of `gallery` of 2026-12-09, the same in both themes: `gallery` keeps the CSS it declared, as `hero`, `cta` and `pricing` do.
 
 <!-- blocks:reference:start (npm run blocks:generate) -->
 
@@ -322,7 +323,7 @@ The CSS of 2026-12-03 is the core's rules alone: the theme's own file is no long
 | `cta`            | `section.cta`            | `banner`, `card`                  | `layout`, `align`, `tone`, `iconStyle`           | 483          | 931         | No                     |
 | `post-list`      | `section.post-list`      | `cards`, `list`, `featured`       | `columns`, `density`, `align`, `tone`            | 375          | 790         | No                     |
 | `newsletter`     | `section.newsletter`     | `inline`, `card`                  | `align`, `tone`                                  | 814          | 1593        | No                     |
-| `gallery`        | `section.gallery`        | `grid`, `masonry`, `slider`       | `width`, `density`, `align`, `tone`              | 1970         | 3866        | `lightbox` (media)     |
+| `gallery`        | `section.gallery`        | `grid`, `masonry`, `slider`       | `width`, `density`, `align`, `tone`              | 1970         | 3888        | `lightbox` (media)     |
 | `scene`          | `section.scene`          | `background`, `inline`            | `align`, `tone`, `height`                        | 601          | 1303        | `scene` (3d)           |
 | `prose`          | `shared.rich-text`       |                                   |                                                  | 1895         | 610         | No                     |
 | `quote`          | `shared.quote`           |                                   | `width`, `align`                                 | 293          | 259         | No                     |
@@ -588,8 +589,8 @@ The CSS of 2026-12-03 is the core's rules alone: the theme's own file is no long
   - `density`: `comfortable`, `compact`; default `comfortable`
   - `align`: `start`, `center`; default `start`
   - `tone`: `default`, `raised`, `accent`; default `default`
-- **Cost:** 1970 B of CSS and 3866 B of JS, gzip; the `lightbox` island (budget `lightbox`) loads 2615 B of JS, gzip, once used
-- **Island:** `media`; loads 2.6 kB once used, when it scrolls into view
+- **Cost:** 1970 B of CSS and 3888 B of JS, gzip; the `lightbox` island (budget `lightbox`) loads 1567 B of JS, gzip, once used
+- **Island:** `media`; loads 1.5 kB once used, when it scrolls into view
 - **Static alternative needs:** `items`, filled in before the page is sent to review
 - **Static:** Every image as a link to its file, with its caption and credit; the `slider` variant shows its first slide, and its controls work once hydrated. The lightbox opens from a thumbnail once the island loads.
 

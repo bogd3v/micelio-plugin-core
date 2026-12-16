@@ -79,8 +79,16 @@ const OWNERS = {
     css: ['section:newsletter', '.myc-news'],
   },
   gallery: {
-    js: ['components/section/SectionGallery.vue', HEAD, MEDIA],
-    css: ['section:gallery'],
+    js: [
+      'components/section/SectionGallery.vue',
+      'components/section/SectionGallerySlider.vue',
+      HEAD,
+      MEDIA,
+      FIGURE_CREDIT,
+      FIGURES,
+      'helpers/gallery.ts',
+    ],
+    css: ['section:gallery', '.myc-slider', 'micelio-lightbox'],
   },
   scene: {
     js: ['components/section/SectionScene.vue', HEAD, MEDIA],
@@ -119,7 +127,7 @@ const OWNERS = {
 }
 
 // A heavy island takes its bytes from the measurement of its own budget (`scripts/perf/budgets.json`).
-const ISLAND_BUDGETS = { scene: 'scene', playground: 'playground' }
+const ISLAND_BUDGETS = { gallery: 'lightbox', scene: 'scene', playground: 'playground' }
 
 const { values } = parseArgs({
   options: {

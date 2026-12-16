@@ -286,7 +286,7 @@ describe('the block catalogue', () => {
         ])
       )
     ).toEqual({
-      gallery: { kind: 'media', loadKb: 2.6, alternative: ['items'] },
+      gallery: { kind: 'media', loadKb: 1.5, alternative: ['items'] },
       scene: { kind: '3d', loadKb: 151.3, alternative: ['poster', 'alt'] },
       playground: { kind: 'runtime', loadKb: 406.7, alternative: ['expectedOutput'] },
     })
@@ -410,13 +410,13 @@ describe('the gallery block', () => {
     const gallery = blockOf('gallery')
     expect(gallery.cost).toEqual({
       css: 1970,
-      js: 3866,
+      js: 3888,
       island: {
         id: 'lightbox',
         budget: 'lightbox',
-        js: 2615,
+        js: 1567,
         kind: 'media',
-        loadKb: 2.6,
+        loadKb: 1.5,
         alternative: ['items'],
       },
     })
@@ -577,7 +577,16 @@ describe('the cost of a block', () => {
   })
 
   it('the measured blocks declare the CSS and JavaScript of their row in docs/performance.md', () => {
-    const measured = ['hero', 'media-showcase', 'cta', 'pricing', 'post-list', 'code', 'newsletter']
+    const measured = [
+      'hero',
+      'media-showcase',
+      'cta',
+      'pricing',
+      'post-list',
+      'code',
+      'newsletter',
+      'gallery',
+    ]
     expect(
       Object.fromEntries(
         measured.map((id) => [id, [blockOf(id).cost.css, blockOf(id).cost.js]] as const)
@@ -590,6 +599,7 @@ describe('the cost of a block', () => {
       'post-list': [375, 790],
       code: [1240, 867],
       newsletter: [814, 1593],
+      gallery: [1970, 3888],
     })
   })
 
