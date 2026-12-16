@@ -156,6 +156,17 @@ and the page shows the same words with **Go to the block**, which selects the bl
 (a block that was refused is not stored, so the button works in this page, not in a new tab).
 The page does not try the same content again: change something, or press **Save**.
 
+If you leave while the page holds changes that are not saved, the builder asks first.
+A link of the admin, `⌘⇧←` and the browser's Back open a dialog with **Stay** and **Leave without saving**, which says why the page is not saved:
+
+- the last changes are being saved: the dialog closes and the page leaves by itself once they are;
+- a required field is empty;
+- the server refused the save, in the server's own words;
+- someone else saved the page and you have not chosen a version.
+
+On a reload, on closing the tab and on leaving the admin the browser asks in its own words.
+A page with nothing unsaved never asks.
+
 ### Two people on one page
 
 Each save tells the server which version of the page it was made over, and the server refuses it

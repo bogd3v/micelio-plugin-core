@@ -201,6 +201,11 @@ The builder page (issue #49, [the guide](../guide/builder.md)) is `pages/Builder
   search and the recent blocks), `useRenderedBlocks.ts` (the blocks the frame shows, with the render
   mode of each island), `useWantedBlock.ts` (selects the block the address names) and `useNow.ts`
   (the clock of the saved time).
+- `hooks/useLeaveGuard.ts` asks before an editor with unsaved changes is left: `beforeunload` for a
+  reload, closing the tab and leaving the admin, and `useBlocker` of `react-router-dom` for a
+  navigation inside the admin, which goes on by itself once the page is no longer dirty.
+  `components/builder/LeaveDialog.tsx` is the dialog of that navigation. `BuilderPage` and
+  `TemplateBuilderPage` use both, each with its own title and reason.
 - `shortcuts.ts` (in `admin/src/`) is pure: the table of actions with their keys and scopes, and
   `matchShortcut`, which holds the rules (nothing fires in a field but save, undo and `Esc`; no
   key without a modifier in the preview). The regions the rules read are marked in the markup

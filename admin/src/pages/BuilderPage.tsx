@@ -9,6 +9,7 @@ import { BuilderHeader } from '../components/builder/BuilderHeader'
 import { BuilderNotices } from '../components/builder/BuilderNotices'
 import { BuilderPreview } from '../components/builder/BuilderPreview'
 import { BuilderSidebar } from '../components/builder/BuilderSidebar'
+import { LeaveDialog } from '../components/builder/LeaveDialog'
 import { BUILDER_COLUMNS_PX, Columns, Shell, Toast } from '../components/builder/layout'
 import { Motion } from '../components/builder/Motion'
 import { PageDialogs } from '../components/builder/PageDialogs'
@@ -19,6 +20,7 @@ import { ShortcutSheet } from '../components/builder/ShortcutSheet'
 import type { PreviewFrameHandle } from '../components/PreviewFrame'
 import { useBuilderContent } from '../hooks/useBuilderContent'
 import { useBuilderEdits } from '../hooks/useBuilderEdits'
+import { useLeaveGuard } from '../hooks/useLeaveGuard'
 import { useNow } from '../hooks/useNow'
 import { useRefusalNotice } from '../hooks/useRefusalNotice'
 import { useRenderedBlocks } from '../hooks/useRenderedBlocks'
@@ -201,6 +203,8 @@ function Builder() {
     },
   })
 
+  const leaving = useLeaveGuard(state.isDirty)
+
   const { carrying } = useBuilderShortcuts({
     blocks,
     selection,
@@ -222,35 +226,39 @@ function Builder() {
     focusSearch: () => searchInput.current?.focus(),
   })
 
-  if (state.resource.kind === 'error') {
+  const leaveDialog = leaving.isAsking ? (
+    <LeaveDialog
+      title={t('leave.page.title')}
+      reason={
+        state.status === 'conflict'
+          ? t('leave.page.conflict')
+          : state.status === 'incomplete'
+            ? t('leave.page.incomplete')
+            : state.status === 'failed'
+              ? state.refusal?.detail || t('builder.refusal.failed')
+              : t('leave.page.saving')
+      }
+      onStay={leaving.stay}
+      onLeave={leaving.leave}
+    />
+  ) : null
+
+  const problem =
+    state.resource.kind === 'error'
+      ? t(state.resource.status === 404 ? 'preview.error.missing' : 'preview.error.entry')
+      : doc && !doc.site
+        ? t('builder.error.site')
+        : catalogueResource.kind === 'error'
+          ? t(`builder.error.${catalogueResource.reason}`)
+          : undefined
+  if (problem) {
     return (
       <Page.Main>
         <Page.Title>{t('builder.title')}</Page.Title>
         <Box padding={6}>
-          <Typography role="alert">
-            {t(state.resource.status === 404 ? 'preview.error.missing' : 'preview.error.entry')}
-          </Typography>
+          <Typography role="alert">{problem}</Typography>
         </Box>
-      </Page.Main>
-    )
-  }
-  if (doc && !doc.site) {
-    return (
-      <Page.Main>
-        <Page.Title>{t('builder.title')}</Page.Title>
-        <Box padding={6}>
-          <Typography role="alert">{t('builder.error.site')}</Typography>
-        </Box>
-      </Page.Main>
-    )
-  }
-  if (catalogueResource.kind === 'error') {
-    return (
-      <Page.Main>
-        <Page.Title>{t('builder.title')}</Page.Title>
-        <Box padding={6}>
-          <Typography role="alert">{t(`builder.error.${catalogueResource.reason}`)}</Typography>
-        </Box>
+        {leaveDialog}
       </Page.Main>
     )
   }
@@ -415,6 +423,7 @@ function Builder() {
             )}
           </Columns>
         </Shell>
+        {leaveDialog}
         {isSheetOpen ? <ShortcutSheet onClose={() => setIsSheetOpen(false)} /> : null}
         <PageDialogs
           uid={uid}

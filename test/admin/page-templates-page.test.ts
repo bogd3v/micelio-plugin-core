@@ -295,6 +295,41 @@ describe('page templates page and Template tab', () => {
     await page.getByText('Prose: now fixed').waitFor()
   })
 
+  it('asks before leaving a template with unsaved changes, by the arrow and by a reload', async () => {
+    const template = await newTemplate('Unsaved')
+    const page = await open(`${base}/admin/plugins/micelio/templates/${template.id}/edit`)
+    await page.getByRole('heading', { name: 'Unsaved' }).waitFor()
+    const url = page.url()
+    await page
+      .getByRole('region', { name: /Page blocks/ })
+      .locator('[data-block-key]')
+      .nth(1)
+      .click()
+    const fixed = page.getByLabel('Fixed: editors of a page cannot remove or move it')
+    await fixed.check()
+
+    const asked = page.waitForEvent('dialog', { timeout: 10_000 })
+    await page.evaluate('setTimeout(() => location.reload())')
+    const question = await asked
+    expect(question.type()).toBe('beforeunload')
+    await question.dismiss()
+    expect(page.url()).toBe(url)
+
+    const arrow = page.getByRole('link', { name: 'Back to the page templates' })
+    await arrow.click()
+    const dialog = page.getByRole('alertdialog')
+    await dialog.getByText('The template has changes that are not saved.').waitFor()
+    expect(page.url()).toBe(url)
+    await dialog.getByRole('button', { name: 'Stay' }).click()
+    await dialog.waitFor({ state: 'detached' })
+    expect(page.url()).toBe(url)
+    await expect(fixed.isChecked()).resolves.toBe(true)
+
+    await arrow.click()
+    await dialog.getByRole('button', { name: 'Leave without saving' }).click()
+    await page.waitForURL(/\/plugins\/micelio\/templates$/)
+  })
+
   it('counts in the template editor’s search box only the blocks its palette lists', async () => {
     const template = await newTemplate('Counted')
     const page = await open(`${base}/admin/plugins/micelio/templates/${template.id}/edit`)
