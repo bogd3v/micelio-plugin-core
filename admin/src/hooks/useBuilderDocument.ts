@@ -509,13 +509,23 @@ export function useBuilderDocument(
       // Overwriting theirs is the editor's choice: adopt their `updatedAt` and save.
       void (async () => {
         try {
-          const theirs = (await read()).data
+          const answer = await read()
+          const theirs = answer.data
           knownRef.current = text(theirs.updatedAt)
           // Their save may have removed blocks this session still holds by id: Strapi refuses a
           // save that names a component the document no longer has, so those go in as new ones.
           const held = readBlocks(theirs[ZONE])
           storedRef.current = storedIds(held)
           heldRef.current = held
+          // The locks are theirs from now on. Marks and rows come from this one answer, as in
+          // `adopt`: a mark is read against the blocks of the save that wrote it.
+          const { fixed } = toDocument(answer, documentId)
+          const rows = held.map(({ component, id }) => withoutUndefined({ component, id }))
+          setResource((now) =>
+            now.kind === 'ready'
+              ? { kind: 'ready', document: { ...now.document, fixed, held: rows } }
+              : now
+          )
           // The same holds for an item of a block both sessions hold: theirs may have removed it.
           const mine = cleanedForCms(blocksRef.current)
           blocksRef.current = mine

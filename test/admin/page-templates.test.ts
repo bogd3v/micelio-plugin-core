@@ -450,6 +450,93 @@ describe('page templates in the admin', () => {
     await expect(locked.getAttribute('data-block-key')).resolves.toBe(fixedKey)
   })
 
+  it('takes the locks of the other session after Keep my version', async () => {
+    const source = await newGuide()
+    const template = await service().save({
+      site: { documentId: siteDocumentId, slug: 'default' },
+      uid: GUIDE_UID,
+      documentId: source,
+      locale: 'en',
+      name: 'Fixed prose',
+      scope: 'site',
+      blocks: [
+        { content: 'clear', fixed: false },
+        { content: 'clear', fixed: true },
+      ],
+    })
+    const { documentId } = await service().createPage(template.id, {
+      uid: GUIDE_UID,
+      site: { documentId: siteDocumentId, slug: 'default' },
+      locale: 'en',
+      title: 'A page with a fixed block',
+    })
+    const stored = async () =>
+      (await guides().findOne({
+        documentId,
+        locale: 'en',
+        status: 'draft',
+        populate: ['sections'],
+      } as never)) as unknown as {
+        sections: { id: number; __component: string; title?: string }[]
+        templateFixed: unknown
+      }
+    const save = (sections: object[]) =>
+      guides().update({ documentId, locale: 'en', data: { sections } as never })
+    const { sections } = await stored()
+    const [grid, prose] = [elementAt(sections, 0), elementAt(sections, 1)]
+    const gridWith = (id: number, title: string) => ({
+      __component: grid.__component,
+      id,
+      title,
+      items: [{ title: 'Fast', text: 'Static first.' }],
+    })
+    await save([
+      gridWith(grid.id, 'Why Micelio'),
+      { __component: prose.__component, id: prose.id, body: 'Open source, in plain words.' },
+    ])
+
+    const page = await open(`${base}/admin/plugins/micelio/builder/${GUIDE_UID}/${documentId}`)
+    const rows = page.getByRole('region', { name: /Page blocks/ }).locator('[data-block-key]')
+    const locked = rows.filter({ hasText: 'fixed' })
+    await eventually(() => locked.count()).toBe(1)
+    const fixedKey = await rows.nth(1).getAttribute('data-block-key')
+    await expect(locked.getAttribute('data-block-key')).resolves.toBe(fixedKey)
+    // Gone with a reload: what follows must happen in this load of the page.
+    await page.evaluate(() => Object.assign(globalThis, { sameLoad: true }))
+    await rows.nth(0).click()
+    const notice = page.getByText('This page was saved somewhere else')
+
+    async function keepMine(title: string): Promise<void> {
+      await page.getByLabel('Title').fill(title)
+      await notice.waitFor()
+      await page.getByRole('button', { name: 'Keep my version' }).click()
+      await eventually(async () => elementAt((await stored()).sections, 0).title).toBe(title)
+      await notice.waitFor({ state: 'hidden' })
+      await eventually(() => page.getByTestId('save-status').textContent()).toContain('Saved')
+    }
+
+    // The other session keeps the template and puts a Prose before the fixed one: the mark moves
+    // to the second Prose, so it names the original block only against the blocks of that answer.
+    const current = await stored()
+    await save([
+      gridWith(elementAt(current.sections, 0).id, 'Why Micelio'),
+      { __component: 'shared.rich-text', body: 'Theirs.' },
+      { __component: prose.__component, id: elementAt(current.sections, 1).id },
+    ])
+    expect((await stored()).templateFixed).toEqual([{ block: 'prose', nth: 2 }])
+    await keepMine('Mine')
+    await eventually(() => locked.count()).toBe(1)
+    await expect(locked.getAttribute('data-block-key')).resolves.toBe(fixedKey)
+
+    // The other session detaches the page and saves it.
+    await service().detach({ uid: GUIDE_UID, documentId, locale: 'en' })
+    expect((await stored()).templateFixed).toEqual([])
+    await keepMine('Mine again')
+    await eventually(() => locked.count()).toBe(0)
+    await expect(rows.nth(1).getAttribute('data-block-key')).resolves.toBe(fixedKey)
+    expect(await page.evaluate(() => 'sameLoad' in globalThis)).toBe(true)
+  })
+
   it('offers the gallery from the create view of a page type with page settings', async () => {
     const page = await open(`${base}/admin/content-manager/collection-types/${GUIDE_UID}/create`)
     await page.getByRole('heading', { name: 'Create an entry' }).waitFor()
