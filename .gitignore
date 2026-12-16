@@ -5,6 +5,8 @@ coverage/
 .env
 .tmp/
 *.tgz
+# What the landing journey of `npm run test:admin` records (docs/guide/landing-journey.md)
+test-results/
 # What Strapi creates in the test app when it boots
 test/strapi/app/public/
 test/strapi/app/database/

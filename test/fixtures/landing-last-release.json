@@ -1,0 +1,46 @@
+{
+  "release": "0.7.0",
+  "title": "Stored by the last release",
+  "slug": "stored-by-the-last-release",
+  "sections": [
+    {
+      "__component": "section.hero",
+      "variant": "centered",
+      "title": "A garden for the street",
+      "text": "Neighbours grow food together.",
+      "primaryLink": null,
+      "secondaryLink": null,
+      "media": null,
+      "background": null
+    },
+    {
+      "__component": "section.feature-grid",
+      "blockId": "6c1a5e62-1380-4785-9279-6d641edb977c",
+      "title": "What we share",
+      "columns": "3",
+      "density": "comfortable",
+      "width": "prose",
+      "items": [
+        {
+          "itemId": "81c465b3-5339-4c5e-bde4-9fee4fb6281c",
+          "title": "Seeds",
+          "text": null,
+          "icon": null
+        },
+        {
+          "itemId": "ca1eee59-7156-4cd7-8656-c3b71de838b7",
+          "title": "Tools",
+          "text": "On loan for a week.",
+          "icon": null
+        }
+      ]
+    },
+    {
+      "__component": "section.cta",
+      "title": "Come on Saturday",
+      "text": null,
+      "primaryLink": { "label": "Write to us", "url": "https://example.com/join" },
+      "secondaryLink": null
+    }
+  ]
+}
