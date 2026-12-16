@@ -251,7 +251,7 @@ The commands of the first measurement, from a checkout of `micelio` at `v0.4.0` 
 
 ```bash
 npm ci
-echo 'sourcemap.client=true' >> .nuxtrc  # client source maps; the output is otherwise the same
+printf '\nsourcemap.client=true\n' >> .nuxtrc  # client source maps; the output is otherwise the same. It starts with a line break: .nuxtrc may end without one
 NUXT_PUBLIC_THEME=bogota npx nuxt build
 NUXT_PUBLIC_THEME=bogota node scripts/perf/measure.mjs --serve --pages , --theme bogota --out islands-bogota.json
 cp -r .output/public ../build-bogota      # then the same with starter
