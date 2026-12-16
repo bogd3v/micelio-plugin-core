@@ -393,7 +393,10 @@ function Builder() {
                 {...withoutUndefined({ island: islandOf(selectedEntry) })}
                 samples={samples}
                 isFixed={lockedKeys.has(selectedBlock.key)}
-                {...withoutUndefined({ site: doc?.site })}
+                {...withoutUndefined({
+                  site: doc?.site,
+                  related: doc?.siteId ? { site: doc.siteId, locale: doc.locale } : undefined,
+                })}
                 run={{
                   phase: playgroundRun.phaseOf(selectedBlock.key),
                   canRun: playgroundRun.canRun,

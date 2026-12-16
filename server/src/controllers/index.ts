@@ -6,6 +6,7 @@ import about from './about'
 import blocks from './blocks'
 import blockSettings from './block-settings'
 import budget from './budget'
+import entries from './entries'
 import pageTemplates from './page-templates'
 import preview from './preview'
 import redirects from './redirects'
@@ -35,5 +36,6 @@ export default {
   transfers,
   about,
   icons,
+  entries,
   themes,
 }

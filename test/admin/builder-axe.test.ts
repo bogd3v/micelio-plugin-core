@@ -181,4 +181,63 @@ describe('the builder is accessible', () => {
     }
     expect(found).toEqual({})
   })
+
+  it('axe finds 0 violations with the relation select open and the Markdown toolbar shown', async () => {
+    const found: Record<string, unknown[]> = {}
+    const site = (
+      (await session.strapi.documents('plugin::micelio.site').findFirst()) as {
+        documentId: string
+      }
+    ).documentId
+    await session.strapi.documents('plugin::micelio.category').create({
+      locale: 'en',
+      data: { name: 'News', site } as never,
+    })
+    for (const theme of ['light', 'dark'] as const) {
+      const check = async (state: string, page: Page) => {
+        const violations = await violationsOf(page)
+        if (violations.length > 0) found[`${theme}: ${state}`] = violations
+      }
+      const documentId = await session.seed(
+        'api::page.page',
+        [
+          { __component: 'shared.rich-text', body: 'Text' },
+          { __component: 'section.post-list', title: 'Latest', variant: 'cards', count: 3 },
+          {
+            __component: 'section.faq',
+            title: 'Questions',
+            variant: 'list',
+            items: [{ question: 'Why?', answer: 'Because.' }],
+          },
+        ],
+        `Relations ${theme}`,
+        { slug: `relations-${theme}` }
+      )
+      const page = await session.open(
+        'api::page.page',
+        documentId,
+        theme === 'dark' ? { theme } : {}
+      )
+      const list = page.getByRole('region', { name: /Page blocks/ }).locator('[data-block-key]')
+      await list.first().click()
+      await page.getByRole('toolbar', { name: 'Markdown formatting' }).waitFor()
+      await check('Markdown toolbar of a block', page)
+      await page.getByRole('toolbar').getByRole('button', { name: 'Link' }).click()
+      await page.getByRole('dialog', { name: 'Insert a link' }).waitFor()
+      await check('link dialog', page)
+      await page.keyboard.press('Escape')
+      await page.getByRole('dialog').waitFor({ state: 'detached' })
+      await list.nth(2).click()
+      await page.getByRole('button', { name: 'Item 1' }).click()
+      await page.getByTestId('markdown-item-hint').waitFor()
+      await check('Markdown toolbar of an item', page)
+      await list.nth(1).click()
+      const select = page.getByRole('combobox', { name: 'Category' })
+      await select.focus()
+      await page.keyboard.press('Enter')
+      await page.getByRole('option', { name: 'News', exact: true }).waitFor()
+      await check('relation select open', page)
+    }
+    expect(found).toEqual({})
+  })
 })

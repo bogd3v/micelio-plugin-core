@@ -11,6 +11,7 @@ import { fieldLabel, labelStyle } from './fieldStyle'
 import { MediaInputs } from './MediaInputs'
 import { ChevronRightIcon, DownIcon, DuplicateIcon, TrashIcon, UpIcon } from './icons'
 import { IconInputs } from './IconInputs'
+import { RelationInputs } from './RelationInputs'
 import { IslandBadge } from './IslandBadge'
 import { IslandCost } from './IslandCost'
 import { RunHere } from './RunHere'
@@ -116,6 +117,11 @@ interface BlockPanelProps {
   /** The slug of the page's site: the icon picker shows the glyphs that site resolves. */
   site?: string
   /**
+   * The page's site, by `documentId`, and its locale: the relation selects list that site's entries
+   * in that locale. Without it (the template editor) the panel shows no relation.
+   */
+  related?: { site: string; locale: string | null }
+  /**
    * The run of a Playground block in the preview: where it stands, and how to start one. A page
    * with no frame (the template editor) passes `canRun: false`.
    */
@@ -140,9 +146,11 @@ interface BlockPanelProps {
  * vocabulary, its text fields, its items one level down, and what it adds to the page.
  *
  * @remarks
- * It edits what the host's component stores and nothing it cannot show as text, as a choice or as
- * files (`MediaInputs`) or as an icon (`IconInputs`, the picker): relations stay in the Content Manager's form. A required field that is empty is
- * marked, and the save still goes through (a draft may be incomplete; review and publish check).
+ * It edits what the host's component stores and nothing it cannot show as text (a `richtext` with
+ * its Markdown toolbar, `MarkdownInput`), as a choice, as files (`MediaInputs`), as an icon
+ * (`IconInputs`, the picker) or as an entry of the page's site (`RelationInputs`). A required
+ * field that is empty is marked, and the save still goes through (a draft may be incomplete;
+ * review and publish check).
  */
 export function BlockPanel(props: BlockPanelProps) {
   const { colors } = useTheme()
@@ -251,6 +259,7 @@ export function BlockPanel(props: BlockPanelProps) {
               idPrefix={`${id}-item`}
               isReadOnly={props.isReadOnly}
               missing={missing}
+              isItem
               {...withoutUndefined({ samples: props.samples })}
               onChange={(name, value) => props.onSetItem(item.field, item.index, { [name]: value })}
             />
@@ -274,6 +283,22 @@ export function BlockPanel(props: BlockPanelProps) {
               missing={missing}
               onChange={(name, value) => props.onSetItem(item.field, item.index, { [name]: value })}
             />
+            {props.related && currentFields.relations ? (
+              <RelationInputs
+                fields={currentFields.relations}
+                values={current ?? {}}
+                scope={{
+                  ...props.related,
+                  component: fields.items.find(({ name }) => name === item.field)?.component ?? '',
+                  id: typeof current?.id === 'number' ? current.id : undefined,
+                }}
+                idPrefix={`${id}-item`}
+                isReadOnly={props.isReadOnly}
+                onChange={(name, value) =>
+                  props.onSetItem(item.field, item.index, { [name]: value })
+                }
+              />
+            ) : null}
           </>
         ) : (
           <>
@@ -312,7 +337,11 @@ export function BlockPanel(props: BlockPanelProps) {
                 </Typography>
               </>
             ) : null}
-            {fields.text.length > 0 || fields.items.length > 0 || fields.media || fields.icons ? (
+            {fields.text.length > 0 ||
+            fields.items.length > 0 ||
+            fields.media ||
+            fields.icons ||
+            (props.related && fields.relations) ? (
               <Heading>{t('builder.panel.content')}</Heading>
             ) : null}
             <TextInputs
@@ -348,6 +377,16 @@ export function BlockPanel(props: BlockPanelProps) {
               missing={missing}
               onChange={(name, value) => props.onSetFields({ [name]: value })}
             />
+            {props.related && fields.relations ? (
+              <RelationInputs
+                fields={fields.relations}
+                values={block.fields}
+                scope={{ ...props.related, component: block.component, id: block.id }}
+                idPrefix={`${id}-field`}
+                isReadOnly={props.isReadOnly}
+                onChange={(name, value) => props.onSetFields({ [name]: value })}
+              />
+            ) : null}
             {fields.items.map((group) => {
               const list = itemsOf(block.fields, group.name)
               // A list can be an island's static alternative too (a gallery's `items`).

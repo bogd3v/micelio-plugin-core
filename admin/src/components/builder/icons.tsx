@@ -123,3 +123,32 @@ export const CloseIcon = () => (
     <path d="m4 4 8 8M12 4l-8 8" />
   </Icon>
 )
+export const BoldIcon = () => (
+  <Icon>
+    <path d="M4.5 3h4.2a2.4 2.4 0 0 1 0 4.8H4.5zM4.5 7.8h5a2.6 2.6 0 0 1 0 5.2h-5z" />
+  </Icon>
+)
+export const ItalicIcon = () => (
+  <Icon>
+    <path d="M7 3h5M4 13h5M10 3 6 13" />
+  </Icon>
+)
+export const LinkIcon = () => (
+  <Icon>
+    <path d="M6.7 9.3a2.4 2.4 0 0 0 3.4 0l2.4-2.4a2.4 2.4 0 0 0-3.4-3.4l-.7.7M9.3 6.7a2.4 2.4 0 0 0-3.4 0L3.5 9.1a2.4 2.4 0 0 0 3.4 3.4l.7-.7" />
+  </Icon>
+)
+/** A heading mark: `H` and its level. */
+export const HeadingIcon = ({ level }: { level: 2 | 3 }) => (
+  <Icon>
+    <path d="M2.5 3.5v9M8 3.5v9M2.5 8H8" />
+    <text x="10" y="13" fontSize="7" fontWeight="700" fill="currentColor" stroke="none">
+      {level}
+    </text>
+  </Icon>
+)
+export const CodeIcon = () => (
+  <Icon>
+    <path d="m5.5 4.5-3.5 3.5 3.5 3.5M10.5 4.5 14 8l-3.5 3.5" />
+  </Icon>
+)

@@ -1,29 +1,9 @@
-import styled, { useTheme } from 'styled-components'
+import { useTheme } from 'styled-components'
 
 import { useMessages } from '../../messages'
 import type { TextField } from '../../utils/builder/fields'
-import { fieldLabel, Input, labelStyle } from './fieldStyle'
-
-const Textarea = styled.textarea`
-  width: 100%;
-  min-height: 96px;
-  box-sizing: border-box;
-  padding: 10px 12px;
-  font: inherit;
-  font-size: 14px;
-  color: ${({ theme }) => theme.colors.neutral800};
-  background: ${({ theme }) => theme.colors.neutral0};
-  border: 1px solid ${({ theme }) => theme.colors.neutral200};
-  border-radius: 4px;
-  resize: vertical;
-  &[aria-invalid='true'] {
-    border-color: ${({ theme }) => theme.colors.danger600};
-  }
-  &[data-sample='true'] {
-    color: ${({ theme }) => theme.colors.neutral500};
-    font-style: italic;
-  }
-`
+import { fieldLabel, Input, labelStyle, Textarea } from './fieldStyle'
+import { MarkdownInput } from './MarkdownInput'
 
 /** The text fields of a block or an item, each marked when it is missing or holds a sample text. */
 export function TextInputs(props: {
@@ -37,6 +17,8 @@ export function TextInputs(props: {
   alternative?: readonly string[]
   /** The sample texts of the page's template that the editor has not replaced: shown greyed. */
   samples?: ReadonlySet<string>
+  /** The fields of an item: a Markdown field offers no headings and no code. */
+  isItem?: boolean
 }) {
   const { colors } = useTheme()
   const { t } = useMessages()
@@ -73,7 +55,13 @@ export function TextInputs(props: {
               {fieldLabel(field.name, t)}
               {isRequired ? <span aria-hidden="true"> *</span> : null}
             </label>
-            {field.multiline ? (
+            {field.isMarkdown ? (
+              <MarkdownInput
+                {...common}
+                isItem={props.isItem === true}
+                onChange={(next) => props.onChange(field.name, next)}
+              />
+            ) : field.multiline ? (
               <Textarea
                 {...common}
                 onChange={(event) => props.onChange(field.name, event.target.value)}

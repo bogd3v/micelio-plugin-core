@@ -169,8 +169,13 @@ The builder page (issue #49, [the guide](../guide/builder.md)) is `pages/Builder
   button the panels share). The regions of the page are files too: `BuilderNotices` (a lost
   schedule, a conflict, a refused save), `BuilderSidebar` (the palette and the block list),
   `BuilderPreview` (the frame, or why there is none) and `PageDialogs` (the page settings drawer and
-  Save as template). `BlockPanel` shows its fields with `TextInputs`, `IconInputs` and
-  `MediaInputs`, and what an island costs the visitor with `IslandCost`. `MediaInputs` is the panel's media fields (#133): it opens
+  Save as template). `BlockPanel` shows its fields with `TextInputs` (a `richtext` field with
+  the Markdown toolbar of `MarkdownInput`, whose edits are `applyMarkdown` of
+  `utils/builder/markdown.ts`), `IconInputs`, `MediaInputs` and `RelationInputs` (#208: a
+  combobox of the entries `GET /micelio/entries` lists for the page's site and locale, read by
+  `hooks/useRelationEntries.ts`, with the stored entry from the Content Manager's relations route;
+  the value it writes is `relationChange` of `utils/builder/relations.ts`), and what an island
+  costs the visitor with `IslandCost`. `MediaInputs` is the panel's media fields (#133): it opens
   the Media Library dialog the upload plugin registers as `components['media-library']` (read with
   `useStrapiApp`, the admin's public API) and writes an image's alternative text to the file with
   `PUT /upload/files/:id`; it never uploads. `fieldStyle` holds what the panel's fields share
