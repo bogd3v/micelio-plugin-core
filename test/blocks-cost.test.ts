@@ -29,7 +29,13 @@ const gzip = (text: string) => gzipSync(text).length
 const dir = mkdtempSync(join(tmpdir(), 'blocks-cost-'))
 afterAll(() => rmSync(dir, { recursive: true, force: true }))
 
-function measure(): Record<string, { x: { css: number; js: number } }> {
+// The CSS of the build and the `scriptGzKb` of the lightbox budget: the first case's by default.
+const CSS = '.myc-code{a:b}.myc-code-line{c:d}.myc-codex{e:f}'
+
+function measure(
+  css = CSS,
+  lightboxKb = 1
+): Record<string, { x: { css: number; js: number; island?: number } }> {
   const nuxt = join(dir, '_nuxt')
   mkdirSync(nuxt, { recursive: true })
   writeFileSync(join(nuxt, 'a.js'), FILES.map(lineOf).join('\n'))
@@ -41,11 +47,17 @@ function measure(): Record<string, { x: { css: number; js: number } }> {
       mappings: encode(mappings),
     })
   )
-  writeFileSync(join(nuxt, 'a.css'), '.myc-code{a:b}.myc-code-line{c:d}.myc-codex{e:f}')
+  writeFileSync(join(nuxt, 'a.css'), css)
   const islands = join(dir, 'islands.json')
   writeFileSync(
     islands,
-    JSON.stringify({ islands: { scene: { scriptGzKb: 1 }, playground: { scriptGzKb: 1 } } })
+    JSON.stringify({
+      islands: {
+        scene: { scriptGzKb: 1 },
+        playground: { scriptGzKb: 1 },
+        lightbox: { scriptGzKb: lightboxKb },
+      },
+    })
   )
   const out = execFileSync(
     process.execPath,
@@ -75,6 +87,36 @@ describe('the measuring script of the block costs', () => {
     expect(entryOf(measured, 'code').x).toEqual({
       css: gzip('.myc-code{a:b}.myc-code-line{c:d}'),
       js: bytes(...CODE_FILES),
+    })
+  })
+
+  it('measures gallery with its slider, its figure credit, its helpers and the lightbox budget', () => {
+    const own = [
+      '[data-section=gallery] .a{a:b}',
+      '.myc-slider{c:d}',
+      '.myc-slider-dot{e:f}',
+      'micelio-lightbox{g:h}',
+      'micelio-lightbox dialog{i:j}',
+    ]
+    // Not the gallery's: another section, a class that only starts like the slider's, and the
+    // classes every section shares.
+    const others = ['[data-section=hero]{k:l}', '.myc-sliderx{m:n}', '.myc-section{o:p}']
+    const measured = measure([...own, ...others].join(''), 1.53)
+    const bytes = (...files: string[]) => gzip(files.map(lineOf).join(''))
+
+    expect(entryOf(measured, 'gallery').x).toEqual({
+      css: gzip(own.join('')),
+      js: bytes(
+        'components/section/SectionGallery.vue',
+        'components/section/SectionGallerySlider.vue',
+        'components/section/SectionHead.vue',
+        'components/section/SectionMedia.vue',
+        'components/myc/MycFigureCredit.vue',
+        'helpers/figures.ts',
+        'helpers/gallery.ts'
+      ),
+      // The `scriptGzKb` of the `lightbox` budget, in bytes: 1.53 KB is 1567 B.
+      island: 1567,
     })
   })
 })

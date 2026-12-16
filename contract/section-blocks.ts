@@ -279,18 +279,21 @@ export const SECTION_BLOCKS: readonly Block[] = [
       variant: variant('grid', 'masonry', 'slider'),
       ...presentation('gallery', 'both', 'width', 'density', 'align', 'tone'),
     },
-    // Not measured yet (the renderer is micelio's third pull request of micelio-cms#446): one renderer
-    // draws both layouts, so the CSS and JS of the old `gallery` and `slider` added, and the lightbox
-    // the JS of `slider`, which also shows one image at a time with its caption. `docs/blocks.md`, "Gallery".
+    // Measured: the History row of 2026-12-09 of `docs/performance.md` of micelio (micelio-cms#446,
+    // measured again on 2026-12-10): JS 3884 (`bogota`) and 3888 (`starter`), the larger declared;
+    // the island is the `lightbox` budget's 1567 B. The CSS stays the estimate of the old `gallery`
+    // and `slider` added (425 + 1545): the row's 1413 is the core's rules alone, the same in both
+    // themes, not the quantity of the first measure, as `hero`, `cta` and `pricing` keep theirs.
+    // `docs/blocks.md`, "Gallery" and "Measured again since".
     cost: {
       css: 425 + 1545,
-      js: 1251 + 2615,
+      js: 3888,
       island: {
         id: 'lightbox',
         budget: 'lightbox',
-        js: 2615,
+        js: 1567,
         kind: 'media',
-        loadKb: 2.6,
+        loadKb: 1.5,
         alternative: ['items'],
       },
     },
