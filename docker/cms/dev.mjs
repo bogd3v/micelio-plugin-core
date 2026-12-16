@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { forward } from './forward.mjs'
+import { forward, ownPortForward } from './forward.mjs'
 
 const PLUGIN = '/plugin'
 const DIST = join(PLUGIN, 'dist')
@@ -124,6 +124,11 @@ function writeComponents() {
 if (process.env.FRONTEND_FORWARD && process.env.FRONTEND_ORIGIN) {
   forward(Number(new URL(process.env.FRONTEND_ORIGIN).port), process.env.FRONTEND_FORWARD)
 }
+
+// The seed stores its media on `CMS_PUBLIC_URL`, the host's port, and an export fetches them from this
+// server, where the CMS listens on `PORT`. With another `CMS_PORT` the two differ: a forward joins them.
+const ownPort = ownPortForward(process.env)
+if (ownPort) forward(ownPort.listenPort, ownPort.target)
 
 const watcher = spawn('npm', ['run', 'dev'], { cwd: PLUGIN, stdio: 'inherit' })
 await waitForFirstBuild()
