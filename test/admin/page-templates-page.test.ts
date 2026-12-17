@@ -19,6 +19,7 @@ import {
 import { elementAt } from '../element'
 import type { AdminApiTokens, AdminRoles, AdminUsers } from './admin-services'
 import type { PageElement } from './page-dom'
+import { openEveryCategory } from './palette-open'
 
 // An editorial page with sections made with `withPageSettings` (test/strapi/app/src/api/guide/).
 const GUIDE_UID = 'api::guide.guide' as UID.ContentType
@@ -82,6 +83,7 @@ describe('page templates page and Template tab', () => {
       bypassCSP: true,
     })
     contexts.push(context)
+    await openEveryCategory(context)
     const page = await context.newPage()
     await page.goto(`${base}/admin/auth/login`)
     await page.locator('input[name="email"]').fill(email)

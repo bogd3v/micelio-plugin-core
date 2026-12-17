@@ -14,8 +14,8 @@ import { SECTION_BLOCKS } from './section-blocks'
 
 export { ISLAND_KINDS } from './islands'
 export { costBytes } from './cost'
-export { SITE_MODULES } from './block-types'
-export type { Block, BlockOption, SiteModule } from './block-types'
+export { BLOCK_CATEGORIES, SITE_MODULES } from './block-types'
+export type { Block, BlockCategory, BlockOption, SiteModule } from './block-types'
 
 /**
  * The block catalogue, read only: the blocks of ADR-0018, section 6 (`rich-text` left it for `prose`,
@@ -29,6 +29,9 @@ export const BLOCKS: readonly Block[] = [
     // own options, so it has none; in a group it is a member like any other block.
     id: 'reusable',
     group: 'section',
+    // The palette lists a reference under "Reusable on this site", never under its category (#201).
+    category: 'structure',
+    synonyms: ['shared', 'global', 'reutilizable', 'compartido'],
     schema: part('section.reusable', {
       blockId: BLOCK_ID,
       reusableBlock: relation('plugin::micelio.reusable-block'),

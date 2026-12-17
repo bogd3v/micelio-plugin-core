@@ -8,6 +8,7 @@ import { cleanupStrapi, setupStrapi } from '../strapi/harness'
 import { startPreviewSite, type PreviewSite } from '../strapi/preview-site'
 import type { AdminApiTokens, AdminRoles, AdminUsers } from './admin-services'
 import type { PageElement } from './page-dom'
+import { openEveryCategory } from './palette-open'
 
 // An editorial page with the scene and the playground, so the builder's zone accepts both islands.
 const SHOWCASE_UID = 'api::showcase.showcase'
@@ -61,6 +62,7 @@ describe('the islands in the builder', () => {
       bypassCSP: true,
     })
     contexts.push(context)
+    await openEveryCategory(context)
     if (options.theme) {
       await context.addInitScript(
         (theme) => localStorage.setItem('STRAPI_THEME', theme),

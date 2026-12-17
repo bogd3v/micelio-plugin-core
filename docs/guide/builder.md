@@ -34,7 +34,13 @@ The address is `/admin/plugins/micelio/builder/<content type>/<documentId>`.
   A block with a blue badge is an _island_: it loads a script when it is used and has a static
   alternative. The icon is its kind (3D, runtime, media, diagram or data); the badge on hover,
   in the panel and in the page says how it loads, _in view_ or _on click_, and what it weighs.
-  Type in the search box to find a block.
+  **Recently used** comes first, then one group per category (Structure, Writing, Media, Data,
+  Conversion, People) with the number of blocks in it: click a category, or press `→` and `←` on
+  it, to open or close it. The browser remembers which ones you left open; until you choose, only
+  the category of the block you inserted last is open. A category with no block allowed on this
+  page type is not shown.
+  Type in the search box to find a block, by its name or by another word for it, in English or
+  Spanish (_carousel_ or _carrusel_ finds Gallery): the results are one list.
   A block the site does not allow on this page type is dimmed and says so.
   A block that costs more than what the budget has left stays available,
   and says that publishing will be refused until the page fits.
@@ -129,7 +135,8 @@ what the page does not do.
   the block, `Esc` goes up one level (item, block, page), `⌘1` focuses the panel and `⌘2` the
   preview.
 - **Composing.** `/` goes to the search of the palette, `Enter` (on the page or on a row of the
-  list) too, and a row of the palette then inserts after the selection. `⌥↑` and `⌥↓` move the
+  list) too, and a row of the palette then inserts after the selection. In the palette `↓` and `↑`
+  move across its categories and rows, `→` opens a category and `←` closes it. `⌥↑` and `⌥↓` move the
   block. To drag with the keys, focus a row of **Page blocks** and press `Space` to pick it up,
   `↑` and `↓` to choose a gap and `Space` to drop it (`Esc` puts it down where it was).
   `⌘D` duplicates, `⌘⌫` removes, `⌘Z` undoes and `⇧⌘Z` redoes.

@@ -11,6 +11,7 @@ import { cleanupStrapi, setupStrapi } from '../strapi/harness'
 import { startPreviewSite, type PreviewSite } from '../strapi/preview-site'
 import type { AdminApiTokens, AdminUsers } from './admin-services'
 import type { PageElement } from './page-dom'
+import { openEveryCategory } from './palette-open'
 
 /** An editorial page made of sections, measured at publish. */
 export const LANDING_UID = 'api::landing.landing'
@@ -49,6 +50,8 @@ interface OpenOptions {
   viewport?: { width: number; height: number }
   /** The interface language of the admin who opens the page: Strapi's `preferedLanguage`. */
   language?: 'es'
+  /** Leaves the palette as a new browser has it, every category closed; else every one is open. */
+  isPaletteNew?: boolean
 }
 
 /**
@@ -110,6 +113,7 @@ export function useBuilderSession(): BuilderSession {
       bypassCSP: true,
     })
     contexts.push(context)
+    if (!options.isPaletteNew) await openEveryCategory(context)
     if (options.theme) {
       await context.addInitScript(
         (theme) => localStorage.setItem('STRAPI_THEME', theme),

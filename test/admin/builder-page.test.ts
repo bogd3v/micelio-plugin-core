@@ -20,6 +20,7 @@ import {
 } from './scroll-layout'
 import type { AdminApiTokens, AdminRoles, AdminUsers } from './admin-services'
 import type { PageElement } from './page-dom'
+import { openEveryCategory } from './palette-open'
 
 // An editorial page with sections, so the builder's zone accepts the blocks of the test app.
 const LANDING_UID = 'api::landing.landing'
@@ -115,6 +116,7 @@ describe('the builder page in the admin', () => {
       reducedMotion: options.reducedMotion ?? 'no-preference',
     })
     contexts.push(context)
+    await openEveryCategory(context)
     // Strapi keeps the theme the editor chose in this key.
     if (options.theme) {
       await context.addInitScript(
@@ -379,6 +381,9 @@ describe('the builder page in the admin', () => {
     try {
       const documentId = await newLanding([{ __component: 'shared.rich-text', body: 'One' }])
       const page = await open(builderPath(documentId))
+      // Its category, Conversion, has no other block on a landing, so it is not shown (#210): the
+      // search finds the row.
+      await page.getByLabel('Search blocks').fill('logo')
       const row = page.locator('[data-block="logo-cloud"]')
       await row.waitFor()
       expect(await row.getAttribute('aria-disabled')).toBe('true')

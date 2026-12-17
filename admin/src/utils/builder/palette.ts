@@ -1,3 +1,4 @@
+import { BLOCK_CATEGORIES, type BlockCategory } from '../../../../contract/blocks'
 import { costBytes } from '../../../../contract/cost'
 import type { IslandKind } from '../../../../contract/islands'
 
@@ -9,6 +10,10 @@ export interface CatalogueEntry {
   id: string
   /** Where the block lives: a page's sections, the article and About blocks, or both (`prose`). */
   group: 'section' | 'article' | 'both'
+  /** The palette's group the block is listed in, such as `writing`. */
+  category: BlockCategory
+  /** Other words, in English and Spanish, the search also matches; absent when it has none. */
+  synonyms?: readonly string[]
   /** The component that stores it, such as `section.feature-grid`. */
   component: string
   /** The presentation options the block exposes, as the site merges them. */
@@ -65,9 +70,14 @@ export interface PaletteRow {
 
 /** A group of rows, in the order the palette lists them. */
 export interface PaletteGroup {
-  /** `recent`, `results`, `section`, `article` or `overBudget`. */
-  id: 'recent' | 'results' | 'section' | 'article' | 'overBudget'
+  /** `recent`, `results`, `overBudget` or a category of the catalogue (`structure`, `writing`...). */
+  id: 'recent' | 'results' | 'overBudget' | BlockCategory
   rows: PaletteRow[]
+}
+
+/** Whether a group is a category of the catalogue: one the editor opens and closes. */
+export function isCategory(id: PaletteGroup['id']): id is BlockCategory {
+  return (BLOCK_CATEGORIES as readonly string[]).includes(id)
 }
 
 /**
@@ -116,10 +126,24 @@ export function stateOf(
   return leftKb !== undefined && costKbOf(entry) > leftKb ? 'overBudget' : 'ok'
 }
 
-/** Whether a search matches a row: the name or the `id` contains it, ignoring case. */
+/** A text to compare: lower case and without accents, so "acordeon" finds "acordeón". */
+function folded(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+}
+
+/**
+ * Whether a search matches a row: the name, the `id` or one of the block's synonyms contains it,
+ * ignoring case and accents.
+ */
 export function matches(row: PaletteRow, search: string): boolean {
-  const needle = search.trim().toLowerCase()
-  return needle === '' || row.name.toLowerCase().includes(needle) || row.entry.id.includes(needle)
+  const needle = folded(search.trim())
+  if (needle === '') return true
+  return [row.name, row.entry.id, ...(row.entry.synonyms ?? [])].some((text) =>
+    folded(text).includes(needle)
+  )
 }
 
 /** Splits a name around the first match of a search, so the match can be set in bold. */
@@ -148,8 +172,9 @@ export function listedRows(rows: PaletteRow[]): PaletteRow[] {
 
 /**
  * The groups of the palette: with a search, one group of results; without, the recently used
- * blocks and then the catalogue's own groups, "Sections" and "Shared", and last the blocks that
- * cost more than what is left on the page, apart from the rest. Only the rows of
+ * blocks, then one group per category of the catalogue in its order, and last the blocks that cost
+ * more than what is left on the page, apart from the rest. A category none of whose blocks is
+ * allowed on the page type is left out, and so is every empty group. Only the rows of
  * {@link listedRows} are in them.
  *
  * @param recent - The `id`s the editor inserted last, newest first.
@@ -160,14 +185,32 @@ export function groupRows(allRows: PaletteRow[], search: string, recent: string[
     return [{ id: 'results', rows: rows.filter((row) => matches(row, search)) }]
   const within = rows.filter((row) => row.state !== 'overBudget')
   const used = recent.flatMap((id) => within.filter((row) => row.entry.id === id))
+  const categories = BLOCK_CATEGORIES.map((category) => ({
+    id: category,
+    rows: within.filter((row) => row.entry.category === category),
+  })).filter((group) => group.rows.some((row) => row.state !== 'notAllowed'))
   const groups: PaletteGroup[] = [
     { id: 'recent', rows: used },
-    // A block of both zones (`prose`) is a page's section too, so it is listed with them.
-    { id: 'section', rows: within.filter((row) => row.entry.group !== 'article') },
-    { id: 'article', rows: within.filter((row) => row.entry.group === 'article') },
+    ...categories,
     { id: 'overBudget', rows: rows.filter((row) => row.state === 'overBudget') },
   ]
   return groups.filter((group) => group.rows.length > 0)
+}
+
+/**
+ * The categories that are open: the editor's own choice when the browser kept one, else only the
+ * category of the block inserted last (none when there is none).
+ *
+ * @param stored - What the browser kept, read as `unknown`: anything but a list of categories is
+ * nothing kept.
+ * @param lastCategory - The category of the block the editor inserted last.
+ */
+export function openCategories(
+  stored: unknown,
+  lastCategory: BlockCategory | undefined
+): BlockCategory[] {
+  if (Array.isArray(stored)) return BLOCK_CATEGORIES.filter((id) => stored.includes(id))
+  return lastCategory ? [lastCategory] : []
 }
 
 /** The ids with `id` first, without a repeat, at most `limit` of them. */

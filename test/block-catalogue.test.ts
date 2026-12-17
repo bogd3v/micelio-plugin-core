@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BLOCKS, type Block } from '../contract/blocks'
+import { BLOCK_CATEGORIES, BLOCKS, type Block } from '../contract/blocks'
 import {
   catalogueFingerprint,
   diffFingerprints,
@@ -32,6 +32,7 @@ describe('the fingerprint of the block catalogue', () => {
       },
       options: block.options,
       schema: block.schema,
+      category: block.category,
       group: block.group,
       id: block.id,
     }))
@@ -87,5 +88,45 @@ describe('the fingerprint of the block catalogue', () => {
     for (const value of [null, 'hash', ['a'], { hero: 1 }]) {
       expect(isCatalogueFingerprint(value)).toBe(false)
     }
+  })
+})
+
+describe('the categories of the block catalogue', () => {
+  it('every entry has one of the six categories', () => {
+    expect(BLOCK_CATEGORIES).toEqual([
+      'structure',
+      'writing',
+      'media',
+      'data',
+      'conversion',
+      'people',
+    ])
+    for (const block of BLOCKS) {
+      expect(BLOCK_CATEGORIES, block.id).toContain(block.category)
+    }
+    // Where the right column of the Palette by category artboard puts the current blocks.
+    const byCategory = Object.fromEntries(
+      BLOCK_CATEGORIES.map((category) => [
+        category,
+        BLOCKS.filter((block) => block.category === category).map((block) => block.id),
+      ])
+    )
+    expect(byCategory).toEqual({
+      structure: ['hero', 'feature-grid', 'media-showcase', 'reusable'],
+      writing: ['prose', 'quote', 'code', 'table'],
+      media: ['gallery', 'scene', 'media', 'playground'],
+      data: ['stats', 'post-list'],
+      conversion: ['logo-cloud', 'pricing', 'faq', 'cta', 'newsletter'],
+      people: ['testimonials'],
+    })
+  })
+
+  it('gives synonyms in lower case, with the examples of the artboard', () => {
+    for (const block of BLOCKS) {
+      for (const word of block.synonyms ?? []) expect(word, block.id).toBe(word.toLowerCase())
+    }
+    const synonymsOf = (id: string) => BLOCKS.find((block) => block.id === id)?.synonyms ?? []
+    expect(synonymsOf('gallery')).toEqual(expect.arrayContaining(['carousel', 'carrusel']))
+    expect(synonymsOf('faq')).toEqual(expect.arrayContaining(['accordion', 'acordeón']))
   })
 })

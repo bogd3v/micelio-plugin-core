@@ -36,7 +36,7 @@ export function BuilderSidebar(props: {
   const { carrying, isReadOnly, setIsSheetOpen } = props
   const { state, entryOf, fieldsFor, itemFieldsFor } = props.content
   const { blocks } = state
-  const { rows, groups, matched, search, setSearch } = props.palette
+  const { rows, groups, matched, search, setSearch, recent } = props.palette
   const { drag, setDrag, listGap, setListGap, endDrag, dropAtPosition } = props.edits
   const { insertEntry, afterSelection } = props.edits
   return (
@@ -55,6 +55,7 @@ export function BuilderSidebar(props: {
         onDragStart={(row) => setDrag({ kind: 'new', id: row.entry.id, name: row.name })}
         onDragEnd={endDrag}
         isReadOnly={isReadOnly}
+        lastInserted={recent[0]}
         onShowShortcuts={() => setIsSheetOpen(true)}
       />
       <BlockList

@@ -105,11 +105,11 @@ function summaryTable(): string {
       .filter(([name]) => name !== 'variant')
       .map(([name]) => `\`${name}\``)
       .join(', ')
-    return `| \`${block.id}\` | \`${block.schema.component}\` | ${variant} | ${options} | ${block.cost.css} | ${block.cost.js} | ${island} |`
+    return `| \`${block.id}\` | \`${block.schema.component}\` | \`${block.category}\` | ${variant} | ${options} | ${block.cost.css} | ${block.cost.js} | ${island} |`
   })
   return [
-    '| id | Component | `variant` (default first) | Other options | CSS (B gzip) | JS (B gzip) | Island |',
-    '| --- | --- | --- | --- | --- | --- | --- |',
+    '| id | Component | Category | `variant` (default first) | Other options | CSS (B gzip) | JS (B gzip) | Island |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- |',
     ...rows,
   ].join('\n')
 }
@@ -122,6 +122,7 @@ function blockSection(block: Block, attributes: Record<string, StrapiAttribute>)
   const island = block.cost.island
   const lines = [
     `- **Component:** \`${block.schema.component}\` (${GROUP_LABEL[block.group]})`,
+    `- **Category:** \`${block.category}\`${block.synonyms?.length ? `; the palette's search also finds it by ${block.synonyms.map((word) => `"${word}"`).join(', ')}` : ''}`,
     `- **Options:**${options.length ? '' : ' none'}`,
     ...options.map(
       ([name, option]) =>

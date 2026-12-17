@@ -331,6 +331,7 @@ function TemplateBuilder() {
                 onDragStart={(row) => setDrag({ kind: 'new', id: row.entry.id, name: row.name })}
                 onDragEnd={endDrag}
                 isReadOnly={isReadOnly}
+                lastInserted={recent[0]}
               />
               <BlockList
                 blocks={blocks.map((block) => ({

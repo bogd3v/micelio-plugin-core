@@ -43,6 +43,8 @@ export const ARTICLE_BLOCKS: readonly Block[] = [
   {
     id: 'prose',
     group: 'both',
+    category: 'writing',
+    synonyms: ['text', 'rich text', 'markdown', 'paragraph', 'texto', 'párrafo'],
     schema: part('shared.rich-text', {
       blockId: BLOCK_ID,
       body: richtext(),
@@ -56,6 +58,8 @@ export const ARTICLE_BLOCKS: readonly Block[] = [
   {
     id: 'quote',
     group: 'article',
+    category: 'writing',
+    synonyms: ['blockquote', 'citation', 'pull quote', 'cita'],
     schema: part('shared.quote', {
       blockId: BLOCK_ID,
       title: string(),
@@ -68,6 +72,8 @@ export const ARTICLE_BLOCKS: readonly Block[] = [
   {
     id: 'media',
     group: 'article',
+    category: 'media',
+    synonyms: ['image', 'video', 'file', 'figure', 'imagen', 'vídeo', 'archivo'],
     schema: part('shared.media', {
       blockId: BLOCK_ID,
       file: media(['images', 'files', 'videos']),
@@ -81,6 +87,15 @@ export const ARTICLE_BLOCKS: readonly Block[] = [
   {
     id: 'playground',
     group: 'article',
+    category: 'media',
+    synonyms: [
+      'code runner',
+      'sandbox',
+      'interactive',
+      'run code',
+      'ejecutar código',
+      'interactivo',
+    ],
     schema: part('shared.playground', {
       blockId: BLOCK_ID,
       runtime: enumeration(['python', 'sql', 'javascript'], { required: true }),
@@ -110,6 +125,8 @@ export const ARTICLE_BLOCKS: readonly Block[] = [
     // inside `code` (`codeHighlightInvalid`).
     id: 'code',
     group: 'both',
+    category: 'writing',
+    synonyms: ['snippet', 'source', 'syntax', 'código', 'fragmento'],
     schema: part('shared.code', {
       blockId: BLOCK_ID,
       code: text(),
@@ -131,6 +148,8 @@ export const ARTICLE_BLOCKS: readonly Block[] = [
     // none has a default. At save each row has one cell per column (`tableCellsInvalid`).
     id: 'table',
     group: 'both',
+    category: 'writing',
+    synonyms: ['spreadsheet', 'rows', 'columns', 'tabla', 'filas', 'columnas'],
     schema: part('shared.table', {
       blockId: BLOCK_ID,
       caption: text(),
