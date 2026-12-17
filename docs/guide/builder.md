@@ -55,7 +55,20 @@ The address is `/admin/plugins/micelio/builder/<content type>/<documentId>`.
   **Content** has the block's text fields and its items.
   Select an item to edit it: the panel shows where you are
   (_Feature grid › Item 2_), and `Esc` goes up one level.
+  A related entry (the category and the tag of a Post list) is chosen in a select of the entries
+  of the page's site in the page's language, each with its state when its type has one
+  (_draft_, _published_, _modified_), and **None** to clear it.
+  `Enter` opens the list, typing narrows it, `Enter` chooses, and `Esc` closes it and keeps the
+  value (it goes up one level only once the list is closed).
+  The builder writes the relation as the Content Manager's form does, so an entry chosen in one
+  shows in the other. The template editor offers no relation.
   Links are edited in the Content Manager's form.
+  A Markdown text (the body of a Prose block, a Media showcase's text, the answer of a FAQ item)
+  has a toolbar above it: **Bold**, **Italic** and **Link** wrap the selected text, or put the marks
+  in with the cursor between them; a link asks for its address, which starts with `https://`,
+  `mailto:` or `/` (a path of the site). A field of the block itself also has **Heading 2**,
+  **Heading 3** and **Code**; a field of an item does not, as the block owns its hierarchy. The
+  text stays Markdown, and typing the marks by hand works as before.
   An icon field shows a row with the glyph, its label and its name; select it to search the
   catalogue and pick one ([Picking an icon](icons.md)).
   A media field (a Gallery's images, an item's icon) shows each file with its thumbnail, name and

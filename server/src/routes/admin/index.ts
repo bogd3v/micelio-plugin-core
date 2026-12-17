@@ -33,6 +33,12 @@ export default (): Core.RouterInput => ({
     },
     {
       method: 'GET',
+      path: '/entries',
+      handler: 'entries.find',
+      config: { policies: ['admin::isAuthenticatedAdmin'] },
+    },
+    {
+      method: 'GET',
       path: '/block-settings/sites',
       handler: 'blockSettings.sites',
       config: { policies: ['admin::isAuthenticatedAdmin'] },

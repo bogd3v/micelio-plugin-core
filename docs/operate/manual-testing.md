@@ -144,6 +144,31 @@ Open the builder on "Open source, in plain words", as above, with two images at 
    gallery's order and press **Keep my version**: the images are still the ones you left.
 8. Turn on reduced motion and set the language to Español, and reload: the labels are in Spanish.
 
+### Try the relations and the Markdown toolbar of the builder
+
+Create two categories of the default site first: **Content Manager → Category → Create new
+entry**, a **Name** and the **Site** "Example Site", in English, twice ("News" and "Guides"), and
+one in Español ("Noticias").
+
+1. Open the builder on "Open source, in plain words" and add a **Post list** from the palette. The
+   panel shows **Category** and **Tag**, each reading _None_.
+2. Select **Category** and press `Enter`: the list shows _None_, "News" and "Guides", and not
+   "Noticias" (another locale) nor a category of another site. Type `gu`: only "Guides" is left.
+   Press `Enter` to choose it; about a second later the toolbar says _Saved_.
+3. Open the page in the Content Manager and expand the post list in **Sections**: its **Category**
+   is "Guides". Change it there to "News" and save, reload the builder and select the post list:
+   **Category** reads "News".
+4. Select **Category**, press `Enter`, move down with the arrows and press `Esc`: the list closes,
+   **Category** still reads "News", and the block stays selected. `Esc` again goes up one level.
+   Choose _None_: after the save the Content Manager shows no category.
+5. Select the text section (Prose). **Body** has a toolbar: bold, italic, link, heading 2, heading
+   3 and code, and "Markdown" at its right. Select a word and press bold: it becomes `**word**`.
+   Press link with a word selected: the dialog refuses `http://example.com` and takes
+   `https://example.com`, and the word becomes `[word](https://example.com)`. The frame shows the
+   bold word and the link after the save.
+6. Add a **FAQ**, add an item and open it: **Answer** has bold, italic and link only, and the hint
+   _Headings and code are not offered inside an item (the block owns its hierarchy)._
+
 ## Try the islands
 
 The seed adds a draft page, "Islands without their alternative": a text section, a Scene with no

@@ -25,6 +25,7 @@ import {
   type BuilderBlock,
 } from '../utils/builder/model'
 import { nameOf, pushRecent, type CatalogueEntry } from '../utils/builder/palette'
+import { isRelationChange } from '../utils/builder/relations'
 import type { BuilderState } from './useBuilderDocument'
 import type { BuilderCatalogue } from './useBuilderCatalogue'
 
@@ -225,8 +226,9 @@ export function useBuilderEdits(ctx: EditContext): BuilderEdits {
     lastText.current =
       isText && field ? { key: selectedBlock.key, field, at: Date.now() } : undefined
     edit(setFields(blocks, selectedBlock.key, values), isStep && !isSame)
-    // What is not text is a file (an option is a string too, and the panel offers nothing else).
-    if (isStep && typeof value !== 'string') say(t('builder.toast.files'))
+    // What is not text is a relation or a file (an option is a string too).
+    if (isStep && typeof value !== 'string')
+      say(t(isRelationChange(value) ? 'builder.toast.relation' : 'builder.toast.files'))
     const address = isText ? addressOf(selectedBlock.key) : undefined
     // `address` is set for a text field alone, whose value is a string.
     if (address && field && typeof value === 'string')
@@ -256,7 +258,8 @@ export function useBuilderEdits(ctx: EditContext): BuilderEdits {
         ? { key: selectedBlock.key, field: spot, at: Date.now() }
         : undefined
     edit(setFields(blocks, selectedBlock.key, { [field]: list }), isStep && !isSame)
-    if (isStep && typeof value !== 'string') say(t('builder.toast.files'))
+    if (isStep && typeof value !== 'string')
+      say(t(isRelationChange(value) ? 'builder.toast.relation' : 'builder.toast.files'))
     const address = addressOf(selectedBlock.key)
     const content = Object.fromEntries(
       Object.entries(values).filter(

@@ -78,6 +78,37 @@ describe('the fields of the panel', () => {
     expect(fieldsOf(undefined, {})).toEqual({ options: [], text: [], items: [] })
   })
 
+  it('sorts a relation into relations, with its target', () => {
+    const postList = {
+      uid: 'section.post-list',
+      attributes: {
+        title: { type: 'string' },
+        category: { type: 'relation', relation: 'oneToOne', target: 'plugin::micelio.category' },
+        tag: { type: 'relation', relation: 'oneToOne', target: 'plugin::micelio.tag' },
+      },
+    }
+    const fields = fieldsOf(postList, {})
+    expect(fields.relations).toEqual([
+      { name: 'category', target: 'plugin::micelio.category' },
+      { name: 'tag', target: 'plugin::micelio.tag' },
+    ])
+    expect(fields.text.map(({ name }) => name)).toEqual(['title'])
+    // Absent for a component that has none, as media and icons are.
+    expect(fieldsOf(grid, {})).not.toHaveProperty('relations')
+  })
+
+  it('marks a richtext field as Markdown, and no other text', () => {
+    const prose = {
+      uid: 'shared.rich-text',
+      attributes: { body: { type: 'richtext' }, title: { type: 'string' }, note: { type: 'text' } },
+    }
+    expect(fieldsOf(prose, {}).text).toEqual([
+      { name: 'body', multiline: true, required: false, isMarkdown: true },
+      { name: 'title', multiline: false, required: false },
+      { name: 'note', multiline: true, required: false },
+    ])
+  })
+
   it('hides the blockId of a block and the itemId of an item', () => {
     const withIds = { ...grid, attributes: { blockId: { type: 'string' }, ...grid.attributes } }
     expect(fieldsOf(withIds, {}).text.map(({ name }) => name)).toEqual(['title', 'text'])

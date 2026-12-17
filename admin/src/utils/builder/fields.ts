@@ -14,6 +14,8 @@ interface ComponentAttribute {
   allowedTypes?: string[]
   /** A custom field: the UID of the field (`plugin::micelio.icon`). */
   customField?: string
+  /** A relation attribute: the UID of the content type it points at. */
+  target?: string
 }
 
 /** A component's schema, reduced to what the panel reads. */
@@ -28,6 +30,8 @@ export interface TextField {
   /** `text` and `richtext` take a textarea. */
   multiline: boolean
   required: boolean
+  /** A `richtext` field: Markdown, edited with the toolbar. Absent for every other text. */
+  isMarkdown?: true
 }
 
 /** A presentation option of the panel: an enumeration of the host's component the contract exposes. */
@@ -59,6 +63,13 @@ export interface IconField {
   required: boolean
 }
 
+/** A relation of the panel: one entry of a site-scoped type, chosen in a select. */
+export interface RelationField {
+  name: string
+  /** The UID of the type the relation points at. */
+  target: string
+}
+
 /** What the panel shows for a block. */
 export interface BlockFields {
   options: OptionField[]
@@ -67,6 +78,8 @@ export interface BlockFields {
   media?: MediaField[]
   /** The fields `micelio.icon`; absent for a component that has none. */
   icons?: IconField[]
+  /** The relations; absent for a component that has none. */
+  relations?: RelationField[]
   items: ItemsField[]
 }
 
@@ -89,13 +102,15 @@ const TEXT_TYPES = new Set(['string', 'text', 'richtext'])
 const HIDDEN_FIELDS: ReadonlySet<string> = new Set(['blockId', 'itemId'])
 
 /**
- * Sorts the attributes of a component into what the panel edits: options, text and items.
+ * Sorts the attributes of a component into what the panel edits: options, text, media, icons,
+ * relations and items.
  *
  * @remarks
  * An option is an enumeration the block's contract exposes (`exposed`, with the values the site
- * allows); an enumeration the contract does not expose is left alone, as are relations and
- * every attribute the panel does not edit, the `blockId` and `itemId` instance ids among them. The panel shows only what the host stores, so a value
- * the host's enumeration lacks is never offered.
+ * allows); an enumeration the contract does not expose is left alone, as is every attribute the
+ * panel does not edit, the `blockId` and `itemId` instance ids among them. A relation is kept with
+ * its target. The panel shows only what the host stores, so a value the host's enumeration lacks
+ * is never offered.
  *
  * @param exposed - The block's options as the site merges them, `values` by name.
  */
@@ -106,6 +121,7 @@ export function fieldsOf(
   const fields: BlockFields = { options: [], text: [], items: [] }
   const media: MediaField[] = []
   const icons: IconField[] = []
+  const relations: RelationField[] = []
   for (const [name, attribute] of Object.entries(schema?.attributes ?? {})) {
     if (HIDDEN_FIELDS.has(name)) continue
     if (attribute.customField === ICON_FIELD) {
@@ -120,7 +136,10 @@ export function fieldsOf(
         name,
         multiline: attribute.type !== 'string',
         required: attribute.required === true,
+        ...(attribute.type === 'richtext' ? { isMarkdown: true as const } : {}),
       })
+    } else if (attribute.type === 'relation' && attribute.target) {
+      relations.push({ name, target: attribute.target })
     } else if (attribute.type === 'media') {
       media.push({
         name,
@@ -138,6 +157,7 @@ export function fieldsOf(
   }
   if (media.length > 0) fields.media = media
   if (icons.length > 0) fields.icons = icons
+  if (relations.length > 0) fields.relations = relations
   return fields
 }
 

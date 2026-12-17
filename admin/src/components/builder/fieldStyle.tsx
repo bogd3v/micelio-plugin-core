@@ -40,3 +40,25 @@ export const Input = styled.input`
     color: ${({ theme }) => theme.colors.neutral600};
   }
 `
+
+/** A text area of the panel, with the field's look. */
+export const Textarea = styled.textarea`
+  width: 100%;
+  min-height: 96px;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 14px;
+  color: ${({ theme }) => theme.colors.neutral800};
+  background: ${({ theme }) => theme.colors.neutral0};
+  border: 1px solid ${({ theme }) => theme.colors.neutral200};
+  border-radius: 4px;
+  resize: vertical;
+  &[aria-invalid='true'] {
+    border-color: ${({ theme }) => theme.colors.danger600};
+  }
+  &[data-sample='true'] {
+    color: ${({ theme }) => theme.colors.neutral500};
+    font-style: italic;
+  }
+`

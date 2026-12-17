@@ -185,7 +185,8 @@ export function useBuilderDocument(
   }, [path, locale])
 
   const readSite = useCallback(async (): Promise<
-    { slug: string | undefined; name: string | undefined } | undefined
+    | { slug: string | undefined; name: string | undefined; documentId: string | undefined }
+    | undefined
   > => {
     const api = clientRef.current
     const related = await api.get<{
@@ -193,15 +194,20 @@ export function useBuilderDocument(
     }>(`/content-manager/relations/${uid}/${documentId}/site`, { params })
     const found = related.data.results?.[0]
     // The relations route answers with the site's own fields, which a role may read through the page.
-    if (text(found?.slug)) return { slug: text(found?.slug), name: text(found?.name) }
     const siteId = text(found?.documentId)
+    if (text(found?.slug))
+      return { slug: text(found?.slug), name: text(found?.name), documentId: siteId }
     if (!siteId) return undefined
     const siteLocale = text(found?.locale)
     const site = await api.get<{ data?: { slug?: unknown; name?: unknown } }>(
       `/content-manager/collection-types/${SITE_UID}/${siteId}`,
       { params: siteLocale ? { locale: siteLocale } : {} }
     )
-    return { slug: text(site.data.data?.slug), name: text(site.data.data?.name) }
+    return {
+      slug: text(site.data.data?.slug),
+      name: text(site.data.data?.name),
+      documentId: siteId,
+    }
   }, [uid, documentId, locale])
 
   // The first read, and again when the editor takes the other session's version.
@@ -230,6 +236,7 @@ export function useBuilderDocument(
           try {
             const site = await readSite()
             document.site = site?.slug
+            document.siteId = site?.documentId
             document.siteName = site?.name ?? site?.slug
           } catch {
             // A role that may not read sites: the page says it cannot find the catalogue for lack of one.
@@ -495,6 +502,7 @@ export function useBuilderDocument(
                 document: {
                   ...fresh,
                   site: fresh.site ?? now.document.site,
+                  siteId: fresh.siteId ?? now.document.siteId,
                   siteName: fresh.siteName ?? now.document.siteName,
                 },
               }

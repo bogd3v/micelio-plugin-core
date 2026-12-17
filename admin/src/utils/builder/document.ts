@@ -21,6 +21,8 @@ export interface BuilderDocument {
   seo: SeoValues
   /** The slug of the page's site, when the answer names it. */
   site: string | undefined
+  /** The `documentId` of the page's site: the relation fields list that site's entries. */
+  siteId: string | undefined
   /** The name of the page's site, for the texts an editor reads; its slug when it has no name. */
   siteName: string | undefined
   /** The sample texts the page copied from its template and has not replaced yet; empty for a page that has none. */
@@ -101,6 +103,7 @@ export function toDocument(answer: CmAnswer, documentId: string): BuilderDocumen
     hasSeo: 'seo' in data,
     seo: seoOf(data.seo),
     site: text(site?.slug),
+    siteId: text(site?.documentId),
     siteName: text(site?.name) ?? text(site?.slug),
     samples: Array.isArray(data.templateSamples)
       ? data.templateSamples.filter((sample): sample is string => typeof sample === 'string')

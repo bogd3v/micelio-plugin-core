@@ -711,6 +711,38 @@ the blocks a save adds are. The page type is the page's `pageType` when the budg
 
 `total` is every name of the catalogue and `count` the names the query matches, whatever `limit` is. `glyph` is the normalised SVG of [`@micelio/icons`](icons.md#a-glyph), drawn with `currentColor`. The answer is `Cache-Control: private, no-store`.
 
+## Entries of a site
+
+`GET /micelio/entries` is an admin API route, for the relation select of the builder's block panel ([docs/guide/builder.md](guide/builder.md#the-selected-block)). It answers the entries of one site-scoped content type that belong to one site, 20 a page, ordered by the type's main field. It reads through the document service with an explicit filter on `site`: the Content Manager's own relation route (`GET /content-manager/relations/:model/:targetField`) reads the database directly, and no site filter reaches it, so the builder never uses it to list entries.
+
+| Query    | Meaning                                                                                               |
+| -------- | ----------------------------------------------------------------------------------------------------- |
+| `uid`    | Required. A site-scoped content type (made with `withSiteScope`), such as `plugin::micelio.category`. |
+| `site`   | Required. The `documentId` of the site. An unknown one lists nothing.                                 |
+| `locale` | The locale to list, read only when the type is localized; the default locale without it.              |
+| `q`      | Text the main field contains, in any case.                                                            |
+| `page`   | The page, a whole number from 1; 1 by default.                                                        |
+
+```json
+{
+  "data": [{ "documentId": "lhpjvthsrot3q1sanve8qdly", "label": "News", "status": null }],
+  "meta": {
+    "mainField": "name",
+    "pagination": { "page": 1, "pageSize": 20, "pageCount": 1, "total": 1 }
+  }
+}
+```
+
+`label` is the main field (the `mainField` of the type's Content Manager configuration, when it is a text field), else the `documentId`; `meta.mainField` names it, so a client that reads an entry elsewhere labels it the same way. For a type with draft and publish the entries are its drafts, and `status` is `draft` (never published), `published` or `modified` (the draft was saved after the publish), as the Content Manager tells them; a type without draft and publish answers `null`. The answer is `Cache-Control: private, no-store`.
+
+| Status | Code                    | When                                                                                            |
+| ------ | ----------------------- | ----------------------------------------------------------------------------------------------- |
+| 400    | `entriesRequestInvalid` | `uid` or `site` is missing, a parameter is given twice, or `page` is not a whole number from 1. |
+| 400    | `entriesTypeInvalid`    | `uid` is not a site-scoped content type.                                                        |
+| 403    | `entriesForbidden`      | The caller may not read `uid` in the Content Manager (`plugin::content-manager.explorer.read`). |
+
+Each refusal is a problem detail (`application/problem+json`).
+
 ## Status
 
 Admin API routes, behind the status page of the admin ([docs/operate/status-page.md](operate/status-page.md)). It needs the admin permission `plugin::micelio.status.read` (Settings → Roles → Plugins → Micelio); the super admin has it.

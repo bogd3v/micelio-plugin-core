@@ -1,0 +1,26 @@
+{
+  "collectionName": "components_section_faq_items",
+  "info": {
+    "displayName": "Question",
+    "icon": "question",
+    "description": "A question and its answer"
+  },
+  "options": {},
+  "attributes": {
+    "itemId": {
+      "type": "string"
+    },
+    "question": {
+      "type": "string",
+      "required": true
+    },
+    "answer": {
+      "type": "richtext",
+      "required": true
+    },
+    "defaultOpen": {
+      "type": "boolean",
+      "default": false
+    }
+  }
+}

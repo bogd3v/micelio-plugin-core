@@ -1,0 +1,40 @@
+{
+  "collectionName": "components_section_faqs",
+  "info": {
+    "displayName": "FAQ",
+    "icon": "question",
+    "description": "Questions and answers, rendered with native <details>"
+  },
+  "options": {},
+  "attributes": {
+    "blockId": {
+      "type": "string"
+    },
+    "eyebrow": {
+      "type": "string"
+    },
+    "anchor": {
+      "type": "string"
+    },
+    "variant": {
+      "type": "enumeration",
+      "enum": ["list", "two-columns"],
+      "default": "list",
+      "required": true
+    },
+    "title": {
+      "type": "string"
+    },
+    "items": {
+      "type": "component",
+      "repeatable": true,
+      "component": "section.faq-item",
+      "min": 1
+    },
+    "group": {
+      "type": "component",
+      "repeatable": false,
+      "component": "section.group"
+    }
+  }
+}
