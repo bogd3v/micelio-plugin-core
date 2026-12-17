@@ -141,7 +141,8 @@
   },
   "prettier": "@micelio/prettier-config",
   "overrides": {
-    "dompurify": "^3.4.17"
+    "dompurify": "^3.4.17",
+    "vite": "~6.4.6"
   },
   "workspaces": [
     "packages/*"
