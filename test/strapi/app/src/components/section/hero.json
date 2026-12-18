@@ -3,7 +3,7 @@
   "info": {
     "displayName": "Hero",
     "icon": "landscape",
-    "description": "The `hero` block of the catalogue, as in micelio-cms, for the SEO suites: its media, or the background of a full-bleed one, is the page's social image by default"
+    "description": "The `hero` block of the catalogue, as in micelio-cms, for the SEO suites and the block panel’s parts (its badge and links, #401): its media, or the background of a full-bleed one, is the page's social image by default"
   },
   "options": {},
   "attributes": {
@@ -19,6 +19,11 @@
     },
     "text": {
       "type": "text"
+    },
+    "badge": {
+      "type": "component",
+      "repeatable": false,
+      "component": "section.hero-badge"
     },
     "primaryLink": {
       "type": "component",

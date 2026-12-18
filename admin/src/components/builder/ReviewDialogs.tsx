@@ -13,6 +13,8 @@ import {
   transitionNotice,
   type EditorialState,
 } from '../../utils/review'
+import { draftLinksOf, type DraftLink } from '../../utils/builder/parts'
+import { ZONE } from '../../utils/builder/model'
 import { Input } from './fieldStyle'
 
 // The dialogs of the editorial buttons, shared by the builder's toolbar (`ReviewActions`), the In
@@ -77,6 +79,14 @@ export interface SendToReviewProps {
   pageType: string
   perform: (to: EditorialState, options?: TransitionOptions) => Promise<TransitionOutcome>
   notify: (problem: unknown) => void
+  /** Called with the warnings of the dry run, once it answers. */
+  onWarnings?: (warnings: unknown[]) => void
+  /**
+   * Shows a link of a `linkToDraft` warning: the dialog lists a button for each link of the zone the
+   * builder edits (`ZONE`); a link of another zone stays in the warning's text. Without it (a page
+   * with no builder around it) the warning is a line of text.
+   */
+  onShowLink?: (link: DraftLink) => void
 }
 
 function Dialog(props: {
@@ -123,6 +133,7 @@ export function SendToReviewDialog(
       if (!isCurrent) return
       if (outcome.ok) {
         setWarnings(outcome.warnings)
+        latest.current.onWarnings?.(outcome.warnings)
       } else {
         // A check refused it: the notification says which block, and there is nothing to send.
         latest.current.notify(outcome.problem)
@@ -180,9 +191,30 @@ export function SendToReviewDialog(
             ) : null}
             {warnings.map((warning, index) => {
               const notice = transitionNotice(warning, locale)
+              const links = props.onShowLink ? draftLinksOf(warning, ZONE) : []
               return (
                 <Check key={index} tone="warning">
                   {t(notice.message, notice.values)}
+                  {links.map((link) => (
+                    <Box
+                      key={`${link.position}|${link.field}`}
+                      tag="span"
+                      display="block"
+                      paddingTop={1}
+                    >
+                      <Button
+                        type="button"
+                        size="S"
+                        variant="tertiary"
+                        onClick={() => props.onShowLink?.(link)}
+                      >
+                        {t('review.send.showLink', {
+                          position: link.position + 1,
+                          field: link.field,
+                        })}
+                      </Button>
+                    </Box>
+                  ))}
                 </Check>
               )
             })}

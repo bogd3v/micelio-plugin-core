@@ -5,8 +5,10 @@ import type { BudgetResource } from '../../hooks/useBudget'
 import type { TransitionOptions, TransitionOutcome } from '../../hooks/useTransition'
 import { useSiteTimeZone } from '../../hooks/useSiteTimeZone'
 import { useMessages } from '../../messages'
+import type { DraftLink } from '../../utils/builder/parts'
 import { actionsFor, type EditorialState, type ReviewAction } from '../../utils/review'
 import { ScheduleDialog, SendBackDialog, SendToReviewDialog } from './ReviewDialogs'
+import { withoutUndefined } from '../../../../server/src/utils/without-undefined'
 
 interface ReviewActionsProps {
   /** The page, for the time zone of its site. */
@@ -29,6 +31,10 @@ interface ReviewActionsProps {
   scheduleRequest: number
   /** Asks the toolbar to open the send to review dialog, for ⌘↵: counts up, 0 for never. */
   reviewRequest: number
+  /** Called with the warnings of each dry run of send to review. */
+  onWarnings?: (warnings: unknown[]) => void
+  /** Called when the editor asks to see a link of a `linkToDraft` warning: the dialog closes. */
+  onShowLink?: (link: DraftLink) => void
 }
 
 const isReview = (item: ReviewAction): boolean => item.dialog === 'review'
@@ -91,6 +97,14 @@ export function ReviewActions(props: ReviewActionsProps) {
       {open === 'review' && action('review') ? (
         <SendToReviewDialog
           {...props}
+          {...withoutUndefined({
+            onShowLink: props.onShowLink
+              ? (link: DraftLink) => {
+                  setOpen(undefined)
+                  props.onShowLink?.(link)
+                }
+              : undefined,
+          })}
           onClose={() => setOpen(undefined)}
           onSend={(note) => run(action('review')!, { note })}
         />

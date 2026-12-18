@@ -240,4 +240,50 @@ describe('the builder is accessible', () => {
     }
     expect(found).toEqual({})
   })
+
+  it('axe finds 0 violations with a link part and the page select open', async () => {
+    const found: Record<string, unknown[]> = {}
+    for (const theme of ['light', 'dark'] as const) {
+      const check = async (state: string, page: Page) => {
+        const violations = await violationsOf(page)
+        if (violations.length > 0) found[`${theme}: ${state}`] = violations
+      }
+      // A leaflet is a page type with a hero: its links, and its badge, are parts (#401).
+      const documentId = await session.seed(
+        'api::leaflet.leaflet',
+        [
+          {
+            __component: 'section.hero',
+            variant: 'centered',
+            title: 'Links',
+            primaryLink: { label: 'Go', url: 'https://example.com/go' },
+          },
+        ],
+        `Links ${theme}`,
+        { slug: `links-${theme}` }
+      )
+      const page = await session.open(
+        'api::leaflet.leaflet',
+        documentId,
+        theme === 'dark' ? { theme } : {}
+      )
+      await page
+        .getByRole('region', { name: /Page blocks/ })
+        .locator('[data-block-key]')
+        .first()
+        .click()
+      const primary = page.getByRole('group', { name: 'Primary link', exact: true })
+      await primary.getByRole('textbox', { name: 'Address' }).waitFor()
+      await check('link part with an address', page)
+      await primary.getByRole('textbox', { name: 'Address' }).fill('example.com')
+      await primary.getByText(/Not an address/).waitFor()
+      await check('link part with an address it refuses', page)
+      const secondary = page.getByRole('group', { name: 'Secondary link', exact: true })
+      await secondary.getByRole('combobox', { name: 'Page' }).focus()
+      await page.keyboard.press('Enter')
+      await page.getByRole('listbox', { name: 'Page' }).getByRole('option').first().waitFor()
+      await check('page select open', page)
+    }
+    expect(found).toEqual({})
+  })
 })

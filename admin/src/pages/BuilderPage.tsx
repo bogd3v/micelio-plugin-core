@@ -34,7 +34,8 @@ import { useBuilderShortcuts } from '../hooks/useBuilderShortcuts'
 import { useWantedBlock } from '../hooks/useWantedBlock'
 import { useMessages } from '../messages'
 import { PREVIEW_PERMISSION, TEMPLATES_MANAGE_PERMISSION } from '../permissions'
-import type { BuilderBlock } from '../utils/builder/model'
+import { ZONE, type BuilderBlock } from '../utils/builder/model'
+import { linkPlaceOf, linkWarningsOf, type LinkWarning } from '../utils/builder/parts'
 import { refusedBlockOf } from '../utils/builder/refusal'
 import { costKbOf, nameOf } from '../utils/builder/palette'
 import { islandOf } from '../utils/builder/islands'
@@ -65,7 +66,7 @@ function Builder() {
   )
   const content = useBuilderContent(uid, documentId, locale)
   const { state, doc, catalogue, catalogueResource } = content
-  const { byComponent, entryOf, fieldsFor, itemFieldsFor } = content
+  const { byComponent, entryOf, fieldsFor, itemFieldsFor, partFieldsFor } = content
   const { blocks } = state
 
   const [device, setDevice] = useState<DeviceId>('desktop')
@@ -75,6 +76,8 @@ function Builder() {
   const [scheduleRequest, setScheduleRequest] = useState(0)
   const [reviewRequest, setReviewRequest] = useState(0)
   const [isSheetOpen, setIsSheetOpen] = useState(false)
+  // The links to draft pages the last dry run of send to review found, on the blocks they name.
+  const [linkWarnings, setLinkWarnings] = useState<LinkWarning[]>([])
   const navigate = useNavigate()
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('general')
   const frame = useRef<PreviewFrameHandle>(null)
@@ -126,6 +129,7 @@ function Builder() {
     entryOf,
     fieldsFor,
     itemFieldsFor,
+    partFieldsFor,
     nameFor,
     frame,
     frameState,
@@ -317,6 +321,20 @@ function Builder() {
                 onMoved={() => void state.adopt()}
                 scheduleRequest={scheduleRequest}
                 reviewRequest={reviewRequest}
+                onWarnings={(warnings) => setLinkWarnings(linkWarningsOf(warnings, blocks, ZONE))}
+                onShowLink={({ zone, position: at, field }) => {
+                  // Only a link of the builder's zone names one of its blocks.
+                  const block = zone === ZONE ? blocks[at] : undefined
+                  const place = linkPlaceOf(field)
+                  if (!block || !place) return
+                  select({
+                    key: block.key,
+                    item:
+                      place.kind === 'item'
+                        ? { field: place.field, index: place.index }
+                        : undefined,
+                  })
+                }}
               />
             ) : null}
           </BuilderHeader>
@@ -384,6 +402,8 @@ function Builder() {
                 total={blocks.length}
                 fields={fieldsFor(selectedBlock)}
                 itemFields={itemFieldsFor(selectedBlock)}
+                partFields={partFieldsFor(selectedBlock)}
+                linkWarnings={linkWarnings.filter(({ key }) => key === selectedBlock.key)}
                 item={selection?.item}
                 cost={
                   selectedEntry

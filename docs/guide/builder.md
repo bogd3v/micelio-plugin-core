@@ -62,7 +62,21 @@ The address is `/admin/plugins/micelio/builder/<content type>/<documentId>`.
   value (it goes up one level only once the list is closed).
   The builder writes the relation as the Content Manager's form does, so an entry chosen in one
   shows in the other. The template editor offers no relation.
-  Links are edited in the Content Manager's form.
+  A link, a hero's badge and an image credit are parts: each shows as a titled group (**Primary
+  link**, **Badge**, **Credit**) of the fields it holds, with its options as buttons, its icon in
+  the picker and, for a link, **External site** and **Download** as checkboxes. An empty part is not
+  saved until one of its fields has a value; **Remove link** (**Remove badge**, **Remove credit**)
+  clears it. A part of an item (the link of a pricing plan) works the same in the item.
+  A link's address is chosen with **Page** or **Address**. **Page** is a select of the pages of the
+  page's site in the page's language, each with its path, title and state
+  (_/get-started · Get started (published)_), and writes the page's path, `/get-started`: a path
+  keeps working after a slug change through the redirect a publish writes. **Address** takes
+  `https://…`, `mailto:…` or a path; an address it refuses is marked and not written. A link that
+  stores the path of a page opens on **Page**, any other on **Address**. Linking a draft is allowed
+  and warns at send to review: the dialog lists each such link, **Show the link of block 2:
+  primaryLink** selects its block, and the warning shows under the link until it points elsewhere.
+  The builder writes a part as the Content Manager's form does, so a link saved in one opens in the
+  other. The template editor offers **Address** only.
   A Markdown text (the body of a Prose block, a Media showcase's text, the answer of a FAQ item)
   has a toolbar above it: **Bold**, **Italic** and **Link** wrap the selected text, or put the marks
   in with the cursor between them; a link asks for its address, which starts with `https://`,

@@ -41,6 +41,17 @@ export interface Selection {
   item: { field: string; index: number } | undefined
 }
 
+/**
+ * A change of a part (a link, a badge, a credit): the field of the part it changed, and whether it is
+ * typing, which merges with the typing before it into one step as typing in a block's field does.
+ */
+export interface PartChange {
+  field: string
+  isTyping: boolean
+  /** The part's label, for the toast of a change that is not typing: `Primary link`. */
+  label: string
+}
+
 /** What is being dragged: a block of the palette (by catalogue id) or one of the page (by key). */
 type Drag = { kind: 'new'; id: string; name: string } | { kind: 'move'; key: string }
 
@@ -83,9 +94,18 @@ export interface BuilderEdits {
   move: (step: -1 | 1) => void
   copy: () => void
   remove: () => void
-  /** `isStep` false for a change that is not a step of the page (a file's alternative text). */
-  setValues: (values: Record<string, unknown>, isStep?: boolean) => void
-  setItem: (field: string, index: number, values: Record<string, unknown>, isStep?: boolean) => void
+  /**
+   * `isStep` false for a change that is not a step of the page (a file's alternative text); `part`
+   * for a change of a part.
+   */
+  setValues: (values: Record<string, unknown>, isStep?: boolean, part?: PartChange) => void
+  setItem: (
+    field: string,
+    index: number,
+    values: Record<string, unknown>,
+    isStep?: boolean,
+    part?: PartChange
+  ) => void
   addItem: (field: string) => void
   goBack: () => void
   /** Puts the selected block's options back to their defaults; `false` when there is nothing to reset. */
@@ -212,22 +232,26 @@ export function useBuilderEdits(ctx: EditContext): BuilderEdits {
     select(neighbour ? { key: neighbour.key, item: undefined } : undefined)
     say(t('builder.toast.removed'))
   }
-  const setValues = (values: Record<string, unknown>, isStep = true) => {
+  const setValues = (values: Record<string, unknown>, isStep = true, part?: PartChange) => {
     if (!selectedBlock) return
     const [field, value] = Object.entries(values)[0] ?? []
-    const isText =
-      typeof value === 'string' && fieldsFor(selectedBlock).text.some(({ name }) => name === field)
+    const isText = part
+      ? part.isTyping
+      : typeof value === 'string' &&
+        fieldsFor(selectedBlock).text.some(({ name }) => name === field)
+    const spot = part ? `${field ?? ''}.${part.field}` : field
     const last = lastText.current
     const isSame =
       isText &&
       last?.key === selectedBlock.key &&
-      last.field === field &&
+      last.field === spot &&
       Date.now() - last.at < 1500
     lastText.current =
-      isText && field ? { key: selectedBlock.key, field, at: Date.now() } : undefined
+      isText && spot ? { key: selectedBlock.key, field: spot, at: Date.now() } : undefined
     edit(setFields(blocks, selectedBlock.key, values), isStep && !isSame)
-    // What is not text is a relation or a file (an option is a string too).
-    if (isStep && typeof value !== 'string')
+    // What is not text is a part, a relation or a file (an option is a string too).
+    if (isStep && part && !isText) say(t('builder.toast.part', { name: part.label }))
+    else if (isStep && !part && typeof value !== 'string')
       say(t(isRelationChange(value) ? 'builder.toast.relation' : 'builder.toast.files'))
     const address = isText ? addressOf(selectedBlock.key) : undefined
     // `address` is set for a text field alone, whose value is a string.
@@ -238,7 +262,8 @@ export function useBuilderEdits(ctx: EditContext): BuilderEdits {
     field: string,
     index: number,
     values: Record<string, unknown>,
-    isStep = true
+    isStep = true,
+    part?: PartChange
   ) => {
     if (!selectedBlock) return
     const list = itemsOf(selectedBlock.fields, field).map((item, at) =>
@@ -246,19 +271,18 @@ export function useBuilderEdits(ctx: EditContext): BuilderEdits {
     )
     // Typing in an item is one step per pause, as typing in a block's field is.
     const [name, value] = Object.entries(values)[0] ?? []
-    const spot = `${field}#${index}.${name ?? ''}`
+    const isText = part ? part.isTyping : typeof value === 'string'
+    const spot = `${field}#${index}.${name ?? ''}${part ? `.${part.field}` : ''}`
     const last = lastText.current
     const isSame =
-      typeof value === 'string' &&
+      isText &&
       last?.key === selectedBlock.key &&
       last.field === spot &&
       Date.now() - last.at < 1500
-    lastText.current =
-      typeof value === 'string'
-        ? { key: selectedBlock.key, field: spot, at: Date.now() }
-        : undefined
+    lastText.current = isText ? { key: selectedBlock.key, field: spot, at: Date.now() } : undefined
     edit(setFields(blocks, selectedBlock.key, { [field]: list }), isStep && !isSame)
-    if (isStep && typeof value !== 'string')
+    if (isStep && part && !isText) say(t('builder.toast.part', { name: part.label }))
+    else if (isStep && !part && typeof value !== 'string')
       say(t(isRelationChange(value) ? 'builder.toast.relation' : 'builder.toast.files'))
     const address = addressOf(selectedBlock.key)
     const content = Object.fromEntries(

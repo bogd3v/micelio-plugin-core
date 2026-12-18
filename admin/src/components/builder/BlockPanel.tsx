@@ -4,6 +4,8 @@ import styled, { useTheme } from 'styled-components'
 
 import { useMessages } from '../../messages'
 import { itemsOf, missingRequired, type BlockFields } from '../../utils/builder/fields'
+import type { LinkWarning, PartFields } from '../../utils/builder/parts'
+import type { PartChange } from '../../hooks/useBuilderEdits'
 import type { BuilderBlock } from '../../utils/builder/model'
 import { alternativeMark, type IslandInfo } from '../../utils/builder/islands'
 import { Segment, Tool } from './controls'
@@ -11,6 +13,7 @@ import { fieldLabel, labelStyle } from './fieldStyle'
 import { MediaInputs } from './MediaInputs'
 import { ChevronRightIcon, DownIcon, DuplicateIcon, TrashIcon, UpIcon } from './icons'
 import { IconInputs } from './IconInputs'
+import { PartInputs } from './PartInputs'
 import { RelationInputs } from './RelationInputs'
 import { IslandBadge } from './IslandBadge'
 import { IslandCost } from './IslandCost'
@@ -104,6 +107,10 @@ interface BlockPanelProps {
   fields: BlockFields
   /** The fields of the item component, by the field that holds the items. */
   itemFields: Record<string, BlockFields>
+  /** The fields of each part of the block and its items (a link, a badge), by component UID. */
+  partFields: Record<string, PartFields>
+  /** The `linkToDraft` warnings of the last dry run of send to review on this block. */
+  linkWarnings?: readonly LinkWarning[]
   /** The item selected, as the field that holds it and its position, or `undefined` for the block. */
   item: { field: string; index: number } | undefined
   /** What the block adds to the page; `undefined` for a block the site's catalogue no longer lists. */
@@ -118,7 +125,8 @@ interface BlockPanelProps {
   site?: string
   /**
    * The page's site, by `documentId`, and its locale: the relation selects list that site's entries
-   * in that locale. Without it (the template editor) the panel shows no relation.
+   * in that locale, and a link's page select its pages. Without it (the template editor) the panel
+   * shows no relation, and a link takes an address only.
    */
   related?: { site: string; locale: string | null }
   /**
@@ -127,12 +135,13 @@ interface BlockPanelProps {
    */
   run: { phase: RunPhase | undefined; canRun: boolean; onRun: () => void }
   isReadOnly: boolean
-  onSetFields: (values: Record<string, unknown>, isStep?: boolean) => void
+  onSetFields: (values: Record<string, unknown>, isStep?: boolean, part?: PartChange) => void
   onSetItem: (
     field: string,
     index: number,
     values: Record<string, unknown>,
-    isStep?: boolean
+    isStep?: boolean,
+    part?: PartChange
   ) => void
   onAddItem: (field: string) => void
   onSelectItem: (item: { field: string; index: number } | undefined) => void
@@ -148,7 +157,8 @@ interface BlockPanelProps {
  * @remarks
  * It edits what the host's component stores and nothing it cannot show as text (a `richtext` with
  * its Markdown toolbar, `MarkdownInput`), as a choice, as files (`MediaInputs`), as an icon
- * (`IconInputs`, the picker) or as an entry of the page's site (`RelationInputs`). A required
+ * (`IconInputs`, the picker), as an entry of the page's site (`RelationInputs`) or as a part, a
+ * single component such as a link (`PartInputs`). A required
  * field that is empty is marked, and the save still goes through (a draft may be incomplete;
  * review and publish check).
  */
@@ -299,6 +309,20 @@ export function BlockPanel(props: BlockPanelProps) {
                 }
               />
             ) : null}
+            <PartInputs
+              parts={currentFields.parts ?? []}
+              partFields={props.partFields}
+              values={current ?? {}}
+              scopeKey={`${block.key}|${item.field}|${item.index}`}
+              idPrefix={`${id}-item`}
+              at={`${item.field}[${item.index}].`}
+              isReadOnly={props.isReadOnly}
+              {...withoutUndefined({ site: props.site, pages: props.related })}
+              warnings={props.linkWarnings ?? []}
+              onChange={(name, value, change) =>
+                props.onSetItem(item.field, item.index, { [name]: value }, true, change)
+              }
+            />
           </>
         ) : (
           <>
@@ -341,6 +365,7 @@ export function BlockPanel(props: BlockPanelProps) {
             fields.items.length > 0 ||
             fields.media ||
             fields.icons ||
+            fields.parts ||
             (props.related && fields.relations) ? (
               <Heading>{t('builder.panel.content')}</Heading>
             ) : null}
@@ -387,6 +412,18 @@ export function BlockPanel(props: BlockPanelProps) {
                 onChange={(name, value) => props.onSetFields({ [name]: value })}
               />
             ) : null}
+            <PartInputs
+              parts={fields.parts ?? []}
+              partFields={props.partFields}
+              values={block.fields}
+              scopeKey={block.key}
+              idPrefix={`${id}-field`}
+              at=""
+              isReadOnly={props.isReadOnly}
+              {...withoutUndefined({ site: props.site, pages: props.related })}
+              warnings={props.linkWarnings ?? []}
+              onChange={(name, value, change) => props.onSetFields({ [name]: value }, true, change)}
+            />
             {fields.items.map((group) => {
               const list = itemsOf(block.fields, group.name)
               // A list can be an island's static alternative too (a gallery's `items`).

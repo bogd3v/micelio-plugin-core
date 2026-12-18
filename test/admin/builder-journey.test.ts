@@ -49,6 +49,9 @@ interface LastReleasePage {
   sections: object[]
 }
 
+// The fields of `section.link` in the test app of the last release.
+const LINK_FIELDS = ['label', 'url']
+
 const lastRelease = JSON.parse(
   readFileSync(resolve('test/fixtures/landing-last-release.json'), 'utf8')
 ) as LastReleasePage
@@ -248,7 +251,8 @@ describe('the landing journey', () => {
       await editor.click(rows(page).nth(before))
       await panel(page).getByRole('heading', { name: 'Hero' }).waitFor()
       await editor.fill(
-        panel(page).getByRole('textbox', { name: 'Text' }),
+        // The hero's own text comes before the text of its badge, a part (#401).
+        panel(page).getByRole('textbox', { name: 'Text' }).first(),
         'A shared plot, open every Saturday.'
       )
     })
@@ -386,11 +390,23 @@ describe('the landing journey', () => {
           populate: {
             sections: {
               on: {
+                // A link holds the fields of the last release: what #401 added to the test app's
+                // `section.link` (its icon and booleans) is not read.
                 'section.hero': {
-                  populate: ['primaryLink', 'secondaryLink', 'media', 'background'],
+                  populate: {
+                    primaryLink: { fields: LINK_FIELDS },
+                    secondaryLink: { fields: LINK_FIELDS },
+                    media: true,
+                    background: true,
+                  },
                 },
                 'section.feature-grid': { populate: { items: { populate: ['icon'] } } },
-                'section.cta': { populate: ['primaryLink', 'secondaryLink'] },
+                'section.cta': {
+                  populate: {
+                    primaryLink: { fields: LINK_FIELDS },
+                    secondaryLink: { fields: LINK_FIELDS },
+                  },
+                },
               },
             },
           },

@@ -34,7 +34,7 @@ export function BuilderSidebar(props: {
 }) {
   const { pageType, leftKb, nameFor, lockedKeys, selectedKey, select, searchInput } = props
   const { carrying, isReadOnly, setIsSheetOpen } = props
-  const { state, entryOf, fieldsFor, itemFieldsFor } = props.content
+  const { state, entryOf, fieldsFor, itemFieldsFor, partFieldsFor } = props.content
   const { blocks } = state
   const { rows, groups, matched, search, setSearch, recent } = props.palette
   const { drag, setDrag, listGap, setListGap, endDrag, dropAtPosition } = props.edits
@@ -66,7 +66,8 @@ export function BuilderSidebar(props: {
             fieldsFor(block),
             itemFieldsFor(block),
             block.fields,
-            islandOf(entryOf(block))?.alternative
+            islandOf(entryOf(block))?.alternative,
+            partFieldsFor(block)
           ),
           ...withoutUndefined({ island: islandOf(entryOf(block)) }),
           isFixed: lockedKeys.has(block.key),
