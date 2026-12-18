@@ -713,15 +713,16 @@ the blocks a save adds are. The page type is the page's `pageType` when the budg
 
 ## Entries of a site
 
-`GET /micelio/entries` is an admin API route, for the relation select of the builder's block panel ([docs/guide/builder.md](guide/builder.md#the-selected-block)). It answers the entries of one site-scoped content type that belong to one site, 20 a page, ordered by the type's main field. It reads through the document service with an explicit filter on `site`: the Content Manager's own relation route (`GET /content-manager/relations/:model/:targetField`) reads the database directly, and no site filter reaches it, so the builder never uses it to list entries.
+`GET /micelio/entries` is an admin API route, for the relation select and the link field of the builder's block panel ([docs/guide/builder.md](guide/builder.md#the-selected-block)). It answers the entries of one site-scoped content type that belong to one site, 20 a page, ordered by the type's main field. It reads through the document service with an explicit filter on `site`: the Content Manager's own relation route (`GET /content-manager/relations/:model/:targetField`) reads the database directly, and no site filter reaches it, so the builder never uses it to list entries.
 
-| Query    | Meaning                                                                                               |
-| -------- | ----------------------------------------------------------------------------------------------------- |
-| `uid`    | Required. A site-scoped content type (made with `withSiteScope`), such as `plugin::micelio.category`. |
-| `site`   | Required. The `documentId` of the site. An unknown one lists nothing.                                 |
-| `locale` | The locale to list, read only when the type is localized; the default locale without it.              |
-| `q`      | Text the main field contains, in any case.                                                            |
-| `page`   | The page, a whole number from 1; 1 by default.                                                        |
+| Query    | Meaning                                                                                                                        |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `uid`    | A site-scoped content type (made with `withSiteScope`), such as `plugin::micelio.category`. Required, unless `pages` is given. |
+| `pages`  | `true`, instead of `uid`: the pages of the site (below).                                                                       |
+| `site`   | Required. The `documentId` of the site. An unknown one lists nothing.                                                          |
+| `locale` | The locale to list, read only when the type is localized; the default locale without it.                                       |
+| `q`      | Text the main field contains, in any case.                                                                                     |
+| `page`   | The page, a whole number from 1; 1 by default.                                                                                 |
 
 ```json
 {
@@ -735,13 +736,30 @@ the blocks a save adds are. The page type is the page's `pageType` when the budg
 
 `label` is the main field (the `mainField` of the type's Content Manager configuration, when it is a text field), else the `documentId`; `meta.mainField` names it, so a client that reads an entry elsewhere labels it the same way. For a type with draft and publish the entries are its drafts, and `status` is `draft` (never published), `published` or `modified` (the draft was saved after the publish), as the Content Manager tells them; a type without draft and publish answers `null`. The answer is `Cache-Control: private, no-store`.
 
-| Status | Code                    | When                                                                                            |
-| ------ | ----------------------- | ----------------------------------------------------------------------------------------------- |
-| 400    | `entriesRequestInvalid` | `uid` or `site` is missing, a parameter is given twice, or `page` is not a whole number from 1. |
-| 400    | `entriesTypeInvalid`    | `uid` is not a site-scoped content type.                                                        |
-| 403    | `entriesForbidden`      | The caller may not read `uid` in the Content Manager (`plugin::content-manager.explorer.read`). |
+| Status | Code                    | When                                                                                                                      |
+| ------ | ----------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| 400    | `entriesRequestInvalid` | `site`, or both or neither of `uid` and `pages=true`, a parameter is given twice, or `page` is not a whole number from 1. |
+| 400    | `entriesTypeInvalid`    | `uid` is not a site-scoped content type.                                                                                  |
+| 403    | `entriesForbidden`      | The caller may not read `uid` in the Content Manager (`plugin::content-manager.explorer.read`).                           |
 
 Each refusal is a problem detail (`application/problem+json`).
+
+With `pages=true` instead of `uid` the route answers the pages of the site and locale, for the **Page** choice of a link's address: the entries of every page type (a site-scoped type made with `withPageSettings`) that the caller may read in the Content Manager, a type it may not read left out (a caller who may read none gets an empty list), and only the entries with a slug. They are ordered by path, 20 a page across the types: each type's pages in the database's order (its collation, so PostgreSQL's may put `/a-c` between `/ab` and `/ad`), the types merged, so every page of the answer goes on where the previous one ended, and `q` matches the main field or the slug. Each has the `uid` of its type and its `path`, `/` and its slug: what a link to it stores in its `url`, and the address the `linkToDraft` warning of a transition matches. `meta` has the `pagination` alone, since each type has its own main field.
+
+```json
+{
+  "data": [
+    {
+      "uid": "api::page.page",
+      "documentId": "x2k9tq0d4v1mz8b7c6n5l3hp",
+      "path": "/get-started",
+      "label": "Get started",
+      "status": "published"
+    }
+  ],
+  "meta": { "pagination": { "page": 1, "pageSize": 20, "pageCount": 1, "total": 1 } }
+}
+```
 
 ## Status
 

@@ -171,10 +171,16 @@ The builder page (issue #49, [the guide](../guide/builder.md)) is `pages/Builder
   `BuilderPreview` (the frame, or why there is none) and `PageDialogs` (the page settings drawer and
   Save as template). `BlockPanel` shows its fields with `TextInputs` (a `richtext` field with
   the Markdown toolbar of `MarkdownInput`, whose edits are `applyMarkdown` of
-  `utils/builder/markdown.ts`), `IconInputs`, `MediaInputs` and `RelationInputs` (#208: a
+  `utils/builder/markdown.ts`), `IconInputs`, `MediaInputs`, `RelationInputs` (#208: a
   combobox of the entries `GET /micelio/entries` lists for the page's site and locale, read by
   `hooks/useRelationEntries.ts`, with the stored entry from the Content Manager's relations route;
-  the value it writes is `relationChange` of `utils/builder/relations.ts`), and what an island
+  the value it writes is `relationChange` of `utils/builder/relations.ts`) and `PartInputs` (#401:
+  each single component of a block or an item, a link, a hero's badge or an image credit, as a
+  titled group, sorted by `partFieldsOf` and written by `withPartValue` of
+  `utils/builder/parts.ts`; a link's `url` is `LinkAddress`, **Page** over the pages of
+  `GET /micelio/entries?pages=true`, read by `hooks/usePages.ts`, or **Address**). Both selects are
+  `SearchSelect`, the panel's combobox on the Design System's `Popover`. The `linkToDraft` warnings
+  of the last dry run of send to review (`linkWarningsOf`) show under the link they name. And what an island
   costs the visitor with `IslandCost`. `MediaInputs` is the panel's media fields (#133): it opens
   the Media Library dialog the upload plugin registers as `components['media-library']` (read with
   `useStrapiApp`, the admin's public API) and writes an image's alternative text to the file with

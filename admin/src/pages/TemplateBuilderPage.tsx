@@ -112,7 +112,8 @@ function TemplateBuilder() {
   const { id = '' } = useParams()
   const { toggleNotification } = useNotification()
   const [catalogue, setCatalogue] = useState<BuilderCatalogue>()
-  const { byComponent, entryOf, fieldsFor, itemFieldsFor } = useBlockLookup(catalogue)
+  const { byComponent, entryOf, fieldsFor, itemFieldsFor, partFieldsFor } =
+    useBlockLookup(catalogue)
   const state = useTemplateDocument(id, (component) => byComponent.get(component)?.id)
   const template = state.resource.kind === 'ready' ? state.resource.template : undefined
   const catalogueResource = useBuilderCatalogue(undefined, template?.site)
@@ -400,6 +401,7 @@ function TemplateBuilder() {
                 total={blocks.length}
                 fields={fieldsFor(selectedBlock)}
                 itemFields={itemFieldsFor(selectedBlock)}
+                partFields={partFieldsFor(selectedBlock)}
                 item={item}
                 cost={
                   selectedEntry

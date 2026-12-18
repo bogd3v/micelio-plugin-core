@@ -16,6 +16,8 @@ interface ComponentAttribute {
   customField?: string
   /** A relation attribute: the UID of the content type it points at. */
   target?: string
+  /** A string attribute: the pattern its value must match (`url` of `section.link`). */
+  regex?: string
 }
 
 /** A component's schema, reduced to what the panel reads. */
@@ -39,6 +41,11 @@ interface OptionField {
   name: string
   /** The values the editor may pick: the contract's, as the site merges them, that the host stores. */
   values: string[]
+  /**
+   * An enumeration of a part that requires a value (`license` of an image credit): set by
+   * `partFieldsOf` only, since a block's options always hold one.
+   */
+  required?: true
 }
 
 /** A repeatable component of the block: its items open one level down. */
@@ -70,6 +77,15 @@ export interface RelationField {
   target: string
 }
 
+/**
+ * A single (non-repeatable) component of a block or an item, such as a link or a badge: its fields
+ * show in a titled group of the panel (`PartInputs`).
+ */
+export interface PartField {
+  name: string
+  component: string
+}
+
 /** What the panel shows for a block. */
 export interface BlockFields {
   options: OptionField[]
@@ -80,6 +96,8 @@ export interface BlockFields {
   icons?: IconField[]
   /** The relations; absent for a component that has none. */
   relations?: RelationField[]
+  /** The single components, `group` left out; absent for a component that has none. */
+  parts?: PartField[]
   items: ItemsField[]
 }
 
@@ -98,19 +116,25 @@ export interface MediaFile {
 
 const TEXT_TYPES = new Set(['string', 'text', 'richtext'])
 
+const isRow = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
 /** The instance ids of a block and of an item (ADR-0018, section 1): the server writes them, editors never see them. */
 const HIDDEN_FIELDS: ReadonlySet<string> = new Set(['blockId', 'itemId'])
 
+/** The group key of a page section (ADR-0022, section 2): #202 edits it, not the panel's parts. */
+const GROUP_FIELD = 'group'
+
 /**
  * Sorts the attributes of a component into what the panel edits: options, text, media, icons,
- * relations and items.
+ * relations, parts and items.
  *
  * @remarks
  * An option is an enumeration the block's contract exposes (`exposed`, with the values the site
  * allows); an enumeration the contract does not expose is left alone, as is every attribute the
  * panel does not edit, the `blockId` and `itemId` instance ids among them. A relation is kept with
- * its target. The panel shows only what the host stores, so a value the host's enumeration lacks
- * is never offered.
+ * its target, a part (a single component) with its component, except the `group` key. The panel
+ * shows only what the host stores, so a value the host's enumeration lacks is never offered.
  *
  * @param exposed - The block's options as the site merges them, `values` by name.
  */
@@ -122,6 +146,7 @@ export function fieldsOf(
   const media: MediaField[] = []
   const icons: IconField[] = []
   const relations: RelationField[] = []
+  const parts: PartField[] = []
   for (const [name, attribute] of Object.entries(schema?.attributes ?? {})) {
     if (HIDDEN_FIELDS.has(name)) continue
     if (attribute.customField === ICON_FIELD) {
@@ -153,16 +178,20 @@ export function fieldsOf(
         component: attribute.component,
         required: attribute.required === true,
       })
+    } else if (attribute.type === 'component' && attribute.component && name !== GROUP_FIELD) {
+      parts.push({ name, component: attribute.component })
     }
   }
   if (media.length > 0) fields.media = media
   if (icons.length > 0) fields.icons = icons
   if (relations.length > 0) fields.relations = relations
+  if (parts.length > 0) fields.parts = parts
   return fields
 }
 
 /**
- * The names of the required text fields, media fields and item lists of a block that are empty.
+ * The names of the required text fields, media fields, item lists and part options of a block that
+ * are empty.
  *
  * @param skip - Fields to leave out: an island's static alternative is required before the page
  * goes to review (`islandAlternativeMissing`), not to save.
@@ -198,28 +227,47 @@ export function missingRequired(
       ({ name, required }) => required && !skip.includes(name) && itemsOf(values, name).length === 0
     )
     .map(({ name }) => name)
-  return [...text, ...media, ...icons, ...items]
+  const options = fields.options
+    .filter(
+      ({ name, required }) =>
+        required === true &&
+        !skip.includes(name) &&
+        !(typeof values[name] === 'string' && values[name] !== '')
+    )
+    .map(({ name }) => name)
+  return [...text, ...media, ...icons, ...items, ...options]
 }
 
 /**
- * Whether a block lacks something its component requires, in itself or in one of its items: the
- * check the builder makes before it saves.
+ * Whether a block lacks something its component requires, in itself, in one of its items or in a
+ * part either of them holds: the check the builder makes before it saves. A part that is empty
+ * (`null`) lacks nothing: only one that holds a value is checked.
  *
  * @param itemFields - The fields of the item component, by the field that holds the items.
  * @param skip - The block's own fields to leave out (see `missingRequired`).
+ * @param partFields - The fields of each part's component, by component UID.
  */
 export function isIncomplete(
   fields: BlockFields,
   itemFields: Record<string, BlockFields>,
   values: Record<string, unknown>,
-  skip: readonly string[] = []
+  skip: readonly string[] = [],
+  partFields: Record<string, BlockFields> = {}
 ): boolean {
-  if (missingRequired(fields, values, skip).length > 0) return true
+  const lacksPart = (own: BlockFields, row: Record<string, unknown>) =>
+    (own.parts ?? []).some(({ name, component }) => {
+      const part = row[name]
+      const inner = partFields[component]
+      return inner !== undefined && isRow(part) && missingRequired(inner, part).length > 0
+    })
+  if (missingRequired(fields, values, skip).length > 0 || lacksPart(fields, values)) return true
   return fields.items.some(({ name }) => {
     const inner = itemFields[name]
     return (
       inner !== undefined &&
-      itemsOf(values, name).some((item) => missingRequired(inner, item).length > 0)
+      itemsOf(values, name).some(
+        (item) => missingRequired(inner, item).length > 0 || lacksPart(inner, item)
+      )
     )
   })
 }

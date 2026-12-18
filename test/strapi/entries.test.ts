@@ -10,6 +10,9 @@ import { adminService, localesService } from './services'
 const PAGE = 'api::page.page' as UID.ContentType
 const CATEGORY = CATEGORY_UID as UID.ContentType
 const TAG = TAG_UID as UID.ContentType
+// Page types of the test app: site-scoped and made with `withPageSettings`; a leaflet is editorial.
+const HANDOUT = 'api::handout.handout' as UID.ContentType
+const LEAFLET = 'api::leaflet.leaflet' as UID.ContentType
 const READ = 'plugin::content-manager.explorer.read'
 const PASSWORD = 'Password1234'
 
@@ -155,6 +158,113 @@ describe('the entries of a site-scoped type', () => {
       { documentId: modified, label: 'modified', status: 'modified' },
       { documentId: published, label: 'published', status: 'published' },
     ])
+  })
+
+  it('lists the pages of the site and locale with their path', async () => {
+    // Two page types (site-scoped, made with `withPageSettings`): one without the workflow, so the
+    // document service publishes it, and one editorial, whose pages stay drafts here.
+    const handouts = strapi.documents(HANDOUT)
+    const leaflets = strapi.documents(LEAFLET)
+    const started = (
+      await handouts.create({
+        locale: 'en',
+        data: { title: 'Get started', slug: 'get-started', site } as never,
+      })
+    ).documentId
+    await handouts.publish({ documentId: started, locale: 'en' } as never)
+    const pricing = (
+      await leaflets.create({
+        locale: 'en',
+        data: { title: 'Pricing', slug: 'pricing', site } as never,
+      })
+    ).documentId
+    const row = (await strapi.db.query(SITE_UID).findOne({ where: { documentId: site } })) as {
+      id: number
+    }
+    await leaflets.create({
+      locale: 'es',
+      data: { title: 'Precios', slug: 'precios', site: { connect: [{ id: row.id }] } } as never,
+    })
+    await handouts.create({
+      locale: 'en',
+      data: { title: 'Elsewhere', slug: 'elsewhere', site: other } as never,
+    })
+
+    const answer = await entries({ pages: 'true', site, locale: 'en' })
+    expect(answer.status).toBe(200)
+    expect(answer.headers.get('cache-control')).toBe('private, no-store')
+    const body = (await answer.json()) as { data: unknown[]; meta: unknown }
+    // Another site's page and another locale's are not listed, and `api::page.page`, made without
+    // `withPageSettings`, is not a page type.
+    expect(body.data).toEqual([
+      {
+        uid: HANDOUT,
+        documentId: started,
+        path: '/get-started',
+        label: 'Get started',
+        status: 'published',
+      },
+      { uid: LEAFLET, documentId: pricing, path: '/pricing', label: 'Pricing', status: 'draft' },
+    ])
+    expect(body.meta).toEqual({ pagination: { page: 1, pageSize: 20, pageCount: 1, total: 2 } })
+    // `q` matches the title or the slug.
+    const found = async (q: string) =>
+      (
+        (await (await entries({ pages: 'true', site, locale: 'en', q })).json()) as {
+          data: { path: string }[]
+        }
+      ).data.map(({ path }) => path)
+    await expect(found('PRIC')).resolves.toEqual(['/pricing'])
+    await expect(found('get-st')).resolves.toEqual(['/get-started'])
+    const spanish = (await (await entries({ pages: 'true', site, locale: 'es' })).json()) as {
+      data: { path: string }[]
+    }
+    expect(spanish.data.map(({ path }) => path)).toEqual(['/precios'])
+
+    // A caller lists only the page types it may read; `uid` and `pages` together are refused.
+    const none = (await (
+      await entries({ pages: 'true', site, locale: 'en' }, 'pages-only@example.com')
+    ).json()) as { data: unknown[] }
+    expect(none.data).toEqual([])
+    for (const query of [
+      { pages: 'true', uid: HANDOUT, site },
+      { pages: 'yes', site },
+      { pages: 'true' },
+    ]) {
+      const invalid = await entries(query)
+      expect(invalid.status).toBe(400)
+      expect(await invalid.json()).toMatchObject({ code: 'entriesRequestInvalid' })
+    }
+  })
+
+  it('reads more than one page of pages with no entry twice and none left out', async () => {
+    // 25 pages of the other site across both page types, hyphenated slugs among them: in a
+    // collation that ignores a hyphen (PostgreSQL's) their order is not JavaScript's.
+    const slugs = Array.from({ length: 25 }, (_, n) =>
+      n % 2 === 0 ? `p-${String(n).padStart(2, '0')}` : `p${String(n).padStart(2, '0')}`
+    )
+    for (const [n, slug] of slugs.entries()) {
+      await strapi.documents(n % 3 === 0 ? LEAFLET : HANDOUT).create({
+        locale: 'en',
+        data: { title: `Page ${slug}`, slug, site: other } as never,
+      })
+    }
+    const read = async (page: number) =>
+      (await (
+        await entries({ pages: 'true', site: other, locale: 'en', page: String(page) })
+      ).json()) as {
+        data: { path: string }[]
+        meta: { pagination: { total: number; pageCount: number } }
+      }
+    const first = await read(1)
+    const second = await read(2)
+    // `elsewhere`, made by the case above, is a page of the other site too.
+    expect(first.meta.pagination).toMatchObject({ total: 26, pageCount: 2 })
+    expect(first.data).toHaveLength(20)
+    expect(second.data).toHaveLength(6)
+    const paths = [...first.data, ...second.data].map(({ path }) => path)
+    expect(new Set(paths).size).toBe(26)
+    expect(paths.toSorted()).toEqual(['/elsewhere', ...slugs.map((slug) => `/${slug}`)].toSorted())
   })
 
   it('refuses a type that is not site-scoped and a caller who cannot read the type', async () => {

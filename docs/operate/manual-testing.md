@@ -169,6 +169,30 @@ one in Español ("Noticias").
 6. Add a **FAQ**, add an item and open it: **Answer** has bold, italic and link only, and the hint
    _Headings and code are not offered inside an item (the block owns its hierarchy)._
 
+### Try the links, badges and credits of the builder
+
+1. Open the builder on "Open source, in plain words", add a **Hero** from the palette and type its
+   **Title**. The panel shows **Badge**, **Primary link** and **Secondary link**, each a titled
+   group; nothing of them is saved yet. In the Content Manager the hero has no badge and no link.
+2. In **Primary link**, type a **Label**. **Link to** reads **Page**: select the field under it and
+   press `Enter`. The list shows each page of the site in English as its path, title and state
+   (_/open-source · Open source, in plain words (draft)_), and the hint says _Linking a draft warns
+   at send to review._ Choose one: about a second later the toolbar says _Saved_. Open the page in
+   the Content Manager and expand the hero: **Primary link** has the label and the path, `/<slug>`.
+3. In **Secondary link**, press **Address** and type `example.com`: the field says _Not an
+   address_ and nothing is saved. Type `https://example.com`, tick **External site** and press
+   **end** under **Icon position**: the toast says _Secondary link changed_. In the Content Manager
+   the link has the address, **external** on and the icon position `end`. Change its label there,
+   save, and reload the builder: the hero's **Secondary link** opens on **Address** with the new
+   label, and **Primary link** opens on **Page** with the page you chose.
+4. In **Badge**, type a **Text** and pick an icon: the Content Manager shows the badge. Press
+   **Remove badge**: the Content Manager shows none.
+5. Press **Send to review**. The dialog lists the link to the draft page and **Show the link of
+   block N: primaryLink**; press it. The dialog closes, the hero is selected and **Primary link**
+   says _Links to "…", a draft: /… answers 404 until it is published. · linkToDraft_.
+6. Press **Remove link** in **Primary link**: the Content Manager shows no primary link.
+7. Set the language to Español and reload: **Enlace principal**, **Página** and **Dirección**.
+
 ## Try the islands
 
 The seed adds a draft page, "Islands without their alternative": a text section, a Scene with no

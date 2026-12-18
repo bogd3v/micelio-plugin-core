@@ -97,6 +97,33 @@ describe('the fields of the panel', () => {
     expect(fieldsOf(grid, {})).not.toHaveProperty('relations')
   })
 
+  it('sorts a single part into parts and leaves group out', () => {
+    // The hero of micelio-cms (contract/block-parts.ts): two links, a badge and the group key.
+    const hero = {
+      uid: 'section.hero',
+      attributes: {
+        title: { type: 'string', required: true },
+        badge: { type: 'component', repeatable: false, component: 'section.hero-badge' },
+        primaryLink: { type: 'component', repeatable: false, component: 'section.link' },
+        secondaryLink: { type: 'component', component: 'section.link' },
+        group: { type: 'component', repeatable: false, component: 'section.group' },
+        items: { type: 'component', repeatable: true, component: 'section.feature-item' },
+      },
+    }
+    const fields = fieldsOf(hero, {})
+    expect(fields.parts).toEqual([
+      { name: 'badge', component: 'section.hero-badge' },
+      { name: 'primaryLink', component: 'section.link' },
+      { name: 'secondaryLink', component: 'section.link' },
+    ])
+    // A repeatable component stays a list of items.
+    expect(fields.items).toEqual([
+      { name: 'items', component: 'section.feature-item', required: false },
+    ])
+    // Absent for a component that has none, as relations are.
+    expect(fieldsOf(grid, {})).not.toHaveProperty('parts')
+  })
+
   it('marks a richtext field as Markdown, and no other text', () => {
     const prose = {
       uid: 'shared.rich-text',

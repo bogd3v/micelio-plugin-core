@@ -31,7 +31,8 @@ export function useBuilderContent(
   locale: string | null
 ): BuilderContent {
   const [catalogue, setCatalogue] = useState<BuilderCatalogue>()
-  const { byComponent, entryOf, fieldsFor, itemFieldsFor } = useBlockLookup(catalogue)
+  const { byComponent, entryOf, fieldsFor, itemFieldsFor, partFieldsFor } =
+    useBlockLookup(catalogue)
   const state = useBuilderDocument(
     uid,
     documentId,
@@ -42,7 +43,8 @@ export function useBuilderContent(
         fieldsFor(block),
         itemFieldsFor(block),
         block.fields,
-        islandOf(entryOf(block))?.alternative
+        islandOf(entryOf(block))?.alternative,
+        partFieldsFor(block)
       ),
     catalogue?.schemas
   )
@@ -60,5 +62,6 @@ export function useBuilderContent(
     entryOf,
     fieldsFor,
     itemFieldsFor,
+    partFieldsFor,
   }
 }

@@ -30,7 +30,10 @@ nothing, and lists:
 - that every island has its static alternative (the dialog opens only once the server agrees);
 - the page's weight against its budget, when the cost meter has measured it;
 - each warning of the server: `linkToDraft`, a link of a block to a page of the same site that is
-  not published, which answers 404 until that page is.
+  not published, which answers 404 until that page is. In the builder each such link has
+  **Show the link of block N: <field>**, which closes the dialog and selects the block; the warning
+  then shows under the link in the panel until the link points elsewhere
+  ([The selected block](builder.md#the-selected-block)).
 
 A warning does not stop the page: the button reads **Send anyway**. The note for the reviewer is
 optional, at most 1000 characters; the reviewer reads it on the In review page.
