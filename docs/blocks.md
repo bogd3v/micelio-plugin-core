@@ -15,7 +15,7 @@ The first catalogue was the 19 blocks of ADR-0018, section 6, read from `micelio
 | `contract/block-options.ts`   | `variant` and `presentation`, with which an entry declares its options                                                                                                   |
 | `contract/block-types.ts`     | The types of an entry, the modules of a site and the categories of the palette ([Categories](#categories))                                                               |
 | `contract/fields.ts`          | The builders the fields are written with (zod)                                                                                                                           |
-| `contract/options.ts`         | The presentation options vocabulary: the ten names and their values                                                                                                      |
+| `contract/options.ts`         | The presentation options vocabulary: the eleven names and their values                                                                                                   |
 | `contract/blocks.schema.json` | Generated: the JSON Schema of each block's content as the content API answers it, published as `./blocks.schema.json`                                                    |
 | `docs/blocks.md`              | This file. The reference below the marker is generated; the rest is written by hand                                                                                      |
 | `GET /micelio/blocks`         | The catalogue for the admin panel, with each block's JSON Schema ([`docs/api.md`](api.md))                                                                               |
@@ -53,7 +53,7 @@ Every entry has a `category`, where the builder's palette lists it whatever zone
 
 ## Presentation options
 
-A block's `options` are a closed set of presentation values (ADR-0018, section 1). `variant` is the block's own set. The rest come from one vocabulary, `contract/options.ts`: ten names with short value sets, each with a default (in bold below) that keeps today's content valid. A block declares which names it exposes (the reference below lists them per block) and offers all of a name's values, less the two withheld below. The vocabulary is the only place a value is written; a theme styles each value and may restyle it, and how it does so is in `docs/themes/` of `micelio`.
+A block's `options` are a closed set of presentation values (ADR-0018, section 1). `variant` is the block's own set. The rest come from one vocabulary, `contract/options.ts`: eleven names with short value sets, each with a default (in bold below) that keeps today's content valid. A block declares which names it exposes (the reference below lists them per block) and offers all of a name's values, less the two withheld below. The vocabulary is the only place a value is written; a theme styles each value and may restyle it, and how it does so is in `docs/themes/` of `micelio`.
 
 | Option         | Values, in the artboard's order (default in bold) | Exposed by                                                                                   |
 | -------------- | ------------------------------------------------- | -------------------------------------------------------------------------------------------- |
@@ -67,6 +67,7 @@ A block's `options` are a closed set of presentation values (ADR-0018, section 1
 | `height`       | `s`, **`m`**, `l`, `full`                         | `hero`, `scene`, `playground`                                                                |
 | `iconStyle`    | **`outline`**, `filled`                           | every block with an icon field ([Icons](#icons)): `hero`, `media-showcase`, `pricing`, `cta` |
 | `iconPosition` | **`start`**, `end`, `only`                        | no block: a field of the `section.link` part ([Link](#link))                                 |
+| `treatment`    | **`original`**, `monochrome`                      | `logo-cloud` ([Logo cloud](#logo-cloud))                                                     |
 
 `tone` and `align` are on the thirteen page sections (`page.sections`) that have options: `reusable` has none of its own ([Reusable](#reusable)). A `scene` offers them only in its `inline` variant: its `background` variant paints its own poster, and a save that sets either on it (a `scene` with no `variant` takes `background`) is refused with `blockOptionInvalid` unless the value is the option's default, the only value allowed (the content API stores both on a `scene`). The builder leaves both out of a new `background` scene, so a site's default of either never reaches it.
 
@@ -106,6 +107,29 @@ The twelve sections whose renderer uses `SectionHead` (`hero`, `feature-grid`, `
 `badge` (`section.hero-badge`) is a short label above the title: a `text` and an optional `icon`, decorative beside it ([Icons](#icons)). Both are optional, and the badge renders only with a `text`. Adding `badge` and `background` is a MINOR of the contract.
 
 The renderer is the third pull request of micelio-cms#460, in `micelio`: until it ships, `badge` and `background` are stored and not rendered, and `full-bleed` paints `media`.
+
+## Logo cloud
+
+`logo-cloud` (`section.logo-cloud`) holds `section.logo` entries: an `image`, a `name` and an optional `url`. The image is the brand's own mark, an SVG or a raster file, so a logo has no `customIcon` (ADR-0021, section 7). `treatment` says how the marks are drawn: `original`, in their own colours, or `monochrome`, in one (micelio-cms#455). Adding it is a MINOR of the contract; a block without it renders as before. The renderer is the third pull request of micelio-cms#455, in `micelio`: until it ships, `monochrome` is stored and renders as `original`.
+
+**SVG images at save.** On `create`, `update` and `clone` of any type with a dynamic zone, the plugin reads the file of each logo of the data whose stored type is `image/svg+xml` and refuses the save with `logoSvgInvalid` ([`docs/api.md`](api.md#errors)) when it breaks an element rule of ADR-0021, section 4: the problem detail names the zone, the position, the logo and the `rule`. A raster image is not read. The rules of a glyph (its `viewBox`, its colours, its size) are not a logo's.
+
+| `rule`           | What the file has                                                                                                                                                                                          |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `script`         | A `<script>` element                                                                                                                                                                                       |
+| `style`          | A `<style>` element or an `xml-stylesheet` instruction; a `style` attribute is allowed                                                                                                                     |
+| `image`          | An `<image>` element                                                                                                                                                                                       |
+| `foreignObject`  | A `<foreignObject>` element                                                                                                                                                                                |
+| `a`              | An `<a>` element                                                                                                                                                                                           |
+| `externalUse`    | A `<use>` whose `href` is not a fragment (`#name`) of the file                                                                                                                                             |
+| `eventAttribute` | An attribute whose name starts with `on`                                                                                                                                                                   |
+| `xlinkHref`      | An `xlink:href` attribute, whatever its prefix                                                                                                                                                             |
+| `dataUrl`        | A `data:` URL in an attribute                                                                                                                                                                              |
+| `id`             | An `id` or `xml:id` attribute; drawing tools write one on layers, so export the logo without them; a mark that needs one, for a gradient, goes in as a raster image                                        |
+| `notSvg`         | Markup that does not parse as SVG, or that cannot be checked: a compressed file, an encoding other than UTF-8, US-ASCII or ISO-8859-1, a document type with declarations, a root without the SVG namespace |
+| `unreadable`     | Nothing: the file could not be read from the media library (missing, or no answer from the storage in 10 seconds); the server log has the cause                                                            |
+
+Stored content is not re-checked: a logo stored before the rule keeps rendering, as an `<img>`, which runs no script, until a save writes its block again. A file replaced in the media library is checked at the next such save. The dry run and the apply of an import check the files of the archive too.
 
 ## Newsletter consent
 
@@ -217,7 +241,7 @@ The generated schema marks the field with `x-micelio-icon`, the declaration (`{ 
 | `stats`        | `stat.icon`            | Beside text: decorative                                           | 33        |
 | `pricing`      | `plan.features[].icon` | Beside text: decorative                                           | 41        |
 
-A brand's own mark is the one exception, `customIcon` (an upload, ADR-0021, section 7), offered only where a later entry allows it (`logo`, `badge`) and never with `icon` on the same item; none of the four does.
+A brand's own mark is the one exception, `customIcon` (an upload, ADR-0021, section 7), offered only where a later entry allows it (`badge`) and never with `icon` on the same item; none of the four does. A `logo` has none: its `image` already is the mark ([Logo cloud](#logo-cloud)).
 
 Of the plan's later icons, the hero's badge has one: `badge.icon`, beside its text ([Hero](#hero), plan line 16).
 
@@ -326,28 +350,28 @@ The CSS of 2026-12-03 is the core's rules alone: the theme's own file is no long
 
 ## Blocks
 
-| id               | Component                | Category     | `variant` (default first)         | Other options                                    | CSS (B gzip) | JS (B gzip) | Island                 |
-| ---------------- | ------------------------ | ------------ | --------------------------------- | ------------------------------------------------ | ------------ | ----------- | ---------------------- |
-| `hero`           | `section.hero`           | `structure`  | `centered`, `split`, `full-bleed` | `layout`, `align`, `tone`, `height`, `iconStyle` | 737          | 1580        | No                     |
-| `feature-grid`   | `section.feature-grid`   | `structure`  | `grid`, `list`, `bento`           | `columns`, `density`, `align`, `tone`            | 643          | 1350        | No                     |
-| `media-showcase` | `section.media-showcase` | `structure`  | `left`, `right`, `stacked`        | `align`, `tone`, `ratio`, `iconStyle`            | 214          | 1398        | No                     |
-| `stats`          | `section.stats`          | `data`       | `row`, `cards`                    | `columns`, `align`, `tone`                       | 527          | 540         | No                     |
-| `logo-cloud`     | `section.logo-cloud`     | `conversion` | `row`, `marquee`                  | `columns`, `density`, `align`, `tone`            | 497          | 1446        | No                     |
-| `testimonials`   | `section.testimonials`   | `people`     | `single`, `grid`                  | `layout`, `columns`, `density`, `align`, `tone`  | 599          | 1482        | No                     |
-| `pricing`        | `section.pricing`        | `conversion` | `cards`, `table`                  | `columns`, `align`, `tone`, `iconStyle`          | 805          | 1297        | No                     |
-| `faq`            | `section.faq`            | `conversion` | `list`, `two-columns`             | `density`, `align`, `tone`                       | 527          | 525         | No                     |
-| `cta`            | `section.cta`            | `conversion` | `banner`, `card`                  | `layout`, `align`, `tone`, `iconStyle`           | 483          | 931         | No                     |
-| `post-list`      | `section.post-list`      | `data`       | `cards`, `list`, `featured`       | `columns`, `density`, `align`, `tone`            | 375          | 790         | No                     |
-| `newsletter`     | `section.newsletter`     | `conversion` | `inline`, `card`                  | `align`, `tone`                                  | 814          | 1593        | No                     |
-| `gallery`        | `section.gallery`        | `media`      | `grid`, `masonry`, `slider`       | `width`, `density`, `align`, `tone`              | 1970         | 3888        | `lightbox` (media)     |
-| `scene`          | `section.scene`          | `media`      | `background`, `inline`            | `align`, `tone`, `height`                        | 601          | 1303        | `scene` (3d)           |
-| `prose`          | `shared.rich-text`       | `writing`    |                                   |                                                  | 1895         | 610         | No                     |
-| `quote`          | `shared.quote`           | `writing`    |                                   | `width`, `align`                                 | 293          | 259         | No                     |
-| `media`          | `shared.media`           | `media`      |                                   | `width`, `ratio`                                 | 543          | 1400        | No                     |
-| `playground`     | `shared.playground`      | `media`      |                                   | `height`                                         | 633          | 1758        | `playground` (runtime) |
-| `code`           | `shared.code`            | `writing`    |                                   | `width`                                          | 1240         | 867         | No                     |
-| `table`          | `shared.table`           | `writing`    |                                   | `width`, `density`                               | 805          | 1186        | No                     |
-| `reusable`       | `section.reusable`       | `structure`  |                                   |                                                  | 814          | 1593        | No                     |
+| id               | Component                | Category     | `variant` (default first)         | Other options                                      | CSS (B gzip) | JS (B gzip) | Island                 |
+| ---------------- | ------------------------ | ------------ | --------------------------------- | -------------------------------------------------- | ------------ | ----------- | ---------------------- |
+| `hero`           | `section.hero`           | `structure`  | `centered`, `split`, `full-bleed` | `layout`, `align`, `tone`, `height`, `iconStyle`   | 737          | 1580        | No                     |
+| `feature-grid`   | `section.feature-grid`   | `structure`  | `grid`, `list`, `bento`           | `columns`, `density`, `align`, `tone`              | 643          | 1350        | No                     |
+| `media-showcase` | `section.media-showcase` | `structure`  | `left`, `right`, `stacked`        | `align`, `tone`, `ratio`, `iconStyle`              | 214          | 1398        | No                     |
+| `stats`          | `section.stats`          | `data`       | `row`, `cards`                    | `columns`, `align`, `tone`                         | 527          | 540         | No                     |
+| `logo-cloud`     | `section.logo-cloud`     | `conversion` | `row`, `marquee`                  | `columns`, `density`, `align`, `tone`, `treatment` | 497          | 1446        | No                     |
+| `testimonials`   | `section.testimonials`   | `people`     | `single`, `grid`                  | `layout`, `columns`, `density`, `align`, `tone`    | 599          | 1482        | No                     |
+| `pricing`        | `section.pricing`        | `conversion` | `cards`, `table`                  | `columns`, `align`, `tone`, `iconStyle`            | 805          | 1297        | No                     |
+| `faq`            | `section.faq`            | `conversion` | `list`, `two-columns`             | `density`, `align`, `tone`                         | 527          | 525         | No                     |
+| `cta`            | `section.cta`            | `conversion` | `banner`, `card`                  | `layout`, `align`, `tone`, `iconStyle`             | 483          | 931         | No                     |
+| `post-list`      | `section.post-list`      | `data`       | `cards`, `list`, `featured`       | `columns`, `density`, `align`, `tone`              | 375          | 790         | No                     |
+| `newsletter`     | `section.newsletter`     | `conversion` | `inline`, `card`                  | `align`, `tone`                                    | 814          | 1593        | No                     |
+| `gallery`        | `section.gallery`        | `media`      | `grid`, `masonry`, `slider`       | `width`, `density`, `align`, `tone`                | 1970         | 3888        | `lightbox` (media)     |
+| `scene`          | `section.scene`          | `media`      | `background`, `inline`            | `align`, `tone`, `height`                          | 601          | 1303        | `scene` (3d)           |
+| `prose`          | `shared.rich-text`       | `writing`    |                                   |                                                    | 1895         | 610         | No                     |
+| `quote`          | `shared.quote`           | `writing`    |                                   | `width`, `align`                                   | 293          | 259         | No                     |
+| `media`          | `shared.media`           | `media`      |                                   | `width`, `ratio`                                   | 543          | 1400        | No                     |
+| `playground`     | `shared.playground`      | `media`      |                                   | `height`                                           | 633          | 1758        | `playground` (runtime) |
+| `code`           | `shared.code`            | `writing`    |                                   | `width`                                            | 1240         | 867         | No                     |
+| `table`          | `shared.table`           | `writing`    |                                   | `width`, `density`                                 | 805          | 1186        | No                     |
+| `reusable`       | `section.reusable`       | `structure`  |                                   |                                                    | 814          | 1593        | No                     |
 
 ### `hero`
 
@@ -453,6 +477,7 @@ The CSS of 2026-12-03 is the core's rules alone: the theme's own file is no long
   - `density`: `comfortable`, `compact`; default `comfortable`
   - `align`: `start`, `center`; default `start`
   - `tone`: `default`, `raised`, `accent`; default `default`
+  - `treatment`: `original`, `monochrome`; default `original`
 - **Cost:** 497 B of CSS and 1446 B of JS, gzip
 - **Static:** Itself: the marquee is CSS only, and it stops under reduced motion and when a logo is a link.
 

@@ -1,7 +1,7 @@
-// A fixture type for the testimonial rating suite: a site-scoped page of sections whose zone holds
-// `section.testimonials`. Other fixtures keep their zones, so their suites keep counting the same
+// A fixture type for the suites of the testimonial rating and of the SVG logos: a site-scoped page of
+// sections whose zone holds `section.testimonials` and `section.logo-cloud`. Other fixtures keep their zones, so their suites keep counting the same
 // blocks. Like the others it adds nothing of the distribution. It is left out of the archive
-// (`export: never`); the import suite of the rating turns that off for its own run.
+// (`export: never`); the import suites of the two turn that off for their own run.
 const { withSiteScope } = require('../../../../../micelio.js')
 
 module.exports = withSiteScope({
@@ -14,7 +14,7 @@ module.exports = withSiteScope({
     title: { type: 'string', required: true },
     sections: {
       type: 'dynamiczone',
-      components: ['section.testimonials'],
+      components: ['section.testimonials', 'section.logo-cloud'],
     },
   },
 })

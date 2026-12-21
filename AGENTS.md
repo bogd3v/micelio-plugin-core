@@ -110,6 +110,7 @@ npm run build -w @micelio/icons  # the glyphs, NOTICE and LICENSES of @micelio/i
   - `testimonial-rating/` is the rating of a testimonial at save (micelio-cms#451): `rules.ts` (pure: the first `rating` of a `testimonials` item that is not a whole number from 1 to 5) and `error.ts` (`TestimonialRatingError`, which the `site-scope` route middleware answers as the problem detail `testimonialRatingInvalid`, naming the position and the rating); the `block-options` document service middleware and the dry run of an import run it. `docs/api.md`, `docs/blocks.md`.
   - `code-highlight/` is the highlighted lines of the `code` block at save (micelio-cms#448): `rules.ts` (pure: the first `highlight` line of a `shared.code` block that is not a whole number from 1 to the lines of its `code`) and `error.ts` (`CodeHighlightError`, which the `site-scope` route middleware answers as the problem detail `codeHighlightInvalid`, naming the position and the line); the `block-options` document service middleware and the dry run of an import run it. `docs/api.md`, `docs/blocks.md`, "Code".
   - `table-cells/` is the cells of the `table` block at save (micelio-cms#449): `rules.ts` (pure: the first row of a `shared.table` block whose number of `cells` is not the number of its `columns`) and `error.ts` (`TableCellsError`, which the `site-scope` route middleware answers as the problem detail `tableCellsInvalid`, naming the position and the row); the `block-options` document service middleware and the dry run of an import run it. `docs/api.md`, `docs/blocks.md`, "Table".
+  - `logo-svg/` is the SVG image of a logo at save (micelio-cms#455): `rules.ts` (pure: `svgRuleOf`, the first element rule of ADR-0021, section 4, an SVG file breaks, and the logos of the `logo-cloud` blocks), `check.ts` (reads the file from the media library, or from the archive in an import) and `error.ts` (`LogoSvgError`, which the `site-scope` route middleware answers as the problem detail `logoSvgInvalid`, naming the position, the logo and the rule); the `block-options` document service middleware and the dry run of an import run it. `docs/api.md`, `docs/blocks.md`, "Logo cloud".
   - `islands/` is the rule of the islands (#56): `rules.ts` (pure: the island blocks of a zone whose
     static alternative lacks a field, `islandAlternativeMissing`, and a zone with more than one
     `scene` of `variant: background`, `sceneBackgroundLimit`), `check.ts` (reads a draft's zones
@@ -198,7 +199,7 @@ never`; a CMS-wide one is a row of its owner site with `scope: cms`), the `pageT
   `block-parts.ts` (the parts and the fields the entries share), `block-options.ts` (`variant` and `presentation`, which declare an entry's options) and `block-types.ts`,
   `islands.ts` (what the catalogue and the admin share about islands: the five kinds, the 1 MB
   rule that decides the trigger, and what counts as a filled field), `options.ts` (the
-  presentation options vocabulary: ten names,
+  presentation options vocabulary: eleven names,
   their values and what articles withhold), `fields.ts` (the zod field builders),
   `strapi.ts` (a block's JSON Schema read back as Strapi attributes) and the generated
   `blocks.schema.json`, published as `./blocks.schema.json`.

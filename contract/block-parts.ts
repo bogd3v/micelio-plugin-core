@@ -91,7 +91,10 @@ export const faqItem = part('section.faq-item', {
   answer: richtext({ required: true }),
   defaultOpen: boolean({ default: false }),
 })
-/** One logo of a `logo-cloud`. */
+/**
+ * One logo of a `logo-cloud`. Its `image` is the brand's own mark, so it has no `customIcon`
+ * (ADR-0021, section 7); an SVG one is checked at save (`logoSvgInvalid`).
+ */
 export const logo = part('section.logo', {
   itemId: ITEM_ID,
   image: media(['images'], { required: true }),

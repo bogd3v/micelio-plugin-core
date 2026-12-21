@@ -615,6 +615,15 @@ describe('the cost of a block', () => {
   })
 })
 
+// ADR-0021, section 7: a logo's image already is the brand's own mark, so a second upload is not offered.
+describe('the logo part', () => {
+  it('logo offers image and no customIcon', () => {
+    const attributes = entryOf(strapiComponents(blockOf('logo-cloud')).components, 'section.logo')
+    expect(Object.keys(attributes)).toEqual(['itemId', 'image', 'name', 'url'])
+    expect(attributes.image).toMatchObject({ type: 'media', allowedTypes: ['images'] })
+  })
+})
+
 // micelio-cms#462: a call to action gains an icon, its position, external and download.
 describe('the link part', () => {
   const hero = (link: Record<string, unknown>) => ({
