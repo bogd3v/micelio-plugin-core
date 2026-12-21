@@ -15,7 +15,7 @@ import type { BuilderFrame } from './useBuilderFrame'
 /** What the rendered blocks need from the page. */
 interface RenderedContext
   extends
-    Pick<BuilderContent, 'entryOf' | 'fieldsFor' | 'itemFieldsFor'>,
+    Pick<BuilderContent, 'entryOf' | 'fieldsFor' | 'itemFieldsFor' | 'partFieldsFor'>,
     Pick<BuilderFrame, 'report' | 'renderedAt' | 'addressOf'> {
   blocks: BuilderBlock[]
   /** The name of a block in the editor's language. */
@@ -33,7 +33,7 @@ export function useRenderedBlocks(ctx: RenderedContext): {
   /** Switches the island at a position of the frame to its static alternative, or back. */
   toggleStatic: (index: number) => void
 } {
-  const { blocks, entryOf, fieldsFor, itemFieldsFor, nameFor } = ctx
+  const { blocks, entryOf, fieldsFor, itemFieldsFor, partFieldsFor, nameFor } = ctx
   const { frame, frameState, report, renderedAt, addressOf } = ctx
   const { t } = useMessages()
   // The render mode the editor chose for an island, by block key. It is the frame's state, never
@@ -48,7 +48,8 @@ export function useRenderedBlocks(ctx: RenderedContext): {
         fieldsFor(block),
         itemFieldsFor(block),
         block.fields,
-        island?.alternative
+        island?.alternative,
+        partFieldsFor(block)
       )
       return [
         {

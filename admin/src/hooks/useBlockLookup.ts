@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 
 import { fieldsOf, type BlockFields } from '../utils/builder/fields'
 import type { BuilderBlock } from '../utils/builder/model'
+import { partFieldsOf, type PartFields } from '../utils/builder/parts'
 import type { CatalogueEntry } from '../utils/builder/palette'
 import type { BuilderCatalogue } from './useBuilderCatalogue'
 
@@ -15,9 +16,11 @@ interface BlockLookup {
   fieldsFor: (block: BuilderBlock) => BlockFields
   /** The fields of the items of each of the block's repeatable fields, by field name. */
   itemFieldsFor: (block: BuilderBlock) => Record<string, BlockFields>
+  /** The fields of each part the block and its items hold (a link, a badge), by component UID. */
+  partFieldsFor: (block: BuilderBlock) => Record<string, PartFields>
 }
 
-/** Reads the catalogue for the blocks of a page: the entry, the fields and the item fields. */
+/** Reads the catalogue for the blocks of a page: the entry, the fields, the item and part fields. */
 export function useBlockLookup(catalogue: BuilderCatalogue | undefined): BlockLookup {
   const entries = catalogue?.entries
   const byComponent = useMemo(
@@ -40,5 +43,15 @@ export function useBlockLookup(catalogue: BuilderCatalogue | undefined): BlockLo
         fieldsOf(catalogue?.schemas[group.component], {}),
       ])
     )
-  return { byComponent, entryOf, fieldsFor, itemFieldsFor }
+  const partFieldsFor = (block: BuilderBlock): Record<string, PartFields> => {
+    const own = fieldsFor(block)
+    const parts = [
+      ...(own.parts ?? []),
+      ...Object.values(itemFieldsFor(block)).flatMap((inner) => inner.parts ?? []),
+    ]
+    return Object.fromEntries(
+      parts.map(({ component }) => [component, partFieldsOf(catalogue?.schemas[component])])
+    )
+  }
+  return { byComponent, entryOf, fieldsFor, itemFieldsFor, partFieldsFor }
 }

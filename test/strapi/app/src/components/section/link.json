@@ -3,11 +3,15 @@
   "info": {
     "displayName": "Link",
     "icon": "link",
-    "description": "The `section.link` part of the catalogue: a label and an address"
+    "description": "The `section.link` part of the catalogue as micelio-cms stores it: a label, an address, an icon and the two booleans the block panel edits (#401)"
   },
   "options": {},
   "attributes": {
     "label": { "type": "string", "required": true },
-    "url": { "type": "string", "required": true }
+    "url": { "type": "string", "required": true, "regex": "^(https?://\\S+|mailto:\\S+|/\\S*)$" },
+    "icon": { "type": "customField", "customField": "plugin::micelio.icon" },
+    "iconPosition": { "type": "enumeration", "enum": ["start", "end", "only"], "default": "start" },
+    "external": { "type": "boolean" },
+    "download": { "type": "boolean" }
   }
 }

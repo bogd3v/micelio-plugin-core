@@ -1,0 +1,13 @@
+{
+  "collectionName": "components_section_hero_badges",
+  "info": {
+    "displayName": "Hero badge",
+    "icon": "star",
+    "description": "The `section.hero-badge` part of the catalogue as micelio-cms stores it: the badge above a hero's title (#401)"
+  },
+  "options": {},
+  "attributes": {
+    "text": { "type": "string" },
+    "icon": { "type": "customField", "customField": "plugin::micelio.icon", "required": false }
+  }
+}
