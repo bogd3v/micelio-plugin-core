@@ -205,6 +205,26 @@ export function iconFields(declaration: IconDeclaration): Record<string, Field> 
   }
 }
 
+/**
+ * A part whose `icon` (a catalogue name) and `customIcon` (an upload, a brand's own mark) exclude
+ * each other (ADR-0021, section 7): the content schema refuses an item with both, and the generated
+ * JSON Schema says it as `not`. Strapi has no such rule: the host's save checks it.
+ */
+export function withOneIcon<Shape extends z.ZodRawShape>(own: Part<Shape>): Part<Shape> {
+  const both = {
+    required: ['icon', 'customIcon'],
+    // The content API answers an empty field as `null`, which is no icon.
+    properties: { icon: { type: 'string' }, customIcon: { type: 'object' } },
+  }
+  const fields = own.fields
+    .refine((item) => !('icon' in item && item.icon && 'customIcon' in item && item.customIcon), {
+      path: ['customIcon'],
+      error: 'icon and customIcon exclude each other',
+    })
+    .meta({ not: both })
+  return { ...own, fields }
+}
+
 /** A nested component, from its Strapi UID and its fields. */
 export function part<Shape extends z.ZodRawShape>(uid: string, shape: Shape): Part<Shape> {
   return { component: uid, fields: z.object(shape) }

@@ -13,6 +13,8 @@ export interface JsonSchema {
   required?: string[]
   items?: JsonSchema
   anyOf?: JsonSchema[]
+  /** What the value must not match: a part whose `icon` and `customIcon` exclude each other. */
+  not?: JsonSchema
   enum?: string[]
   default?: unknown
   description?: string
@@ -49,6 +51,7 @@ const jsonSchema: z.ZodType<JsonSchema> = z.lazy(() =>
     required: z.array(z.string()).exactOptional(),
     items: jsonSchema.exactOptional(),
     anyOf: z.array(jsonSchema).exactOptional(),
+    not: jsonSchema.exactOptional(),
     enum: z.array(z.string()).exactOptional(),
     default: z.unknown().exactOptional(),
     description: z.string().exactOptional(),

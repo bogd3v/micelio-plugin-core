@@ -24,7 +24,7 @@ import { entryOf } from './element'
 // The first catalogue, as ADR-0018, section 6, lists it: id, component and `variant`, default first.
 const CATALOGUE: [string, string, string[]][] = [
   ['hero', 'section.hero', ['centered', 'split', 'full-bleed']],
-  ['feature-grid', 'section.feature-grid', ['grid', 'list', 'bento']],
+  ['feature-grid', 'section.feature-grid', ['grid', 'list', 'bento', 'numbered']],
   ['media-showcase', 'section.media-showcase', ['left', 'right', 'stacked']],
   ['stats', 'section.stats', ['row', 'cards']],
   ['logo-cloud', 'section.logo-cloud', ['row', 'marquee']],
@@ -49,11 +49,12 @@ const CATALOGUE: [string, string, string[]][] = [
 ]
 
 // "Parts and fields": each part and the blocks it is nested in. `section.link` reaches `pricing`
-// through `section.plan`; `shared.image-credit` reaches `gallery` through `shared.slide`.
+// through `section.plan` and `feature-grid` through `section.feature-item`; `shared.image-credit` reaches `gallery` through `shared.slide`.
 const PARTS: Record<string, string[]> = {
-  'section.link': ['hero', 'media-showcase', 'cta', 'pricing'],
+  'section.link': ['hero', 'feature-grid', 'media-showcase', 'cta', 'pricing'],
   'section.hero-badge': ['hero'],
   'section.feature-item': ['feature-grid'],
+  'shared.badge': ['feature-grid'],
   'section.faq-item': ['faq'],
   'section.logo': ['logo-cloud'],
   'section.plan': ['pricing'],
@@ -98,6 +99,21 @@ const components = fixture.components as Record<string, { attributes: StrapiAttr
 // Fields micelio-cms keeps for one release after the catalogue drops them, emptied and closed to
 // writes: in no block's schema, as `section.rich-text` is in no block (micelio-cms#446).
 const RETIRED: Record<string, string[]> = { 'section.gallery': ['images'] }
+
+// What micelio-cms still stores where the catalogue is ahead of it: its fourth pull request of
+// micelio-cms#461 retypes the icon and adds `numbered`. The fixture must hold exactly this, so the
+// update that brings that change fails here until the entry goes.
+const STORED_BEFORE: Record<string, StrapiAttributes> = {
+  'section.feature-grid': {
+    variant: {
+      type: 'enumeration',
+      enum: ['grid', 'list', 'bento'],
+      default: 'grid',
+      required: true,
+    },
+  },
+  'section.feature-item': { icon: { type: 'media', multiple: false, allowedTypes: ['images'] } },
+}
 
 describe('the block catalogue', () => {
   it('has exactly the 20 blocks of the catalogue (ADR-0018, section 6, less `rich-text` and `slider`, and `reusable` of ADR-0022, `code` and `table`), in its order', () => {
@@ -151,7 +167,8 @@ describe('the block catalogue', () => {
   it.each(CATALOGUE)('%s offers the variants of its component in micelio-cms', (id, component) => {
     const stored = components[component]?.attributes.variant
     const variant = blockOf(id).options.variant
-    expect(variant?.values).toEqual(stored?.enum)
+    const before = STORED_BEFORE[component]?.variant
+    expect(before?.enum ?? variant?.values).toEqual(stored?.enum)
     expect(variant?.default).toBe(stored?.default)
   })
 
@@ -171,7 +188,8 @@ describe('the block catalogue', () => {
             ([name]) => !(RETIRED[uid] ?? []).includes(name)
           )
         )
-        expect(normalized(attributes), uid).toEqual(normalized(stored))
+        const expected = { ...attributes, ...STORED_BEFORE[uid] }
+        expect(normalized(expected), uid).toEqual(normalized(stored))
       }
     }
   )
@@ -192,11 +210,11 @@ describe('the block catalogue', () => {
 
   // `section.rich-text` and `shared.slider` are left out with their blocks; they stay components of the
   // host until they are retired.
-  it('accounts for the 39 components of the fixture', () => {
+  it('accounts for the 40 components of the fixture', () => {
     const described = new Set(
       BLOCKS.flatMap((block) => Object.keys(strapiComponents(block).components))
     )
-    expect(Object.keys(components)).toHaveLength(39)
+    expect(Object.keys(components)).toHaveLength(40)
     expect(
       Object.keys(components)
         .filter((uid) => !described.has(uid))
@@ -566,10 +584,12 @@ describe('the cost of a block', () => {
     }
   })
 
-  it('a block declares one sprite entry per icon it can hold, and pricing one per plan', () => {
+  it('a block declares one sprite entry per icon it can hold, pricing one per plan, and feature-grid those of one item', () => {
     const icons = BLOCKS.filter((block) => block.cost.icons !== undefined)
     expect(Object.fromEntries(icons.map((block) => [block.id, block.cost.icons]))).toEqual({
       hero: 3 * 97,
+      // Per item: its icon, its link's and one badge's.
+      'feature-grid': 3 * 97,
       'media-showcase': 97,
       pricing: 97,
       cta: 2 * 97,
@@ -621,6 +641,62 @@ describe('the logo part', () => {
     const attributes = entryOf(strapiComponents(blockOf('logo-cloud')).components, 'section.logo')
     expect(Object.keys(attributes)).toEqual(['itemId', 'image', 'name', 'url'])
     expect(attributes.image).toMatchObject({ type: 'media', allowedTypes: ['images'] })
+  })
+})
+
+// micelio-cms#461: a feature takes its icon by name, a link and badges.
+describe('the feature-grid block', () => {
+  const file = { url: '/uploads/mark.svg', mime: 'image/svg+xml' }
+  const grid = (item: Record<string, unknown>) => ({
+    variant: 'numbered',
+    iconStyle: 'filled',
+    items: [{ title: 'Fast', ...item }, { title: 'Small' }, { title: 'Yours' }],
+  })
+  const accepts = (item: Record<string, unknown>) =>
+    blockContentSchema(blockOf('feature-grid')).safeParse(grid(item)).success
+
+  it('feature-item offers icon but never customIcon, and a badge offers icon or customIcon, not both', () => {
+    const { components: own } = strapiComponents(blockOf('feature-grid'))
+    const item = entryOf(own, 'section.feature-item')
+    const icon = { type: 'customField', customField: 'plugin::micelio.icon' }
+    expect(item.icon).toEqual(icon)
+    expect(item).not.toHaveProperty('customIcon')
+    const badge = entryOf(own, 'shared.badge')
+    expect(badge.icon).toEqual(icon)
+    expect(badge.customIcon).toEqual({ type: 'media', multiple: false, allowedTypes: ['images'] })
+
+    // No icon is required, and an empty one is `null`.
+    for (const fields of [
+      {},
+      { icon: 'rocket' },
+      { badges: [{ label: 'Nuxt' }] },
+      { badges: [{ label: 'Nuxt', icon: 'leaf', customIcon: null }] },
+      { badges: [{ label: 'Nuxt', icon: null, customIcon: file }] },
+    ]) {
+      expect(accepts(fields), JSON.stringify(fields)).toBe(true)
+    }
+    expect(accepts({ icon: file })).toBe(false)
+    expect(accepts({ badges: [{ label: 'Nuxt', icon: 'leaf', customIcon: file }] })).toBe(false)
+
+    // The generated schema says it too: `not` both, each with a value.
+    const items = nonNull(blockJsonSchema(blockOf('feature-grid')).properties?.items).items
+    expect(nonNull(items?.properties?.badges).items?.not).toEqual({
+      required: ['icon', 'customIcon'],
+      properties: { icon: { type: 'string' }, customIcon: { type: 'object' } },
+    })
+  })
+
+  it('a feature takes a link and badges, each badge with a required label and an optional address', () => {
+    expect(iconFieldsOf(blockOf('feature-grid')).map(({ path }) => path)).toEqual([
+      'items[].icon',
+      'items[].link.icon',
+      'items[].badges[].icon',
+    ])
+    const link = { label: 'Read more', url: '/docs' }
+    expect(accepts({ link, badges: [{ label: 'Nuxt', url: 'https://example.com' }] })).toBe(true)
+    expect(accepts({ link: { url: '/docs' } })).toBe(false)
+    expect(accepts({ badges: [{ url: '/docs' }] })).toBe(false)
+    expect(accepts({ badges: [{ label: 'Nuxt', url: 'javascript:x' }] })).toBe(false)
   })
 })
 

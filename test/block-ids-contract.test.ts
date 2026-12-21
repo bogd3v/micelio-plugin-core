@@ -12,6 +12,7 @@ describe('the instance ids in the catalogue', () => {
     expect(entryOf(components, component).blockId).not.toHaveProperty('required')
   })
 
+  // `shared.badge` is a list inside an item and has none: micelio-cms stores none (micelio-cms#461).
   it('gives every repeatable item an itemId, and nothing else', () => {
     const items = new Set<string>()
     const others = new Set<string>()
