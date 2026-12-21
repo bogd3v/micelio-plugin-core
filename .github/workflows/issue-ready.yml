@@ -13,6 +13,6 @@ jobs:
     permissions:
       contents: read
       issues: read
-    uses: bogd3v/micelio-engineering/.github/workflows/issue-ready.yml@9cc06cdcd1985a370d46f085a55d59b2bbab6988 # main
+    uses: bogd3v/micelio-engineering/.github/workflows/issue-ready.yml@786fb5022eabf1a5b137b9c7aac101915b2bd108 # main
     secrets:
       MICELIO_BOT_PRIVATE_KEY: ${{ secrets.MICELIO_BOT_PRIVATE_KEY }}
