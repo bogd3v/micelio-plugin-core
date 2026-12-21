@@ -87,10 +87,20 @@ export const SECTION_BLOCKS: readonly Block[] = [
       group: GROUP,
     }),
     options: {
-      variant: variant('grid', 'list', 'bento'),
-      ...presentation('feature-grid', 'section', 'columns', 'density', 'align', 'tone'),
+      variant: variant('grid', 'list', 'bento', 'numbered'),
+      ...presentation(
+        'feature-grid',
+        'section',
+        'columns',
+        'density',
+        'align',
+        'tone',
+        'iconStyle'
+      ),
     },
-    cost: { css: 643, js: 1350, island: null },
+    // Per item, as `pricing` counts per plan: its icon, its link's and one badge's. The CSS and JS are
+    // those of `v0.4.0` until the renderer of micelio-cms#461 is measured.
+    cost: { css: 643, js: 1350, island: null, icons: 3 * SPRITE_ENTRY },
     static: ITSELF,
   },
   {

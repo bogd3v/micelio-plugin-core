@@ -14,6 +14,7 @@ import {
   richtext,
   string,
   text,
+  withOneIcon,
 } from './fields'
 import { OPTIONS } from './options'
 
@@ -48,10 +49,14 @@ export const GROUP = component(
 /**
  * The gzip bytes of one sprite entry, as `docs/performance.md` of `micelio` ("Icons: the cost of a
  * sprite entry") measures the specimen's: 1 549 bytes for 16 entries, wrapper included. Declared per
- * icon a block can hold (a link's, the hero badge's). The link icons are measured (micelio-cms#462):
- * 95 B each, 95.3 in some builds, under the 97 declared. Only the hero's badge is still not measured.
+ * icon a block can hold (a link's, the hero badge's, a feature's). The link icons are measured
+ * (micelio-cms#462): 95 B each, 95.3 in some builds, under the 97 declared. The hero badge's and the
+ * ones of a feature and its badges are not measured yet.
  */
 export const SPRITE_ENTRY = 97
+
+/** The addresses a link and a badge take: `http(s)`, `mailto:` or a path of the site. */
+const ADDRESS = '^(https?://\\S+|mailto:\\S+|/\\S*)$'
 
 // Parts (ADR-0018, section 6, "Parts and fields"): they are nested in the blocks that use them and
 // are never entries of the catalogue.
@@ -63,7 +68,7 @@ export const SPRITE_ENTRY = 97
  */
 export const link = part('section.link', {
   label: string({ required: true }),
-  url: string({ required: true, regex: '^(https?://\\S+|mailto:\\S+|/\\S*)$' }),
+  url: string({ required: true, regex: ADDRESS }),
   ...iconFields({ required: false }),
   iconPosition: enumeration(OPTIONS.iconPosition.values, { default: OPTIONS.iconPosition.default }),
   external: boolean(),
@@ -77,12 +82,30 @@ export const heroBadge = part('section.hero-badge', {
   text: string(),
   ...iconFields({ required: false }),
 })
-/** One item of a `feature-grid`. */
+/**
+ * A short label with an optional address (micelio-cms#461). A technology mark is a brand's own mark,
+ * so a badge offers `customIcon` beside `icon`, one or the other (ADR-0021, section 7). It has no
+ * `itemId`: `micelio-cms` stores none.
+ */
+const badge = withOneIcon(
+  part('shared.badge', {
+    label: string({ required: true }),
+    ...iconFields({ required: false }),
+    customIcon: media(['images']),
+    url: string({ regex: ADDRESS }),
+  })
+)
+/**
+ * One item of a `feature-grid`. Its icon is a name, decorative beside the title, so it never offers
+ * `customIcon` (ADR-0021, section 7).
+ */
 export const featureItem = part('section.feature-item', {
   itemId: ITEM_ID,
-  icon: media(['images']),
+  ...iconFields({ required: false }),
   title: string({ required: true }),
   text: text(),
+  link: component(link),
+  badges: component(badge, { repeatable: true }),
 })
 /** One question of a `faq`, with its answer. */
 export const faqItem = part('section.faq-item', {

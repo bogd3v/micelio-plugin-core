@@ -311,15 +311,14 @@
                   "icon": {
                     "anyOf": [
                       {
-                        "type": "object",
-                        "properties": { "url": { "type": "string" }, "mime": { "type": "string" } },
-                        "required": ["url", "mime"],
-                        "additionalProperties": {},
+                        "type": "string",
+                        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                        "description": "A name of the icon catalogue (icons.schema.json), drawn in the iconStyle of the block",
                         "x-strapi": {
-                          "type": "media",
-                          "multiple": false,
-                          "allowedTypes": ["images"]
-                        }
+                          "type": "customField",
+                          "customField": "plugin::micelio.icon"
+                        },
+                        "x-micelio-icon": { "required": false, "alone": false }
                       },
                       { "type": "null" }
                     ]
@@ -328,6 +327,137 @@
                   "text": {
                     "anyOf": [
                       { "type": "string", "x-strapi": { "type": "text" } },
+                      { "type": "null" }
+                    ]
+                  },
+                  "link": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "label": { "type": "string", "x-strapi": { "type": "string" } },
+                          "url": {
+                            "type": "string",
+                            "pattern": "^(https?:\\/\\/\\S+|mailto:\\S+|\\/\\S*)$",
+                            "x-strapi": { "type": "string" }
+                          },
+                          "icon": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                                "description": "A name of the icon catalogue (icons.schema.json), drawn in the iconStyle of the block",
+                                "x-strapi": {
+                                  "type": "customField",
+                                  "customField": "plugin::micelio.icon"
+                                },
+                                "x-micelio-icon": { "required": false, "alone": false }
+                              },
+                              { "type": "null" }
+                            ]
+                          },
+                          "iconPosition": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": ["start", "end", "only"],
+                                "x-strapi": { "type": "enumeration" },
+                                "default": "start"
+                              },
+                              { "type": "null" }
+                            ]
+                          },
+                          "external": {
+                            "anyOf": [
+                              { "type": "boolean", "x-strapi": { "type": "boolean" } },
+                              { "type": "null" }
+                            ]
+                          },
+                          "download": {
+                            "anyOf": [
+                              { "type": "boolean", "x-strapi": { "type": "boolean" } },
+                              { "type": "null" }
+                            ]
+                          }
+                        },
+                        "required": ["label", "url"],
+                        "x-strapi": {
+                          "type": "component",
+                          "component": "section.link",
+                          "repeatable": false
+                        }
+                      },
+                      { "type": "null" }
+                    ]
+                  },
+                  "badges": {
+                    "anyOf": [
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "label": { "type": "string", "x-strapi": { "type": "string" } },
+                            "icon": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                                  "description": "A name of the icon catalogue (icons.schema.json), drawn in the iconStyle of the block",
+                                  "x-strapi": {
+                                    "type": "customField",
+                                    "customField": "plugin::micelio.icon"
+                                  },
+                                  "x-micelio-icon": { "required": false, "alone": false }
+                                },
+                                { "type": "null" }
+                              ]
+                            },
+                            "customIcon": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "url": { "type": "string" },
+                                    "mime": { "type": "string" }
+                                  },
+                                  "required": ["url", "mime"],
+                                  "additionalProperties": {},
+                                  "x-strapi": {
+                                    "type": "media",
+                                    "multiple": false,
+                                    "allowedTypes": ["images"]
+                                  }
+                                },
+                                { "type": "null" }
+                              ]
+                            },
+                            "url": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^(https?:\\/\\/\\S+|mailto:\\S+|\\/\\S*)$",
+                                  "x-strapi": { "type": "string" }
+                                },
+                                { "type": "null" }
+                              ]
+                            }
+                          },
+                          "required": ["label"],
+                          "not": {
+                            "required": ["icon", "customIcon"],
+                            "properties": {
+                              "icon": { "type": "string" },
+                              "customIcon": { "type": "object" }
+                            }
+                          }
+                        },
+                        "x-strapi": {
+                          "type": "component",
+                          "component": "shared.badge",
+                          "repeatable": true
+                        }
+                      },
                       { "type": "null" }
                     ]
                   }
@@ -363,7 +493,7 @@
         },
         "variant": {
           "type": "string",
-          "enum": ["grid", "list", "bento"],
+          "enum": ["grid", "list", "bento", "numbered"],
           "x-strapi": { "type": "enumeration" },
           "default": "grid"
         },
@@ -407,6 +537,17 @@
               "enum": ["default", "raised", "accent"],
               "x-strapi": { "type": "enumeration" },
               "default": "default"
+            },
+            { "type": "null" }
+          ]
+        },
+        "iconStyle": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": ["outline", "filled"],
+              "x-strapi": { "type": "enumeration" },
+              "default": "outline"
             },
             { "type": "null" }
           ]

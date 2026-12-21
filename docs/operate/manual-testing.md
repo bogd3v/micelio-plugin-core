@@ -609,7 +609,7 @@ The stack needs a frontend with the weight route (bogd3v/micelio#730) and its an
 The catalogue's presentation options (`contract/options.ts`: `layout`, `width`, `columns`, `density`, `align`, `tone`, `ratio`, `height`, `iconStyle` and `treatment`) are stored in the block's component and checked when a page is saved. `docker/cms/dev.mjs` adds the ones `micelio-cms` v0.4.0 does not store yet to the sections' schemas it writes, so the Content Manager shows them. A bad value is refused with `blockOptionInvalid`, as a problem detail on the content API.
 
 1. Create the first admin, as above. In Settings → API Tokens create a token of type **Full access** and keep it out of any file: `read -rs TOKEN && export TOKEN` (paste it, press Enter).
-2. In Content Manager → Page, create a page, add a **Feature grid** section and open it: next to **Variant** it has **Columns** (2, 3, 4), **Density**; a **Gallery** section has **Width** (prose, wide, full); a **Hero** has **Layout**, **Tone** and **Height**, and no **Columns**.
+2. In Content Manager → Page, create a page, add a **Feature grid** section and open it: next to **Variant** it has **Columns** (2, 3, 4), **Density** and **Icon style**; a **Gallery** section has **Width** (prose, wide, full); a **Hero** has **Layout**, **Tone** and **Height**, and no **Columns**.
 3. Save with `columns: 3` through the API: it is accepted. (`?status=draft`: a page is editorial, and the content API saves a draft only when asked to.)
 
    ```bash
@@ -646,6 +646,18 @@ The catalogue's presentation options (`contract/options.ts`: `layout`, `width`, 
      | jq -c '{status, code, rule, documentId: .data.documentId}'; }
    CLOUD "$(MARK scripted '<script/>')"   # "status":400,"code":"logoSvgInvalid","rule":"script"
    CLOUD "$(MARK sound '')"               # a documentId: saved
+   ```
+
+9. A **Feature grid** has **Icon style** (`outline`, `filled`), and each of its items a **Link** and **Badges** ([`docs/blocks.md`](../blocks.md#feature-grid)). The stack stores what `micelio-cms` stores today, so an item's **Icon** is still an upload and **Variant** has no `numbered`; the catalogue (**Micelio → Block catalogue** and `GET /micelio/blocks`) offers both. Save a grid with a link and two badges, then one with an icon style and one with a badge's icon outside their sets:
+
+   ```bash
+   GRID() { curl -s -X POST 'localhost:1337/api/pages?status=draft' \
+     -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+     -d "{\"data\":{\"title\":\"Features\",\"slug\":\"features-$1-$2\",\"sections\":[{\"__component\":\"section.feature-grid\",\"iconStyle\":\"$1\",\"items\":[{\"title\":\"Fast\",\"link\":{\"label\":\"Read more\",\"url\":\"/docs\"},\"badges\":[{\"label\":\"Nuxt\",\"icon\":\"$2\"},{\"label\":\"Strapi\",\"url\":\"https://example.com\"}]},{\"title\":\"Small\"},{\"title\":\"Yours\"}]}]}}" \
+     | jq -c '{status, code, option, allowed, field, documentId: .data.documentId}'; }
+   GRID filled leaf      # a documentId: saved
+   GRID dotted leaf      # "status":400,"code":"blockOptionInvalid","option":"iconStyle","allowed":["outline","filled"]
+   GRID filled no-icon   # "status":400,"code":"iconInvalid","field":"icon"
    ```
 
 ## Try the block catalogue

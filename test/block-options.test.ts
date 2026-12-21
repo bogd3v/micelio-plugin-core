@@ -74,10 +74,11 @@ describe('the options vocabulary', () => {
     expect(OPTIONS.treatment.default).toBe('original')
   })
 
-  // Through the icon of their links (micelio-cms#462).
-  it('hero, media-showcase, cta and pricing offer iconStyle, and no other block', () => {
+  // Through the icon of their links (micelio-cms#462) and of the features (micelio-cms#461).
+  it('hero, feature-grid, media-showcase, cta and pricing offer iconStyle, and no other block', () => {
     expect(BLOCKS.filter((entry) => entry.options.iconStyle).map((entry) => entry.id)).toEqual([
       'hero',
+      'feature-grid',
       'media-showcase',
       'pricing',
       'cta',
