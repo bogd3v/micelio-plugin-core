@@ -87,7 +87,7 @@ plugins/<id>/…           the files of a sibling plugin's section, when there a
 
 - An importer **must** check, before it writes anything, that every file of `files` is in the archive with that size and that SHA-256, that every file in the archive is in `files`, and that each `media/sha256/<hex>` file hashes to its name. Any mismatch refuses the whole archive (`exportArchiveCorrupt`).
 - An importer **must** refuse an entry that breaks the layout rules above (a link, an absolute path, `..`) without extracting it, and **must** stop reading once the uncompressed size passes the sum of `files` plus the tar overhead.
-- Every content file is validated against the schema of its type before the import starts. A document that does not validate refuses the archive (`exportDocumentInvalid`, with its export name and `documentId`). The options of the blocks in a dynamic zone are checked as a save checks them (ADR-0018, `docs/blocks.md`): a value the block does not offer refuses the archive the same way, in the dry run too.
+- Every content file is validated against the schema of its type before the import starts. A document that does not validate refuses the archive (`exportDocumentInvalid`, with its export name and `documentId`). The options of the blocks in a dynamic zone are checked as a save checks them (ADR-0018, `docs/blocks.md`): a value the block does not offer refuses the archive the same way, in the dry run too, and so does a logo whose SVG image, read from the archive, breaks a rule of a save (`logoSvgInvalid`).
 - Format `1.x` has no signature. An archive is as trustworthy as where it came from; a hosting provider that needs provenance signs the archive file out of band.
 
 ## Documents

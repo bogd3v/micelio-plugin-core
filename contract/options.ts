@@ -1,5 +1,5 @@
 // The presentation options vocabulary (ADR-0018, section 1; the Options vocabulary artboard): the
-// ten names a block or a part may expose and the closed set of values of each. `contract/blocks.ts` says which
+// eleven names a block or a part may expose and the closed set of values of each. `contract/blocks.ts` says which
 // block exposes which; the reference in `docs/blocks.md` and the generated schema follow. Adding a name
 // or a value is a MINOR of the block contract, removing or renaming one a MAJOR (ADR-0018, section 2).
 
@@ -42,6 +42,11 @@ export const OPTIONS = {
    * of the `section.link` part, not an option of a block.
    */
   iconPosition: { values: ['start', 'end', 'only'], default: 'start' },
+  /**
+   * How a mark is drawn (ADR-0018, section 1, amendment A1): in its own colours, or in one. Only for
+   * `logo-cloud`, whose logos stay images either way (ADR-0021, section 7).
+   */
+  treatment: { values: ['original', 'monochrome'], default: 'original' },
 } as const satisfies Record<string, VocabularyOption>
 
 /** The name of a presentation option of the vocabulary. */

@@ -1,0 +1,20 @@
+{
+  "collectionName": "components_section_logos",
+  "info": {
+    "displayName": "Logo",
+    "icon": "picture",
+    "description": "One logo of a `logo-cloud`, for the suite of the SVG logos"
+  },
+  "options": {},
+  "attributes": {
+    "itemId": { "type": "string" },
+    "image": {
+      "type": "media",
+      "multiple": false,
+      "allowedTypes": ["images"],
+      "required": true
+    },
+    "name": { "type": "string", "required": true },
+    "url": { "type": "string", "regex": "^https?://\\S+$" }
+  }
+}

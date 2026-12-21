@@ -49,11 +49,13 @@ export function locate(file: { id: number; [key: string]: unknown }): LocatedFil
  * A relative URL is a file of the local provider, under the host's public folder. Any other URL is
  * fetched, signed first when the provider keeps its files private.
  *
+ * @param signal - Stops a fetch that takes too long; without it, the fetch has no limit of its own.
  * @throws `ExportError` `exportMediaUnreadable` when the file cannot be read.
  */
 export async function openFile(
   strapi: Core.Strapi,
-  file: LocatedFile
+  file: LocatedFile,
+  signal?: AbortSignal
 ): Promise<AsyncIterable<Buffer>> {
   if (file.url.startsWith('/')) {
     const root = path.resolve(strapi.dirs.static.public)
@@ -66,7 +68,7 @@ export async function openFile(
   const url = (await provider.isPrivate?.()) ? await signedUrl(provider, file) : file.url
   let response: Response
   try {
-    response = await fetch(url)
+    response = await (signal ? fetch(url, { signal }) : fetch(url))
   } catch (error) {
     throw unreadable(file, error instanceof Error ? error.message : 'the request failed')
   }

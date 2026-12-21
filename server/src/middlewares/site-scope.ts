@@ -10,6 +10,7 @@ import {
   SCENE_BACKGROUND_LIMIT_CODE,
   SECTION_ANCHOR_INVALID,
   CODE_HIGHLIGHT_INVALID,
+  LOGO_SVG_INVALID,
   TABLE_CELLS_INVALID,
   TESTIMONIAL_RATING_INVALID,
 } from '../constants/blocks'
@@ -20,6 +21,7 @@ import type { SiteScopeState } from '../site-scope'
 import { ProseHeadingError } from '../prose-headings/error'
 import { SectionAnchorError } from '../section-anchor/error'
 import { CodeHighlightError } from '../code-highlight/error'
+import { LogoSvgError } from '../logo-svg/error'
 import { TableCellsError } from '../table-cells/error'
 import { TestimonialRatingError } from '../testimonial-rating/error'
 import { SceneBackgroundLimitError } from '../islands/error'
@@ -52,7 +54,8 @@ const siteRows = z.array(
  * page may hold answers `sceneBackgroundLimit`, naming the block, the count and the limit, and a section
  * anchor that is not a kebab-case slug or is used twice answers `sectionAnchorInvalid`, naming the position. A `prose` body whose headings open below `h2`, include an `h1` or skip a level
  * answers `proseHeadingInvalid`, naming the position and the heading, and a testimonial whose `rating` is not a whole number from 1 to 5
- * answers `testimonialRatingInvalid`, naming the block, the item and the rating. A group of blocks split into two runs, or whose
+ * answers `testimonialRatingInvalid`, naming the block, the item and the rating. A logo whose SVG image breaks a rule of ADR-0021
+ * answers `logoSvgInvalid`, naming the block, the item and the rule. A group of blocks split into two runs, or whose
  * members set two tones, answers `blockGroupInvalid`, naming the block, the earlier member and, for a split, the block between.
  */
 const siteScope: Core.MiddlewareFactory = (_config, { strapi }) => {
@@ -199,6 +202,17 @@ const siteScope: Core.MiddlewareFactory = (_config, { strapi }) => {
           status: BLOCK_OPTION_STATUS,
           detail: error.message,
           code: TESTIMONIAL_RATING_INVALID,
+          ...error.violation,
+        })
+        return
+      }
+      if (error instanceof LogoSvgError) {
+        sendProblem(ctx, {
+          type: 'about:blank',
+          title: 'Bad Request',
+          status: BLOCK_OPTION_STATUS,
+          detail: error.message,
+          code: LOGO_SVG_INVALID,
           ...error.violation,
         })
         return

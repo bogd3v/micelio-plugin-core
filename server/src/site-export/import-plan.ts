@@ -11,6 +11,8 @@ import { findProseHeadingViolation } from '../prose-headings/rules'
 import { SectionAnchorError } from '../section-anchor/error'
 import { CodeHighlightError } from '../code-highlight/error'
 import { findHighlightViolation } from '../code-highlight/rules'
+import { findLogoSvgViolation, stagedSvgRule } from '../logo-svg/check'
+import { LogoSvgError } from '../logo-svg/error'
 import { TableCellsError } from '../table-cells/error'
 import { findCellsViolation } from '../table-cells/rules'
 import { TestimonialRatingError } from '../testimonial-rating/error'
@@ -276,7 +278,9 @@ function checkEditorial(type: ExportedType, document: ExportDocument): void {
  * block of another site of the target (`reusableBlockOtherSite` at save).
  */
 export async function validate(strapi: Core.Strapi, plan: Plan): Promise<number> {
-  const context = deserialiseContext(strapi, plan, new Map(), undefined)
+  // No file is stored yet: a media value is the position of its file in the archive's index.
+  const positions = new Map(plan.staged.media.map((entry, index) => [entry.sha256, index]))
+  const context = deserialiseContext(strapi, plan, positions, undefined)
   const foreign = await foreignReusableBlocks(strapi, plan)
   let missing = 0
   for (const type of plan.types) {
@@ -297,6 +301,7 @@ export async function validate(strapi: Core.Strapi, plan: Plan): Promise<number>
         const result = deserialiseData(type.attributes, version.data, context, where)
         missing += result.missing
         checkBlockOptions(type, result.data, where)
+        await checkLogos(plan, type, result.data, where)
         await checkBlocksAllowed(strapi, plan, type, document, version, result.data, where)
       }
     }
@@ -387,6 +392,31 @@ function checkBlockOptions(type: ExportedType, data: Record<string, unknown>, wh
     throw new ExportError(
       'exportDocumentInvalid',
       `${where}: ${new BlockGroupError(group).message}`
+    )
+  }
+}
+
+// The save of the importer refuses a logo whose SVG image breaks a rule of ADR-0021, section 4
+// (`logoSvgInvalid`); here the image is read from the archive, before its media is stored.
+async function checkLogos(
+  plan: Plan,
+  type: ArchivedType,
+  data: Record<string, unknown>,
+  where: string
+): Promise<void> {
+  const zones: Record<string, unknown[]> = {}
+  for (const [name, attribute] of Object.entries(type.attributes)) {
+    const zone = data[name]
+    if (attribute.type === 'dynamiczone' && Array.isArray(zone)) zones[name] = zone
+  }
+  const { media } = plan.staged
+  const violation = await findLogoSvgViolation(zones, (image) =>
+    stagedSvgRule(typeof image === 'number' ? media[image] : undefined)
+  )
+  if (violation) {
+    throw new ExportError(
+      'exportDocumentInvalid',
+      `${where}: ${new LogoSvgError(violation).message}`
     )
   }
 }

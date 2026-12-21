@@ -793,6 +793,17 @@
             },
             { "type": "null" }
           ]
+        },
+        "treatment": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": ["original", "monochrome"],
+              "x-strapi": { "type": "enumeration" },
+              "default": "original"
+            },
+            { "type": "null" }
+          ]
         }
       },
       "required": ["variant"],

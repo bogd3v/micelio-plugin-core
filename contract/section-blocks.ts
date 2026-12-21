@@ -167,7 +167,7 @@ export const SECTION_BLOCKS: readonly Block[] = [
     }),
     options: {
       variant: variant('row', 'marquee'),
-      ...presentation('logo-cloud', 'section', 'columns', 'density', 'align', 'tone'),
+      ...presentation('logo-cloud', 'section', 'columns', 'density', 'align', 'tone', 'treatment'),
     },
     cost: { css: 497, js: 1446, island: null },
     static:

@@ -3,12 +3,18 @@
   "info": {
     "displayName": "Logo cloud",
     "icon": "apps",
-    "description": "The `logo-cloud` block's `columns`, the only block that takes 6, for the block options suite; the logos are left out"
+    "description": "The `logo-cloud` block's `columns`, the only block that takes 6, for the block options suite, and its `treatment` and `logos`, for the suite of the SVG logos"
   },
   "options": {},
   "attributes": {
     "blockId": { "type": "string" },
     "title": { "type": "string" },
-    "columns": { "type": "enumeration", "enum": ["2", "3", "4", "6"], "default": "3" }
+    "columns": { "type": "enumeration", "enum": ["2", "3", "4", "6"], "default": "3" },
+    "treatment": {
+      "type": "enumeration",
+      "enum": ["original", "monochrome"],
+      "default": "original"
+    },
+    "logos": { "type": "component", "component": "section.logo", "repeatable": true }
   }
 }

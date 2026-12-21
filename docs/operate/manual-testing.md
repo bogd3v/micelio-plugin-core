@@ -606,7 +606,7 @@ The stack needs a frontend with the weight route (bogd3v/micelio#730) and its an
 
 ## Try the block options
 
-The catalogue's presentation options (`contract/options.ts`: `layout`, `width`, `columns`, `density`, `align`, `tone`, `ratio` and `height`) are stored in the block's component and checked when a page is saved. `docker/cms/dev.mjs` adds the ones `micelio-cms` v0.4.0 does not store yet to the sections' schemas it writes, so the Content Manager shows them. A bad value is refused with `blockOptionInvalid`, as a problem detail on the content API.
+The catalogue's presentation options (`contract/options.ts`: `layout`, `width`, `columns`, `density`, `align`, `tone`, `ratio`, `height`, `iconStyle` and `treatment`) are stored in the block's component and checked when a page is saved. `docker/cms/dev.mjs` adds the ones `micelio-cms` v0.4.0 does not store yet to the sections' schemas it writes, so the Content Manager shows them. A bad value is refused with `blockOptionInvalid`, as a problem detail on the content API.
 
 1. Create the first admin, as above. In Settings → API Tokens create a token of type **Full access** and keep it out of any file: `read -rs TOKEN && export TOKEN` (paste it, press Enter).
 2. In Content Manager → Page, create a page, add a **Feature grid** section and open it: next to **Variant** it has **Columns** (2, 3, 4), **Density**; a **Gallery** section has **Width** (prose, wide, full); a **Hero** has **Layout**, **Tone** and **Height**, and no **Columns**.
@@ -634,6 +634,19 @@ The catalogue's presentation options (`contract/options.ts`: `layout`, `width`, 
 5. `columns: 6` is for the logo cloud: the same call with `"__component":"section.logo-cloud","columns":6` is `201`. `"__component":"section.cta","align":"end"` is `400` `blockOptionInvalid` with `"allowed":["start","center"]`. `"__component":"section.hero","columns":3` is Strapi's own `400` ("Invalid key columns"): the hero does not expose `columns` and the stack's component does not declare it; the plugin answers `blockOptionInvalid` with `"allowed":[]` where a component declares an option its block does not expose (`npm test` covers it).
 6. In Content Manager → Page, open the first page, change **Columns** to 4 and **Save**: it saves.
 7. Articles never take `width: full`. Send the same call to `localhost:1337/api/articles?status=draft` with `{"data":{"title":"Wide","blocks":[{"__component":"shared.media","width":"full"}]}}`: `400`, `"block":"media"`, `"option":"width"`, `"allowed":["prose","wide"]`. With `"width":"wide"` it is `201`. A page section that exposes `width`, such as the gallery, takes `"width":"full"` (`npm test` covers it).
+8. A **Logo cloud** has **Treatment** (`original`, `monochrome`), and the SVG image of a logo is checked at save ([`docs/blocks.md`](../blocks.md#logo-cloud)). Upload a mark with a script and one without, and save each in a logo:
+
+   ```bash
+   MARK() { printf '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8">%s<circle cx="4" cy="4" r="3"/></svg>' "$2" \
+     | curl -s -X POST localhost:1337/api/upload -H "Authorization: Bearer $TOKEN" \
+       -F "files=@-;filename=$1.svg;type=image/svg+xml" | jq -r '.[0].id'; }
+   CLOUD() { curl -s -X POST 'localhost:1337/api/pages?status=draft' \
+     -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+     -d "{\"data\":{\"title\":\"Marks\",\"slug\":\"marks-$1\",\"sections\":[{\"__component\":\"section.logo-cloud\",\"variant\":\"row\",\"treatment\":\"monochrome\",\"logos\":[{\"name\":\"Mark\",\"image\":$1}]}]}}" \
+     | jq -c '{status, code, rule, documentId: .data.documentId}'; }
+   CLOUD "$(MARK scripted '<script/>')"   # "status":400,"code":"logoSvgInvalid","rule":"script"
+   CLOUD "$(MARK sound '')"               # a documentId: saved
+   ```
 
 ## Try the block catalogue
 

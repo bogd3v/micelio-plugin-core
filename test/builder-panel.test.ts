@@ -55,6 +55,11 @@ describe('the fields of the panel', () => {
     expect(es['builder.field.iconStyle']).toBe('Estilo de los iconos')
   })
 
+  it('labels the treatment option in en and es', () => {
+    expect(en['builder.field.treatment']).toBe('Treatment')
+    expect(es['builder.field.treatment']).toBe('Tratamiento')
+  })
+
   it('labels the background of a hero in en and es', () => {
     expect(en['builder.field.background']).toBe('Background')
     expect(es['builder.field.background']).toBe('Fondo')

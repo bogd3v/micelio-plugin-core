@@ -46,5 +46,11 @@ export const CODE_HIGHLIGHT_INVALID = 'codeHighlightInvalid'
 /** The `code` of the problem detail a save with a row of a `table` block whose cells are not its columns answers. */
 export const TABLE_CELLS_INVALID = 'tableCellsInvalid'
 
+/** The `code` of the problem detail a save with a logo whose SVG image breaks a rule of ADR-0021, section 4, answers. */
+export const LOGO_SVG_INVALID = 'logoSvgInvalid'
+
+/** How long a save waits for the bytes of a logo's SVG image, in milliseconds. */
+export const LOGO_SVG_READ_TIMEOUT_MS = 10_000
+
 /** The `code` of the problem detail a save with a group split into two runs, or with two tones, answers. */
 export const BLOCK_GROUP_INVALID = 'blockGroupInvalid'

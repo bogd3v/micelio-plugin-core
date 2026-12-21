@@ -13,6 +13,8 @@ import { TableCellsError } from '../table-cells/error'
 import { findCellsViolation } from '../table-cells/rules'
 import { TestimonialRatingError } from '../testimonial-rating/error'
 import { findRatingViolation } from '../testimonial-rating/rules'
+import { findLogoSvgViolation, storedSvgRule } from '../logo-svg/check'
+import { LogoSvgError } from '../logo-svg/error'
 import { BlockOptionError } from './error'
 import { findBlockOptionViolation } from './rules'
 
@@ -36,10 +38,11 @@ type Params = Record<string, unknown> & { data?: Record<string, unknown> }
  * (`testimonialRatingInvalid`), and a `code` block that highlights a line outside its code
  * (`codeHighlightInvalid`), and a `table` row whose number of cells is not the number of its
  * columns (`tableCellsInvalid`), and a group of blocks (ADR-0022, section 2) split into two runs or
- * whose members set two tones (`blockGroupInvalid`).
+ * whose members set two tones (`blockGroupInvalid`), and a `logo-cloud` logo whose image is an SVG that
+ * breaks an element rule of ADR-0021, section 4 (`logoSvgInvalid`), the one check that reads a file.
  *
  * @throws {@link BlockOptionError} with the block, the option and the values it allows, or
- * `SceneBackgroundLimitError` {@link SectionAnchorError} {@link ProseHeadingError} {@link TestimonialRatingError} {@link CodeHighlightError} {@link TableCellsError} or {@link BlockGroupError}.
+ * `SceneBackgroundLimitError` {@link SectionAnchorError} {@link ProseHeadingError} {@link TestimonialRatingError} {@link CodeHighlightError} {@link TableCellsError} {@link BlockGroupError} or {@link LogoSvgError}.
  */
 export function blockOptionsDocuments(
   strapi: Core.Strapi
@@ -71,6 +74,8 @@ export function blockOptionsDocuments(
       if (cells) throw new TableCellsError(cells)
       const group = findGroupViolation(zones)
       if (group) throw new BlockGroupError(group)
+      const logo = await findLogoSvgViolation(zones, (image) => storedSvgRule(strapi, image))
+      if (logo) throw new LogoSvgError(logo)
     }
     return next()
   }

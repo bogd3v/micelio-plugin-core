@@ -25,7 +25,7 @@ function block(id: string): Block {
 }
 
 describe('the options vocabulary', () => {
-  it('has the ten names, and no others', () => {
+  it('has the eleven names, and no others', () => {
     expect([...OPTION_NAMES]).toEqual([
       'layout',
       'width',
@@ -37,6 +37,7 @@ describe('the options vocabulary', () => {
       'height',
       'iconStyle',
       'iconPosition',
+      'treatment',
     ])
   })
 
@@ -54,6 +55,7 @@ describe('the options vocabulary', () => {
       height: [['s', 'm', 'l', 'full'], 'm'],
       iconStyle: [['outline', 'filled'], 'outline'],
       iconPosition: [['start', 'end', 'only'], 'start'],
+      treatment: [['original', 'monochrome'], 'original'],
     })
   })
 
@@ -65,6 +67,11 @@ describe('the options vocabulary', () => {
   it('the vocabulary has iconPosition with start, end and only, default start', () => {
     expect(OPTIONS.iconPosition.values).toEqual(['start', 'end', 'only'])
     expect(OPTIONS.iconPosition.default).toBe('start')
+  })
+
+  it('the vocabulary has treatment with original and monochrome, default original', () => {
+    expect(OPTIONS.treatment.values).toEqual(['original', 'monochrome'])
+    expect(OPTIONS.treatment.default).toBe('original')
   })
 
   // Through the icon of their links (micelio-cms#462).
@@ -133,6 +140,7 @@ describe('the options of the catalogue', () => {
     ['tone', PAGE_SECTIONS],
     ['ratio', ['media', 'media-showcase']],
     ['height', ['scene', 'playground', 'hero']],
+    ['treatment', ['logo-cloud']],
   ])('%s is exposed by the blocks of the artboard and no others', (name, ids) => {
     expect(
       BLOCKS.filter((entry) => entry.options[name])
