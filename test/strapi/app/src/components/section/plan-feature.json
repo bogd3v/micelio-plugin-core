@@ -1,0 +1,27 @@
+{
+  "collectionName": "components_section_plan_features",
+  "info": {
+    "displayName": "Plan feature",
+    "icon": "check",
+    "description": "One feature of a pricing plan, included in it or not"
+  },
+  "options": {},
+  "attributes": {
+    "itemId": {
+      "type": "string"
+    },
+    "text": {
+      "type": "string",
+      "required": true
+    },
+    "included": {
+      "type": "boolean",
+      "default": true
+    },
+    "icon": {
+      "type": "customField",
+      "customField": "plugin::micelio.icon",
+      "required": false
+    }
+  }
+}

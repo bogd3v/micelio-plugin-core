@@ -2,6 +2,7 @@ import type { Core } from '@strapi/strapi'
 import { blockIdsDocuments } from './block-ids/documents'
 import { blockOptionsDocuments } from './block-options/documents'
 import { newsletterConsentDocuments } from './newsletter-consent/documents'
+import { planCurrencyDocuments } from './plan-currency/documents'
 import { blockSettingsDocuments } from './block-settings/documents'
 import { registerComponents } from './components'
 import { documentVersionDocuments } from './document-version/documents'
@@ -58,6 +59,7 @@ const register = ({ strapi }: { strapi: Core.Strapi }): void => {
   strapi.documents.use(reusableBlockDocuments(strapi))
   strapi.documents.use(blockOptionsDocuments(strapi))
   strapi.documents.use(newsletterConsentDocuments(strapi))
+  strapi.documents.use(planCurrencyDocuments(strapi))
   strapi.documents.use(blockIdsDocuments(strapi))
   strapi.documents.use(blockSettingsDocuments(strapi))
   strapi.documents.use(iconDocuments(strapi))

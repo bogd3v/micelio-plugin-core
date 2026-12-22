@@ -1168,23 +1168,6 @@
                     ]
                   },
                   "name": { "type": "string", "x-strapi": { "type": "string" } },
-                  "price": { "type": "string", "x-strapi": { "type": "string" } },
-                  "period": {
-                    "anyOf": [
-                      { "type": "string", "x-strapi": { "type": "string" } },
-                      { "type": "null" }
-                    ]
-                  },
-                  "features": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "description": "One feature per line",
-                        "x-strapi": { "type": "text" }
-                      },
-                      { "type": "null" }
-                    ]
-                  },
                   "link": {
                     "anyOf": [
                       {
@@ -1250,9 +1233,108 @@
                       { "type": "boolean", "x-strapi": { "type": "boolean" }, "default": false },
                       { "type": "null" }
                     ]
+                  },
+                  "featureItems": {
+                    "anyOf": [
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "itemId": {
+                              "anyOf": [
+                                { "type": "string", "x-strapi": { "type": "string" } },
+                                { "type": "null" }
+                              ]
+                            },
+                            "text": { "type": "string", "x-strapi": { "type": "string" } },
+                            "included": {
+                              "anyOf": [
+                                {
+                                  "type": "boolean",
+                                  "x-strapi": { "type": "boolean" },
+                                  "default": true
+                                },
+                                { "type": "null" }
+                              ]
+                            },
+                            "icon": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                                  "description": "A name of the icon catalogue (icons.schema.json), drawn in the iconStyle of the block",
+                                  "x-strapi": {
+                                    "type": "customField",
+                                    "customField": "plugin::micelio.icon"
+                                  },
+                                  "x-micelio-icon": { "required": false, "alone": false }
+                                },
+                                { "type": "null" }
+                              ]
+                            }
+                          },
+                          "required": ["text"]
+                        },
+                        "x-strapi": {
+                          "type": "component",
+                          "component": "section.plan-feature",
+                          "repeatable": true
+                        }
+                      },
+                      { "type": "null" }
+                    ]
+                  },
+                  "prices": {
+                    "anyOf": [
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "period": {
+                              "type": "string",
+                              "enum": ["month", "year", "once"],
+                              "x-strapi": { "type": "enumeration" }
+                            },
+                            "amount": { "type": "string", "x-strapi": { "type": "string" } }
+                          },
+                          "required": ["period", "amount"]
+                        },
+                        "x-strapi": {
+                          "type": "component",
+                          "component": "section.plan-price",
+                          "repeatable": true
+                        }
+                      },
+                      { "type": "null" }
+                    ]
+                  },
+                  "currency": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^[A-Z]{3}$",
+                        "description": "ISO 4217 code, such as COP or EUR",
+                        "x-strapi": { "type": "string" }
+                      },
+                      { "type": "null" }
+                    ]
+                  },
+                  "priceNote": {
+                    "anyOf": [
+                      { "type": "string", "x-strapi": { "type": "string" } },
+                      { "type": "null" }
+                    ]
+                  },
+                  "highlightLabel": {
+                    "anyOf": [
+                      { "type": "string", "x-strapi": { "type": "string" } },
+                      { "type": "null" }
+                    ]
                   }
                 },
-                "required": ["name", "price"]
+                "required": ["name"]
               },
               "x-strapi": { "type": "component", "component": "section.plan", "repeatable": true }
             },

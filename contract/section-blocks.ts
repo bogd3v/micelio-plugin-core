@@ -221,9 +221,25 @@ export const SECTION_BLOCKS: readonly Block[] = [
       variant: variant('cards', 'table'),
       ...presentation('pricing', 'section', 'columns', 'align', 'tone', 'iconStyle'),
     },
-    // One link per plan: the entry of one plan's link (`docs/blocks.md`, "Icons").
-    cost: { css: 805, js: 1297, island: null, icons: SPRITE_ENTRY },
-    static: ITSELF,
+    // Per plan: its link's icon and one feature's (`docs/blocks.md`, "Icons"). The island is not
+    // measured yet (micelio's third pull request of micelio-cms#469 writes it): it declares the bytes
+    // of `lightbox`, the one small island measured. `docs/blocks.md`, "Pricing".
+    cost: {
+      css: 805,
+      js: 1297,
+      island: {
+        id: 'pricing-toggle',
+        budget: 'pricing-toggle',
+        js: 1567,
+        kind: 'data',
+        loadKb: 1.5,
+        alternative: ['plans'],
+      },
+      icons: 2 * SPRITE_ENTRY,
+    },
+    static:
+      'Every plan with all its prices, each labelled by its period. The toggle between the monthly ' +
+      'and the yearly price appears once the island loads.',
   },
   {
     id: 'faq',

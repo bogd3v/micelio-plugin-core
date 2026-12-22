@@ -90,9 +90,9 @@ Adding an option to a block, or a value to an option, changes the block's finger
 
 ## Instance ids
 
-Every block has a `blockId` and every repeatable item an `itemId`, less the badges of a feature ([Feature grid](#feature-grid)) (ADR-0018, section 1; the catalogue `id` names a kind of block, these name one instance of it). `id` is reserved by Strapi, hence the names. Both are opaque strings (a UUID when the plugin makes one) and optional in the schema, so content saved before them stays valid; `micelio-cms` fills the stored content in a boot migration.
+Every block has a `blockId` and every repeatable item an `itemId`, less the badges of a feature ([Feature grid](#feature-grid)) and the prices of a plan ([Pricing](#pricing)) (ADR-0018, section 1; the catalogue `id` names a kind of block, these name one instance of it). `id` is reserved by Strapi, hence the names. Both are opaque strings (a UUID when the plugin makes one) and optional in the schema, so content saved before them stays valid; `micelio-cms` fills the stored content in a boot migration.
 
-**Generation at save.** On `create`, `update` and `clone` of any type with a dynamic zone, the plugin gives a block of the data that has no `blockId` one that is unique in its zone, and an item that has no `itemId` one that is unique in its parent block. On `update` the ids stored in the draft win over what the save writes: an edit that sends another id at a block's or item's place keeps the stored one, a save that omits them keeps them, and a reorder moves each id with its block. An id that no stored entry holds is kept only when it is unique, so an import or a duplicate restores the ids it carries. A component that does not declare the field is left alone. A page template keeps neither id, so a page made from one gets its own. The builder hides both fields: editors never see them, its duplicate of a block carries neither id, and it takes in the ids a save answers, so a block added in a session keeps its id when it is moved and saved again.
+**Generation at save.** On `create`, `update` and `clone` of any type with a dynamic zone, the plugin gives a block of the data that has no `blockId` one that is unique in its zone, and an item directly under a block that has no `itemId` one that is unique in its parent block; the ids of a list inside an item (the features of a plan) are not filled in. On `update` the ids stored in the draft win over what the save writes: an edit that sends another id at a block's or item's place keeps the stored one, a save that omits them keeps them, and a reorder moves each id with its block. An id that no stored entry holds is kept only when it is unique, so an import or a duplicate restores the ids it carries. A component that does not declare the field is left alone. A page template keeps neither id, so a page made from one gets its own. The builder hides both fields: editors never see them, its duplicate of a block carries neither id, and it takes in the ids a save answers, so a block added in a session keeps its id when it is moved and saved again.
 
 ## Eyebrow and anchor
 
@@ -187,6 +187,25 @@ Its `cost` is measured on the renderer of micelio-cms#448, as the row of 2026-12
 
 Its own measure is not declared yet: it declares the cost of `pricing` as measured on `v0.4.0`, whose `table` variant renders a table too.
 
+## Pricing
+
+`pricing` (`section.pricing`) holds `plans`, each a `section.plan`: a `name`, an optional `link`, `recommended`, and five optional fields (micelio-cms#469):
+
+- `featureItems`, a list of `section.plan-feature`: the `text` of the feature (required), `included` (`true` by default; `false` is a feature the plan does not have) and an optional `icon`, decorative beside the text.
+- `prices`, a list of `section.plan-price`, one per billing period: `period` (`month`, `year` or `once`) and `amount`, a text shown as written; both are required.
+- `currency`, an ISO 4217 code. It has no default and nothing fills it in: a plan without one renders each `amount` as written. Its pattern checks the form, three capital letters, not the list of codes, and Strapi checks it when the page is published, not when a draft is saved.
+- `priceNote` ("from") and `highlightLabel` ("Most chosen"), shown when set.
+
+A feature has an `itemId`, as `micelio-cms` stores it, but the plugin fills the ids of the items directly under a block only, not of a list inside an item: a feature's stays empty unless the save brings one, so a renderer cannot key the list by it.
+
+**The fields they replace.** `featureItems` replaces `features`, a text with one feature per line, and `prices` replaces `price` and `period`. Removing a field is a MAJOR of the contract (ADR-0018, section 2). `micelio-cms` stores both sets. The boot migration of the last pull request of micelio-cms#469 moves the old values and retires the old fields: they stay in the schema for one release, empty and closed to writes, and are deleted after it. Until the migration a stored plan may have only the old ones, so an integration that reads plans reads both sets, and `micelio-cms` still requires `price` to publish.
+
+**Warning at save.** On `create`, `update` and `clone` of any type with a dynamic zone, a plan of the data with more than one price whose `currency` is absent, `null` or blank gets one line of the server log at `warn`, naming the type, the zone, the position and the plan (`[micelio] the plan at api::page.page sections.2.plans.0 has 2 prices and no currency; ...`). The save is never refused. Stored content is not re-checked.
+
+It declares the `pricing-toggle` island (budget `pricing-toggle`, kind `data`), which switches between the monthly and the yearly price. Its static alternative is `plans`: the page always holds every price of each plan, labelled by its period. A page whose pricing has no plans is refused at send to review, publish and republish with `islandAlternativeMissing` ([Islands](#islands)).
+
+The island is not measured yet: the third pull request of micelio-cms#469 writes it, in `micelio`, with its renderer and its budget. Until then it declares the 1567 B (1.5 kB, so it loads in view) of `lightbox`, the one small island that is measured, and the block keeps the CSS and JS of its renderer of today. `scripts/blocks/cost.mjs` does not report the island yet: the update that declares the measured bytes adds `pricing: 'pricing-toggle'` to its `ISLAND_BUDGETS`, since the entry stops the script on a build of `micelio` without that budget.
+
 ## Gallery
 
 `gallery` (`section.gallery`) is images with their captions and credits, allowed in a page's zone and in an article's (its `group` is `both`; micelio-cms#446). It absorbs `slider` (`shared.slider`), which left the catalogue: its layout is the `slider` variant (`grid`, `masonry`, `slider`; default `grid`). `items` replaces the bare `images` list: a required, repeatable `shared.slide`, each with a required image `file`, a `caption` and a `credit` (`shared.image-credit`). `shared.slider` and `images` stay registered in `micelio-cms` for one release, emptied by its boot migration, and the plugin no longer knows them (no block setting, cost line or palette entry for `slider`). Removing a block and replacing a field is a MAJOR of the contract (ADR-0018, section 2).
@@ -218,8 +237,8 @@ registry, its `budget`, the `js` it loads, and three more things the editor sees
 checks (the badge of [the builder](guide/builder.md)):
 
 - **`kind`**: `3d`, `runtime`, `media`, `diagram` or `data`, one icon each. Today `scene` is
-  `3d`, `playground` is `runtime` and `gallery` is `media` (its `lightbox`); the other kinds are in
-  the vocabulary and no block declares them yet.
+  `3d`, `playground` is `runtime`, `gallery` is `media` (its `lightbox`) and `pricing` is `data` (its
+  `pricing-toggle`); `diagram` is in the vocabulary and no block declares it yet.
 - **`loadKb`**: what the island loads once it is used, in kB (its script and the runtime's files; a
   model the editor picks is content and not counted). Above 1024 kB (`ON_CLICK_ABOVE_KB`) the island
   loads on a click, below it when it scrolls into view. The frontend applies the rule
@@ -248,16 +267,16 @@ The generated schema marks the field with `x-micelio-icon`, the declaration (`{ 
 
 **`iconStyle`.** A block with an icon field offers the `iconStyle` option ([above](#presentation-options)), which draws all of its icons, and a block without one does not. `iconIssues` in `contract/strapi.ts` checks it, with the label of an icon that stands alone and the cost below; `npm run blocks:generate` and `lint:blocks` stop on an entry that breaks one of them.
 
-**Cost.** An icon is delivered in one sprite inlined in the page, never as a request (ADR-0021, section 3), so a block with an icon field declares `cost.icons`: the gzip bytes of the sprite entries its icons add, as `docs/performance.md` of `micelio` ("Icons: the cost of a sprite entry") measures an entry. Raw, an entry is 340 bytes at the median and 562 at the 90th percentile of the set; the 16 entries of the specimen's sprite are 1 549 bytes gzip, wrapper included, 97 per entry. The blocks that hold a link declare 97 bytes per icon they can hold (`hero` 291, for its two links and its badge, `cta` 194, `media-showcase` 97) and `pricing` 97 **per plan**, one link each. `feature-grid` declares 291 **per item**: its icon, its link's and one badge's. The links are measured (micelio-cms#462, the row of 2026-12-03 of `docs/performance.md` of `micelio`): 95 B per entry, 95.3 in some builds, under the 97 declared. Two are declared and not measured: the hero badge's, and those of a feature, which the `micelio` pull request of micelio-cms#461 measures. The reference below adds the number to the block's **Cost** line. A block without an icon field declares none. Every total of a block's cost adds it to the CSS and JS (`costBytes`, `contract/cost.ts`): the palette and the block panel of the builder, `costKb` of the Block catalogue page (`GET /micelio/block-settings?site=`) and the weight of a page template.
+**Cost.** An icon is delivered in one sprite inlined in the page, never as a request (ADR-0021, section 3), so a block with an icon field declares `cost.icons`: the gzip bytes of the sprite entries its icons add, as `docs/performance.md` of `micelio` ("Icons: the cost of a sprite entry") measures an entry. Raw, an entry is 340 bytes at the median and 562 at the 90th percentile of the set; the 16 entries of the specimen's sprite are 1 549 bytes gzip, wrapper included, 97 per entry. The blocks that hold a link declare 97 bytes per icon they can hold (`hero` 291, for its two links and its badge, `cta` 194, `media-showcase` 97) and `pricing` 194 **per plan**: its link's icon and one feature's. `feature-grid` declares 291 **per item**: its icon, its link's and one badge's. The links are measured (micelio-cms#462, the row of 2026-12-03 of `docs/performance.md` of `micelio`): 95 B per entry, 95.3 in some builds, under the 97 declared. Three are declared and not measured: the hero badge's, those of a feature, which the `micelio` pull request of micelio-cms#461 measures, and that of a plan's feature, which the one of micelio-cms#469 does. The reference below adds the number to the block's **Cost** line. A block without an icon field declares none. Every total of a block's cost adds it to the CSS and JS (`costBytes`, `contract/cost.ts`): the palette and the block panel of the builder, `costKb` of the Block catalogue page (`GET /micelio/block-settings?site=`) and the weight of a page template.
 
 **The fields that take one.** The block catalogue plan of `micelio` (`docs/architecture/block-catalogue-plan.md`, "Icons") picks four fields for step 1, each `required: false`. Each lands with its block's line of the plan, with the change of `micelio-cms` that adds the field to the component:
 
-| Block          | Field                  | Beside text or alone                                              | Plan line |
-| -------------- | ---------------------- | ----------------------------------------------------------------- | --------- |
-| `feature-grid` | `feature-item.icon`    | Beside text: decorative                                           | 17        |
-| every link     | `link.icon`            | Beside its label; with `iconPosition: only`, the `label` names it | 18        |
-| `stats`        | `stat.icon`            | Beside text: decorative                                           | 33        |
-| `pricing`      | `plan.features[].icon` | Beside text: decorative                                           | 41        |
+| Block          | Field               | Beside text or alone                                              | Plan line |
+| -------------- | ------------------- | ----------------------------------------------------------------- | --------- |
+| `feature-grid` | `feature-item.icon` | Beside text: decorative                                           | 17        |
+| every link     | `link.icon`         | Beside its label; with `iconPosition: only`, the `label` names it | 18        |
+| `stats`        | `stat.icon`         | Beside text: decorative                                           | 33        |
+| `pricing`      | `plan-feature.icon` | Beside text: decorative                                           | 41        |
 
 A brand's own mark is the one exception, `customIcon` (an upload, ADR-0021, section 7), offered only by `shared.badge`, the badges of a feature, and never with `icon` on the same badge ([Feature grid](#feature-grid)); none of the four does. A `logo` has none: its `image` already is the mark ([Logo cloud](#logo-cloud)).
 
@@ -287,7 +306,7 @@ Each block's JSON Schema describes its content as the content API answers it, it
 | `component`, with `component` and `repeatable`          | The part's object, or a list of them with `minItems`, `maxItems`                |
 | `customField`, with `customField: plugin::micelio.icon` | A string: a name of the icon catalogue, with `x-micelio-icon` ([Icons](#icons)) |
 
-`default` is Strapi's default, filled in when an entry is created. `test/blocks.test.ts` reads every schema back as Strapi attributes (`contract/strapi.ts`) and compares them, less the options of the vocabulary that `v0.4.0` does not store yet, the field `micelio-cms` keeps retired for one release (`images` of `section.gallery`), what it stores until its next change of `feature-grid` (the upload `icon` of `section.feature-item`, and `variant` without `numbered`), and `title` and `body` of `shared.quote`, which its migration of the quotes retires and a later release deletes ([Quote](#quote)), with the component JSON of `micelio-cms` in `test/fixtures/micelio-cms-components-with-ids.json`: the components of `v0.4.0` plus the `blockId` and `itemId` attributes as `micelio-cms` stores them since #477 (its `source` names the commit and the tag it derives from). That fixture is test data, never registered as a component; a catalogue update regenerates it from the new tag in the same pull request:
+`default` is Strapi's default, filled in when an entry is created. `test/blocks.test.ts` reads every schema back as Strapi attributes (`contract/strapi.ts`) and compares them, less the options of the vocabulary that `v0.4.0` does not store yet, the field `micelio-cms` keeps retired for one release (`images` of `section.gallery`), what it stores until its next change of `feature-grid` (the upload `icon` of `section.feature-item`, and `variant` without `numbered`), `title` and `body` of `shared.quote`, which its migration of the quotes retires and a later release deletes ([Quote](#quote)), and `features`, `price` and `period` of `section.plan`, which its migration of the plans retires the same way ([Pricing](#pricing)), with the component JSON of `micelio-cms` in `test/fixtures/micelio-cms-components-with-ids.json`: the components of `v0.4.0` plus the `blockId` and `itemId` attributes as `micelio-cms` stores them since #477 (its `source` names the commit and the tag it derives from). That fixture is test data, never registered as a component; a catalogue update regenerates it from the new tag in the same pull request:
 
 ```bash
 node test/fixtures/micelio-cms-components.mjs <micelio-cms checkout> <tag>
@@ -368,28 +387,28 @@ The CSS of 2026-12-03 is the core's rules alone: the theme's own file is no long
 
 ## Blocks
 
-| id               | Component                | Category     | `variant` (default first)           | Other options                                      | CSS (B gzip) | JS (B gzip) | Island                 |
-| ---------------- | ------------------------ | ------------ | ----------------------------------- | -------------------------------------------------- | ------------ | ----------- | ---------------------- |
-| `hero`           | `section.hero`           | `structure`  | `centered`, `split`, `full-bleed`   | `layout`, `align`, `tone`, `height`, `iconStyle`   | 737          | 1580        | No                     |
-| `feature-grid`   | `section.feature-grid`   | `structure`  | `grid`, `list`, `bento`, `numbered` | `columns`, `density`, `align`, `tone`, `iconStyle` | 643          | 1350        | No                     |
-| `media-showcase` | `section.media-showcase` | `structure`  | `left`, `right`, `stacked`          | `align`, `tone`, `ratio`, `iconStyle`              | 214          | 1398        | No                     |
-| `stats`          | `section.stats`          | `data`       | `row`, `cards`                      | `columns`, `align`, `tone`                         | 527          | 540         | No                     |
-| `logo-cloud`     | `section.logo-cloud`     | `conversion` | `row`, `marquee`                    | `columns`, `density`, `align`, `tone`, `treatment` | 497          | 1446        | No                     |
-| `testimonials`   | `section.testimonials`   | `people`     | `single`, `grid`                    | `layout`, `columns`, `density`, `align`, `tone`    | 599          | 1482        | No                     |
-| `pricing`        | `section.pricing`        | `conversion` | `cards`, `table`                    | `columns`, `align`, `tone`, `iconStyle`            | 805          | 1297        | No                     |
-| `faq`            | `section.faq`            | `conversion` | `list`, `two-columns`               | `density`, `align`, `tone`                         | 527          | 525         | No                     |
-| `cta`            | `section.cta`            | `conversion` | `banner`, `card`                    | `layout`, `align`, `tone`, `iconStyle`             | 483          | 931         | No                     |
-| `post-list`      | `section.post-list`      | `data`       | `cards`, `list`, `featured`         | `columns`, `density`, `align`, `tone`              | 375          | 790         | No                     |
-| `newsletter`     | `section.newsletter`     | `conversion` | `inline`, `card`                    | `align`, `tone`                                    | 814          | 1593        | No                     |
-| `gallery`        | `section.gallery`        | `media`      | `grid`, `masonry`, `slider`         | `width`, `density`, `align`, `tone`                | 1970         | 3888        | `lightbox` (media)     |
-| `scene`          | `section.scene`          | `media`      | `background`, `inline`              | `align`, `tone`, `height`                          | 601          | 1303        | `scene` (3d)           |
-| `prose`          | `shared.rich-text`       | `writing`    |                                     |                                                    | 1895         | 610         | No                     |
-| `quote`          | `shared.quote`           | `writing`    |                                     | `width`, `align`                                   | 293          | 259         | No                     |
-| `media`          | `shared.media`           | `media`      |                                     | `width`, `ratio`                                   | 543          | 1400        | No                     |
-| `playground`     | `shared.playground`      | `media`      |                                     | `height`                                           | 633          | 1758        | `playground` (runtime) |
-| `code`           | `shared.code`            | `writing`    |                                     | `width`                                            | 1240         | 867         | No                     |
-| `table`          | `shared.table`           | `writing`    |                                     | `width`, `density`                                 | 805          | 1186        | No                     |
-| `reusable`       | `section.reusable`       | `structure`  |                                     |                                                    | 814          | 1593        | No                     |
+| id               | Component                | Category     | `variant` (default first)           | Other options                                      | CSS (B gzip) | JS (B gzip) | Island                  |
+| ---------------- | ------------------------ | ------------ | ----------------------------------- | -------------------------------------------------- | ------------ | ----------- | ----------------------- |
+| `hero`           | `section.hero`           | `structure`  | `centered`, `split`, `full-bleed`   | `layout`, `align`, `tone`, `height`, `iconStyle`   | 737          | 1580        | No                      |
+| `feature-grid`   | `section.feature-grid`   | `structure`  | `grid`, `list`, `bento`, `numbered` | `columns`, `density`, `align`, `tone`, `iconStyle` | 643          | 1350        | No                      |
+| `media-showcase` | `section.media-showcase` | `structure`  | `left`, `right`, `stacked`          | `align`, `tone`, `ratio`, `iconStyle`              | 214          | 1398        | No                      |
+| `stats`          | `section.stats`          | `data`       | `row`, `cards`                      | `columns`, `align`, `tone`                         | 527          | 540         | No                      |
+| `logo-cloud`     | `section.logo-cloud`     | `conversion` | `row`, `marquee`                    | `columns`, `density`, `align`, `tone`, `treatment` | 497          | 1446        | No                      |
+| `testimonials`   | `section.testimonials`   | `people`     | `single`, `grid`                    | `layout`, `columns`, `density`, `align`, `tone`    | 599          | 1482        | No                      |
+| `pricing`        | `section.pricing`        | `conversion` | `cards`, `table`                    | `columns`, `align`, `tone`, `iconStyle`            | 805          | 1297        | `pricing-toggle` (data) |
+| `faq`            | `section.faq`            | `conversion` | `list`, `two-columns`               | `density`, `align`, `tone`                         | 527          | 525         | No                      |
+| `cta`            | `section.cta`            | `conversion` | `banner`, `card`                    | `layout`, `align`, `tone`, `iconStyle`             | 483          | 931         | No                      |
+| `post-list`      | `section.post-list`      | `data`       | `cards`, `list`, `featured`         | `columns`, `density`, `align`, `tone`              | 375          | 790         | No                      |
+| `newsletter`     | `section.newsletter`     | `conversion` | `inline`, `card`                    | `align`, `tone`                                    | 814          | 1593        | No                      |
+| `gallery`        | `section.gallery`        | `media`      | `grid`, `masonry`, `slider`         | `width`, `density`, `align`, `tone`                | 1970         | 3888        | `lightbox` (media)      |
+| `scene`          | `section.scene`          | `media`      | `background`, `inline`              | `align`, `tone`, `height`                          | 601          | 1303        | `scene` (3d)            |
+| `prose`          | `shared.rich-text`       | `writing`    |                                     |                                                    | 1895         | 610         | No                      |
+| `quote`          | `shared.quote`           | `writing`    |                                     | `width`, `align`                                   | 293          | 259         | No                      |
+| `media`          | `shared.media`           | `media`      |                                     | `width`, `ratio`                                   | 543          | 1400        | No                      |
+| `playground`     | `shared.playground`      | `media`      |                                     | `height`                                           | 633          | 1758        | `playground` (runtime)  |
+| `code`           | `shared.code`            | `writing`    |                                     | `width`                                            | 1240         | 867         | No                      |
+| `table`          | `shared.table`           | `writing`    |                                     | `width`, `density`                                 | 805          | 1186        | No                      |
+| `reusable`       | `section.reusable`       | `structure`  |                                     |                                                    | 814          | 1593        | No                      |
 
 ### `hero`
 
@@ -542,8 +561,10 @@ The CSS of 2026-12-03 is the core's rules alone: the theme's own file is no long
   - `align`: `start`, `center`; default `start`
   - `tone`: `default`, `raised`, `accent`; default `default`
   - `iconStyle`: `outline`, `filled`; default `outline`
-- **Cost:** 805 B of CSS and 1297 B of JS, gzip; its icons add 97 B of sprite entries, gzip
-- **Static:** Itself: the block needs no JavaScript.
+- **Cost:** 805 B of CSS and 1297 B of JS, gzip; its icons add 194 B of sprite entries, gzip; the `pricing-toggle` island (budget `pricing-toggle`) loads 1567 B of JS, gzip, once used
+- **Island:** `data`; loads 1.5 kB once used, when it scrolls into view
+- **Static alternative needs:** `plans`, filled in before the page is sent to review
+- **Static:** Every plan with all its prices, each labelled by its period. The toggle between the monthly and the yearly price appears once the island loads.
 
 | Field     | Type                       | Required | Details    |
 | --------- | -------------------------- | -------- | ---------- |
@@ -893,15 +914,37 @@ Nested in `logo-cloud`.
 
 Nested in `pricing`.
 
-| Field         | Type           | Required | Details              |
-| ------------- | -------------- | -------- | -------------------- |
-| `itemId`      | string         | No       |                      |
-| `name`        | string         | Yes      |                      |
-| `price`       | string         | Yes      |                      |
-| `period`      | string         | No       |                      |
-| `features`    | text           | No       | One feature per line |
-| `link`        | `section.link` | No       |                      |
-| `recommended` | boolean        | No       | default `false`      |
+| Field            | Type                               | Required | Details                                                 |
+| ---------------- | ---------------------------------- | -------- | ------------------------------------------------------- |
+| `itemId`         | string                             | No       |                                                         |
+| `name`           | string                             | Yes      |                                                         |
+| `link`           | `section.link`                     | No       |                                                         |
+| `recommended`    | boolean                            | No       | default `false`                                         |
+| `featureItems`   | `section.plan-feature`, repeatable | No       |                                                         |
+| `prices`         | `section.plan-price`, repeatable   | No       |                                                         |
+| `currency`       | string                             | No       | matches `^[A-Z]{3}$`; ISO 4217 code, such as COP or EUR |
+| `priceNote`      | string                             | No       |                                                         |
+| `highlightLabel` | string                             | No       |                                                         |
+
+### `section.plan-feature`
+
+Nested in `pricing`.
+
+| Field      | Type                  | Required | Details                                                        |
+| ---------- | --------------------- | -------- | -------------------------------------------------------------- |
+| `itemId`   | string                | No       |                                                                |
+| `text`     | string                | Yes      |                                                                |
+| `included` | boolean               | No       | default `true`                                                 |
+| `icon`     | icon (`micelio.icon`) | No       | a name of the icon catalogue, drawn in the block's `iconStyle` |
+
+### `section.plan-price`
+
+Nested in `pricing`.
+
+| Field    | Type        | Required | Details                 |
+| -------- | ----------- | -------- | ----------------------- |
+| `period` | enumeration | Yes      | `month`, `year`, `once` |
+| `amount` | string      | Yes      |                         |
 
 ### `section.stat`
 

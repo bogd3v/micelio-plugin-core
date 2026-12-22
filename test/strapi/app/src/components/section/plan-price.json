@@ -1,0 +1,20 @@
+{
+  "collectionName": "components_section_plan_prices",
+  "info": {
+    "displayName": "Plan price",
+    "icon": "priceTag",
+    "description": "The price of a pricing plan for one billing period"
+  },
+  "options": {},
+  "attributes": {
+    "period": {
+      "type": "enumeration",
+      "enum": ["month", "year", "once"],
+      "required": true
+    },
+    "amount": {
+      "type": "string",
+      "required": true
+    }
+  }
+}

@@ -49,4 +49,9 @@ describe("the builder panel and a gallery's static alternative", () => {
     expect((en as Record<string, string>)['builder.island.alternative.items']).toBe('images')
     expect((es as Record<string, string>)['builder.island.alternative.items']).toBe('imágenes')
   })
+
+  it("names a pricing's plans in English and in Spanish", () => {
+    expect((en as Record<string, string>)['builder.island.alternative.plans']).toBe('plans')
+    expect((es as Record<string, string>)['builder.island.alternative.plans']).toBe('planes')
+  })
 })
