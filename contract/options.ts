@@ -33,7 +33,8 @@ export const OPTIONS = {
    * The drawing of the block's icons, for all of them (ADR-0021, section 1); a name without a filled
    * drawing stays `outline`. Offered by every block with an icon field and by no other
    * (`iconIssues` in `contract/strapi.ts`): `hero`, `media-showcase`, `cta` and `pricing`, through
-   * the icon of their links, `hero` through its badge's too, and `feature-grid` through its items'.
+   * the icon of their links, `hero` through its badge's too, `media-showcase` through its bullets',
+   * `pricing` through its plans' features', and `feature-grid` through its items'.
    */
   iconStyle: { values: ['outline', 'filled'], default: 'outline' },
   /**
