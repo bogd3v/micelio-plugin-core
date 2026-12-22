@@ -77,7 +77,7 @@ Content Manager: the page is its editor.
 `page-templates/` is what a template is made of (#54, [the guide](../guide/templates.md)).
 `rules.ts` is pure: `shapeContent` keeps the options, the settings and, for `sample`, the text of a
 block's stored content, never a file or a link, reading the component's attributes (applying it to
-its own result changes nothing); `samplesOf` and `findSampleText` are the sample texts a page
+its own result changes nothing; the `currency` of a plan, a string by type, is one of the settings); `samplesOf` and `findSampleText` are the sample texts a page
 copies and the blocks that still hold them; `costKbOf`, `thumbnailOf` and `parseTemplateDocument`
 are the structure's weight, its thumbnail and the read of an exported file. `check.ts` reads a
 draft for `performTransition`, which refuses `sampleTextPresent`. The `pageTemplates` service

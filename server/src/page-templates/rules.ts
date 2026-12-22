@@ -30,6 +30,17 @@ const isRecord = (value: unknown): value is Row =>
 const TEXT_TYPES = new Set(['string', 'text', 'richtext'])
 const KEPT_TYPES = new Set(['enumeration', 'boolean', 'integer'])
 
+/**
+ * The `currency` of a plan: a `string` that holds an ISO 4217 code, so a template treats it as a
+ * setting, like an `enumeration`, and never as a text to replace.
+ */
+const isCode = (component: string, name: string) =>
+  component === 'section.plan' && name === 'currency'
+
+/** Whether an attribute holds text an editor writes: what a template copies as a sample text. */
+const isText = (component: string, name: string, { type }: ComponentAttribute) =>
+  TEXT_TYPES.has(type ?? '') && !isCode(component, name)
+
 /** A `json` value that is a list of texts: the `cells` of a table's row. */
 const isTextList = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((item) => typeof item === 'string')
@@ -62,10 +73,11 @@ function unexposedOptions(component: string): ReadonlySet<string> {
 }
 
 /**
- * What a template keeps of a block's stored content: its options and settings, and the text when
- * `content` is `sample`; the items stay (empty when `clear`), a file or a link never does. A `json`
- * list of texts (the `cells` of a table's row) is text that keeps its length: as it is when `sample`,
- * one empty text per entry when `clear`, so the row still has a cell for each column.
+ * What a template keeps of a block's stored content: its options and settings (a plan's `currency`
+ * among them), and the text when `content` is `sample`; the items stay (empty when `clear`), a file
+ * or a link never does. A `json` list of texts (the `cells` of a table's row) is text that keeps its
+ * length: as it is when `sample`, one empty text per entry when `clear`, so the row still has a cell
+ * for each column.
  *
  * @remarks
  * It reads the component's attributes, so what is not an attribute of the component is dropped, and
@@ -87,9 +99,11 @@ export function shapeContent(
     const type = attribute.type ?? ''
     if (KEPT_TYPES.has(type)) {
       kept[name] = value
+    } else if (isCode(component, name)) {
+      if (typeof value === 'string') kept[name] = value
     } else if (type === 'json' && isTextList(value)) {
       kept[name] = content === 'sample' ? value : value.map(() => '')
-    } else if (TEXT_TYPES.has(type)) {
+    } else if (isText(component, name, attribute)) {
       if (content === 'sample' && typeof value === 'string' && value.trim() !== '') {
         if (!isLinkField(name)) kept[name] = value
       }
@@ -131,7 +145,7 @@ function textsOf(attributesOf: AttributesOf, component: string, stored: unknown)
   return Object.entries(attributesOf(component) ?? {}).flatMap(([name, attribute]) => {
     const value = entry[name]
     if (isInstanceId(name)) return []
-    if (TEXT_TYPES.has(attribute.type ?? '')) {
+    if (isText(component, name, attribute)) {
       return typeof value === 'string' && value.trim() !== '' ? [value.trim()] : []
     }
     const { component: part } = attribute
@@ -181,7 +195,7 @@ export function findSampleText(
     const row = isRecord(entry) ? entry : {}
     return Object.entries(attributesOf(component) ?? {}).flatMap(([name, attribute]) => {
       const value = row[name]
-      if (TEXT_TYPES.has(attribute.type ?? '')) {
+      if (isText(component, name, attribute)) {
         return typeof value === 'string' && wanted.has(value.trim()) ? [`${prefix}${name}`] : []
       }
       const { component: part } = attribute
