@@ -1,0 +1,15 @@
+{
+  "collectionName": "components_shared_badges",
+  "info": {
+    "displayName": "Badge",
+    "icon": "priceTag",
+    "description": "A badge of a `feature-grid` item, as micelio-cms stores it, for the suites of the SVG images"
+  },
+  "options": {},
+  "attributes": {
+    "label": { "type": "string", "required": true },
+    "icon": { "type": "customField", "customField": "plugin::micelio.icon" },
+    "customIcon": { "type": "media", "multiple": false, "allowedTypes": ["images"] },
+    "url": { "type": "string", "regex": "^(https?://\\S+|mailto:\\S+|/\\S*)$" }
+  }
+}

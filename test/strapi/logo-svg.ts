@@ -1,4 +1,4 @@
-// What the suites of the SVG logos share: files of the media library, and blocks that show them.
+// What the suites of the SVG images share: files of the media library, and blocks that show them.
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -39,4 +39,10 @@ export async function uploadImage(
 export const logoCloud = (...images: unknown[]) => ({
   __component: 'section.logo-cloud',
   logos: images.map((image, index) => ({ name: `Mark ${index}`, image })),
+})
+
+/** A `feature-grid` block with one item for each list of badges. */
+export const featureGrid = (...items: object[][]) => ({
+  __component: 'section.feature-grid',
+  items: items.map((badges, index) => ({ title: `Feature ${index}`, badges })),
 })
