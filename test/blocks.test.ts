@@ -100,9 +100,12 @@ const components = fixture.components as Record<string, { attributes: StrapiAttr
 // writes: in no block's schema, as `section.rich-text` is in no block (micelio-cms#446).
 const RETIRED: Record<string, string[]> = { 'section.gallery': ['images'] }
 
-// What micelio-cms still stores where the catalogue is ahead of it: its fourth pull request of
-// micelio-cms#461 retypes the icon and adds `numbered`. The fixture must hold exactly this, so the
-// update that brings that change fails here until the entry goes.
+// What micelio-cms still stores where the catalogue is ahead of it. The fixture must hold exactly
+// this. The fourth pull request of micelio-cms#461 retypes the icon and adds `numbered`, so the
+// update that brings that change fails here until those entries go. The fourth of micelio-cms#459
+// retires a quote's `title` and `body` (emptied, closed to writes) and leaves them in the schema, so
+// nothing may fail here: move the `shared.quote` entry to `RETIRED` by hand with that update. It
+// goes when the follow-up deletes the two fields.
 const STORED_BEFORE: Record<string, StrapiAttributes> = {
   'section.feature-grid': {
     variant: {
@@ -113,6 +116,7 @@ const STORED_BEFORE: Record<string, StrapiAttributes> = {
     },
   },
   'section.feature-item': { icon: { type: 'media', multiple: false, allowedTypes: ['images'] } },
+  'shared.quote': { title: { type: 'string' }, body: { type: 'text' } },
 }
 
 describe('the block catalogue', () => {
@@ -697,6 +701,42 @@ describe('the feature-grid block', () => {
     expect(accepts({ link: { url: '/docs' } })).toBe(false)
     expect(accepts({ badges: [{ url: '/docs' }] })).toBe(false)
     expect(accepts({ badges: [{ label: 'Nuxt', url: 'javascript:x' }] })).toBe(false)
+  })
+})
+
+// micelio-cms#459: `quote` takes the field set of a testimonial in place of `title` and `body`.
+describe('the quote block', () => {
+  it('quote and testimonial name their text field quote, with author, role and sourceUrl', () => {
+    const quote = entryOf(strapiComponents(blockOf('quote')).components, 'shared.quote')
+    const testimonial = entryOf(
+      strapiComponents(blockOf('testimonials')).components,
+      'section.testimonial'
+    )
+    for (const name of ['quote', 'author', 'role', 'sourceUrl']) {
+      // A testimonial requires its text and author; a quote stored before the fields has neither.
+      expect({ ...entryOf(quote, name), required: true }, name).toEqual({
+        ...entryOf(testimonial, name),
+        required: true,
+      })
+      expect(entryOf(quote, name), name).not.toHaveProperty('required')
+    }
+    expect(quote.quote).toEqual({ type: 'text' })
+    // `title` and `body` are gone, and the block keeps its two options.
+    const fields = ['blockId', 'quote', 'author', 'role', 'sourceUrl']
+    expect(Object.keys(quote)).toEqual([...fields, 'width', 'align'])
+    expect(Object.keys(blockOf('quote').options)).toEqual(['width', 'align'])
+  })
+
+  it('takes an http or https source, and no field is required', () => {
+    const accepts = (content: Record<string, unknown>) =>
+      blockContentSchema(blockOf('quote')).safeParse(content).success
+    const quote = { quote: 'It works', author: 'Ana', role: 'Editor' }
+    expect(accepts({ ...quote, sourceUrl: 'https://example.com/talk' })).toBe(true)
+    expect(accepts({ quote: null, author: null, role: null, sourceUrl: null })).toBe(true)
+    expect(accepts({})).toBe(true)
+    for (const sourceUrl of ['javascript:x', '/talk', 'example.com']) {
+      expect(accepts({ ...quote, sourceUrl }), sourceUrl).toBe(false)
+    }
   })
 })
 

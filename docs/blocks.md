@@ -159,6 +159,12 @@ Stored content is not re-checked: a logo stored before the rule keeps rendering,
 
 **Heading levels at save.** A page already has its `h1`, so a `prose` body is validated by position: its first heading is an `h2` (a body that opens with an `h1` fails, as one that opens at `h3` or below does), there is no `h1` after it, and a heading is at most one level below the one before it (`h2` to `h4` fails; going back up, `h4` to `h2`, does not). Headings are ATX (`## Title`) or setext (`Title` over `---`) and a heading inside a fenced code block is not one. A body with no heading is sound, and so is an absent, `null` or empty one. On `create`, `update` and `clone` the plugin refuses a save that breaks it with `proseHeadingInvalid` ([`docs/api.md`](api.md#errors)): the problem detail names the zone and position of the block and the heading, with its level and its line in the body. The dry run and the apply of an import check it too. Stored content is not re-checked.
 
+## Quote
+
+`quote` (`shared.quote`) is a quotation in an article's or the About page's zone, with the text and attribution fields of a testimonial (`section.testimonial`): `quote` (the text), `author`, `role` and `sourceUrl`, the `http` or `https` address it was taken from (micelio-cms#459). They stay two blocks. In a testimonial `quote` and `author` are required; here every field is optional and none has a default. The pattern of `sourceUrl` is an attribute of the component, so Strapi checks it when the article is published, not when a draft is saved. Its presentation options are `width` and `align`.
+
+The four fields replace `title` and `body`: `body` was the quotation and `title` its author. Renaming a field is a MAJOR of the contract (ADR-0018, section 2). `micelio-cms` stores both sets. The boot migration of the last pull request of micelio-cms#459 copies `body` to `quote` and `title` to `author` and retires the old fields: they stay in the schema for one release, empty and closed to writes, and are deleted after it. Until the migration a stored quote may have only `title` and `body`, so an integration that reads quotes reads both sets.
+
 ## Groups
 
 Every page section (the blocks whose `group` is `section`, `reusable` included, and `gallery`, a `section.*` component in both zones) has an optional `group` key, the part `section.group` with two required fields: `groupId`, an opaque string unique in the page, and `tone`, a value of the `tone` option (`default`, `raised`, `accent`) with no default (ADR-0022, section 2). Consecutive blocks that share a `groupId` form one band on the surface of its `tone`; the sequence stays one flat list, so a block keeps its `blockId` and position (ADR-0019 is unaffected). Groups are one level: a block has one key, so a member is never a group. The article blocks, `prose`, `code` and `table` take no key; `gallery` keeps its key in an article too, since it is one component. Adding it is a MINOR of the contract; a block without it renders as before.
@@ -281,7 +287,7 @@ Each block's JSON Schema describes its content as the content API answers it, it
 | `component`, with `component` and `repeatable`          | The part's object, or a list of them with `minItems`, `maxItems`                |
 | `customField`, with `customField: plugin::micelio.icon` | A string: a name of the icon catalogue, with `x-micelio-icon` ([Icons](#icons)) |
 
-`default` is Strapi's default, filled in when an entry is created. `test/blocks.test.ts` reads every schema back as Strapi attributes (`contract/strapi.ts`) and compares them, less the options of the vocabulary that `v0.4.0` does not store yet, the field `micelio-cms` keeps retired for one release (`images` of `section.gallery`) and what it stores until its next change of `feature-grid` (the upload `icon` of `section.feature-item`, and `variant` without `numbered`), with the component JSON of `micelio-cms` in `test/fixtures/micelio-cms-components-with-ids.json`: the components of `v0.4.0` plus the `blockId` and `itemId` attributes as `micelio-cms` stores them since #477 (its `source` names the commit and the tag it derives from). That fixture is test data, never registered as a component; a catalogue update regenerates it from the new tag in the same pull request:
+`default` is Strapi's default, filled in when an entry is created. `test/blocks.test.ts` reads every schema back as Strapi attributes (`contract/strapi.ts`) and compares them, less the options of the vocabulary that `v0.4.0` does not store yet, the field `micelio-cms` keeps retired for one release (`images` of `section.gallery`), what it stores until its next change of `feature-grid` (the upload `icon` of `section.feature-item`, and `variant` without `numbered`), and `title` and `body` of `shared.quote`, which its migration of the quotes retires and a later release deletes ([Quote](#quote)), with the component JSON of `micelio-cms` in `test/fixtures/micelio-cms-components-with-ids.json`: the components of `v0.4.0` plus the `blockId` and `itemId` attributes as `micelio-cms` stores them since #477 (its `source` names the commit and the tag it derives from). That fixture is test data, never registered as a component; a catalogue update regenerates it from the new tag in the same pull request:
 
 ```bash
 node test/fixtures/micelio-cms-components.mjs <micelio-cms checkout> <tag>
@@ -718,11 +724,13 @@ The CSS of 2026-12-03 is the core's rules alone: the theme's own file is no long
 - **Cost:** 293 B of CSS and 259 B of JS, gzip
 - **Static:** Itself: the block needs no JavaScript.
 
-| Field     | Type   | Required | Details |
-| --------- | ------ | -------- | ------- |
-| `blockId` | string | No       |         |
-| `title`   | string | No       |         |
-| `body`    | text   | No       |         |
+| Field       | Type   | Required | Details                    |
+| ----------- | ------ | -------- | -------------------------- |
+| `blockId`   | string | No       |                            |
+| `quote`     | text   | No       |                            |
+| `author`    | string | No       |                            |
+| `role`      | string | No       |                            |
+| `sourceUrl` | string | No       | matches `^https?:\/\/\S+$` |
 
 ### `media`
 

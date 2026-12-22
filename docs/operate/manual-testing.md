@@ -808,6 +808,32 @@ stack's `page` is site-scoped and holds every block, so it shows what the page d
 
 4. In Content Manager → Article, open "Gallery": the **Gallery** block has **items**, with **file**, **caption** and **credit**, and **variant** offers _grid_, _masonry_ and _slider_. Add an item with an image and **Save**, then run the `curl` of `/micelio/transitions` again: the article moves to `in_review` (the gallery's `items` are its static alternative).
 
+## Try the quote
+
+`quote` (`shared.quote`) is a quotation of an article, with the fields `quote`, `author`, `role` and `sourceUrl` ([`docs/blocks.md`](../blocks.md#quote)). The stack stores what `micelio-cms` stores today, so the component still has `title` and `body` too, and a frontend that does not read the new fields yet renders only those two: a quote that has only the new ones is empty on the page.
+
+1. Create the first admin and an API token of type **Full access**, as in [Try the block options](#try-the-block-options): `read -rs TOKEN && export TOKEN`, and `ADMIN` as in [Try the block catalogue](#try-the-block-catalogue).
+2. The catalogue lists the block's fields and options, with no `title` and no `body`:
+
+   ```bash
+   curl -s localhost:1337/micelio/blocks -H "Authorization: Bearer $ADMIN" \
+     | jq -c '.data[] | select(.id == "quote") | .schema.properties | keys_unsorted'
+   # ["blockId","quote","author","role","sourceUrl","width","align"]
+   ```
+
+3. An article takes a quote with the four fields, and one stored before them, with `title` and `body`:
+
+   ```bash
+   curl -s -g -X POST 'localhost:1337/api/articles?status=draft&populate[blocks][populate]=*' \
+     -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+     -d '{"data":{"title":"Quotes","slug":"quotes","blocks":[{"__component":"shared.quote","quote":"It works","author":"Ana","role":"Editor","sourceUrl":"https://example.com/talk"},{"__component":"shared.quote","title":"Ada","body":"Before the change"}]}}' \
+     | jq -c '.data.blocks[] | [.quote, .author, .role, .sourceUrl, .title, .body]'
+   # ["It works","Ana","Editor","https://example.com/talk",null,null]
+   # [null,null,null,null,"Ada","Before the change"]
+   ```
+
+4. In Content Manager → Article, open "Quotes": the first **Quote** shows **quote**, **author**, **role** and **sourceUrl** filled, and **width** and **align**; the second shows **title** and **body**. The builder composes a page's sections, so it does not open an article.
+
 ## Try the groups of a page
 
 Every page section of the stack has the optional `group` key (`groupId` and `tone`), written into the stack's components from `test/fixtures/micelio-cms-components-with-ids.json` ([`docs/blocks.md`](../blocks.md#groups)). A save whose group is split into two runs, or whose members set two tones, is refused with `blockGroupInvalid`, naming the position. `section.reusable` is in the stack's page zone too, so a page references a reusable block of its site.

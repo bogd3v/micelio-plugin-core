@@ -56,14 +56,18 @@ export const ARTICLE_BLOCKS: readonly Block[] = [
       'and shows its source until it loads.',
   },
   {
+    // Its text and attribution are the fields of `section.testimonial` (micelio-cms#459), which stays
+    // a block of its own. Here none is required: a quote stored before them has none.
     id: 'quote',
     group: 'article',
     category: 'writing',
     synonyms: ['blockquote', 'citation', 'pull quote', 'cita'],
     schema: part('shared.quote', {
       blockId: BLOCK_ID,
-      title: string(),
-      body: text(),
+      quote: text(),
+      author: string(),
+      role: string(),
+      sourceUrl: string({ regex: '^https?://\\S+$' }),
     }),
     options: { ...presentation('quote', 'article', 'width', 'align') },
     cost: { css: 293, js: 259, island: null },
