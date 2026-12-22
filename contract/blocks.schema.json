@@ -2179,11 +2179,24 @@
         "blockId": {
           "anyOf": [{ "type": "string", "x-strapi": { "type": "string" } }, { "type": "null" }]
         },
-        "title": {
+        "quote": {
+          "anyOf": [{ "type": "string", "x-strapi": { "type": "text" } }, { "type": "null" }]
+        },
+        "author": {
           "anyOf": [{ "type": "string", "x-strapi": { "type": "string" } }, { "type": "null" }]
         },
-        "body": {
-          "anyOf": [{ "type": "string", "x-strapi": { "type": "text" } }, { "type": "null" }]
+        "role": {
+          "anyOf": [{ "type": "string", "x-strapi": { "type": "string" } }, { "type": "null" }]
+        },
+        "sourceUrl": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^https?:\\/\\/\\S+$",
+              "x-strapi": { "type": "string" }
+            },
+            { "type": "null" }
+          ]
         },
         "width": {
           "anyOf": [
