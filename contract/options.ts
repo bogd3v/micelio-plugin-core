@@ -43,7 +43,8 @@ export const OPTIONS = {
    */
   iconPosition: { values: ['start', 'end', 'only'], default: 'start' },
   /**
-   * How a mark is drawn (ADR-0018, section 1, amendment A1): in its own colours, or in one. Only for
+   * How a mark is drawn (ADR-0018, section 1, amendment A1): `original` adds no rule of the core, so
+   * the theme decides; `monochrome` draws it in shades of gray whatever the theme does. Only for
    * `logo-cloud`, whose logos stay images either way (ADR-0021, section 7).
    */
   treatment: { values: ['original', 'monochrome'], default: 'original' },

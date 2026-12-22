@@ -3,9 +3,18 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Core, UID } from '@strapi/strapi'
 import { SITE_UID } from '../../server/src/constants/site'
 import { cleanupStrapi, setupStrapi } from './harness'
-import { drawing, logoCloud, SOUND, uploadImage, WALL } from './logo-svg'
+import { drawing, featureGrid, logoCloud, SOUND, uploadImage, WALL } from './logo-svg'
 import { micelioService } from './services'
-import { exportArchive, jsonOf, rewrite, sha256, tar, untar, type Manifest } from './site-archive'
+import {
+  exportArchive,
+  jsonOf,
+  rewrite,
+  sha256,
+  tar,
+  untar,
+  type ContentFile,
+  type Manifest,
+} from './site-archive'
 
 const FILE = 'plugin::upload.file'
 
@@ -82,6 +91,44 @@ describe('the SVG image of a logo, in an import', () => {
     }
     expect(await strapi.db.query(WALL).count()).toBe(0)
     expect(await strapi.db.query(FILE).count()).toBe(0)
+  })
+
+  it('refuses an archive whose badge has an SVG that breaks a rule', async () => {
+    // The same archive, its one image in a badge of a feature grid and not in a logo.
+    const inBadge = (source: string): Buffer => {
+      const files = untar(withImage(source))
+      rewrite<ContentFile>(files, 'content/review-wall.json', (content) => {
+        for (const version of content.documents[0]!.versions) {
+          version.data.sections = [
+            featureGrid([
+              { label: 'Named', icon: 'leaf' },
+              { label: 'Mark', customIcon: { media: sha256(Buffer.from(source)) } },
+            ]),
+          ]
+        }
+        return content
+      })
+      return tar(files)
+    }
+    const archive = inBadge(drawing('<script>alert(1)</script>'))
+    for (const run of [
+      () => service().preview(Readable.from([archive]), { into: 'default' }),
+      () => service().import(Readable.from([archive]), { into: 'default' }),
+    ]) {
+      await expect(run()).rejects.toMatchObject({
+        code: 'exportDocumentInvalid',
+        message: expect.stringContaining(
+          'The feature-grid block at sections.0 has an SVG image in badge 1 of item 0'
+        ) as unknown,
+      })
+    }
+    expect(await strapi.db.query(WALL).count()).toBe(0)
+    expect(await strapi.db.query(FILE).count()).toBe(0)
+    // The rule is what refuses it: the dry run takes the same archive with a sound image.
+    const sound = inBadge(drawing('<path d="M0 0h8v8z"/>'))
+    await expect(
+      service().preview(Readable.from([sound]), { into: 'default' })
+    ).resolves.toBeDefined()
   })
 
   it('imports the same page with an SVG image that follows the rules', async () => {

@@ -1,10 +1,14 @@
 /** The component of the `logo-cloud` block, whose `logos` are the logos. */
-const BLOCK_COMPONENT = 'section.logo-cloud'
+const LOGO_CLOUD = 'section.logo-cloud'
+
+/** The component of the `feature-grid` block, whose `items` have the `badges`. */
+const FEATURE_GRID = 'section.feature-grid'
 
 /**
- * The rule an SVG logo breaks: the element rules of ADR-0021, section 4 (`a` is a link element,
- * `externalUse` a `<use>` of anything but a fragment of the file), `notSvg` for a file that does not
- * parse as SVG and `unreadable` for one whose bytes cannot be read, neither of which can be checked.
+ * The rule the SVG image of a logo or of a badge breaks: the element rules of ADR-0021, section 4
+ * (`a` is a link element, `externalUse` a `<use>` of anything but a fragment of the file), `notSvg`
+ * for a file that does not parse as SVG and `unreadable` for one whose bytes cannot be read, neither
+ * of which can be checked.
  */
 export type LogoSvgRule =
   | 'script'
@@ -20,45 +24,76 @@ export type LogoSvgRule =
   | 'notSvg'
   | 'unreadable'
 
-/** A logo whose SVG image a save refuses, with where it is. */
-export interface LogoSvgViolation {
+/** Where the block of an image is. */
+interface BlockPlace {
   /** The dynamic zone that holds the block. */
   zone: string
   /** The block's position in its zone, from 0. */
   position: number
+}
+
+/** Where a logo is. */
+interface LogoPlace extends BlockPlace {
   /** The `id` of the block in the catalogue. */
   block: 'logo-cloud'
   /** The logo's position in the block's `logos`, from 0. */
   item: number
-  /** The rule its image breaks. */
-  rule: LogoSvgRule
 }
 
-/** A logo of a save, with where it is and its `image` as written. */
-interface PlacedLogo {
-  zone: string
-  position: number
+/** Where a badge is. */
+interface BadgePlace extends BlockPlace {
+  /** The `id` of the block in the catalogue. */
+  block: 'feature-grid'
+  /** The position in the block's `items` of the item that has the badge, from 0. */
   item: number
+  /** The badge's position in the item's `badges`, from 0. */
+  badge: number
+}
+
+/** A logo or a badge whose SVG image a save refuses: where it is and the rule its image breaks. */
+export type LogoSvgViolation = (LogoPlace | BadgePlace) & { rule: LogoSvgRule }
+
+/** The image of a logo or of a badge in a save, as written, with where it is. */
+interface PlacedImage {
+  place: LogoPlace | BadgePlace
   image: unknown
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
-/** The logos of the `logo-cloud` blocks of a save, in their order. */
-export function logosIn(zones: Readonly<Record<string, readonly unknown[]>>): PlacedLogo[] {
+const listOf = (value: unknown): unknown[] => (Array.isArray(value) ? value : [])
+
+/**
+ * The images a save checks, in their order: the `image` of each logo of the `logo-cloud` blocks and
+ * the `customIcon` of each badge of the `feature-grid` blocks.
+ */
+export function imagesIn(zones: Readonly<Record<string, readonly unknown[]>>): PlacedImage[] {
   return Object.entries(zones).flatMap(([zone, components]) =>
-    components.flatMap((component, position) => {
-      if (!isRecord(component) || component.__component !== BLOCK_COMPONENT) return []
-      const logos: unknown[] = Array.isArray(component.logos) ? component.logos : []
-      return logos.flatMap((logo, item) =>
-        isRecord(logo) ? [{ zone, position, item, image: logo.image }] : []
-      )
+    components.flatMap((component, position): PlacedImage[] => {
+      if (!isRecord(component)) return []
+      if (component.__component === LOGO_CLOUD) return logosOf(component, { zone, position })
+      if (component.__component === FEATURE_GRID) return badgesOf(component, { zone, position })
+      return []
     })
   )
 }
 
-/** The elements a logo may not have, by their name in lower case. */
+const logosOf = (component: Record<string, unknown>, at: BlockPlace): PlacedImage[] =>
+  listOf(component.logos).flatMap((logo, item) =>
+    isRecord(logo) ? [{ place: { ...at, block: 'logo-cloud', item }, image: logo.image }] : []
+  )
+
+const badgesOf = (component: Record<string, unknown>, at: BlockPlace): PlacedImage[] =>
+  listOf(component.items).flatMap((feature, item) =>
+    (isRecord(feature) ? listOf(feature.badges) : []).flatMap((entry, badge) =>
+      isRecord(entry)
+        ? [{ place: { ...at, block: 'feature-grid', item, badge }, image: entry.customIcon }]
+        : []
+    )
+  )
+
+/** The elements an image may not have, by their name in lower case. */
 const REFUSED_ELEMENTS: ReadonlyMap<string, LogoSvgRule> = new Map([
   ['script', 'script'],
   ['style', 'style'],
@@ -97,9 +132,9 @@ const DATA_URL = /(?:^|[;"']|url\()\s*data:/i
  * `null` when it keeps them all.
  *
  * @remarks
- * Only the element rules are checked, not those of a glyph (its `viewBox`, colours and size): a logo
- * is a brand's own mark. A name is compared without its namespace prefix and in lower case, so
- * `<svg:script>` is a script. What an XML parser could read in another way than this one is
+ * Only the element rules are checked, not those of a glyph (its `viewBox`, colours and size): the
+ * image of a logo or of a badge is a brand's own mark. A name is compared without its namespace
+ * prefix and in lower case, so `<svg:script>` is a script. What an XML parser could read in another way than this one is
  * `notSvg`: markup that is not well formed, a control character, an unknown reference, a document
  * type with declarations, or a declared encoding other than UTF-8, US-ASCII or ISO-8859-1. So is a
  * root outside the SVG namespace, which no browser draws. An `xml-stylesheet` instruction is a style.

@@ -3,13 +3,14 @@
   "info": {
     "displayName": "Feature item",
     "icon": "apps",
-    "description": "An item of the `feature-grid` block, so the builder suite has items to edit one level down, with an icon image"
+    "description": "An item of the `feature-grid` block, so the builder suite has items to edit one level down, with an icon image, and `badges` for the suites of the SVG images"
   },
   "options": {},
   "attributes": {
     "itemId": { "type": "string" },
     "title": { "type": "string", "required": true },
     "text": { "type": "text" },
-    "icon": { "type": "media", "multiple": false, "allowedTypes": ["images"] }
+    "icon": { "type": "media", "multiple": false, "allowedTypes": ["images"] },
+    "badges": { "type": "component", "component": "shared.badge", "repeatable": true }
   }
 }

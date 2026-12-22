@@ -54,8 +54,8 @@ const siteRows = z.array(
  * page may hold answers `sceneBackgroundLimit`, naming the block, the count and the limit, and a section
  * anchor that is not a kebab-case slug or is used twice answers `sectionAnchorInvalid`, naming the position. A `prose` body whose headings open below `h2`, include an `h1` or skip a level
  * answers `proseHeadingInvalid`, naming the position and the heading, and a testimonial whose `rating` is not a whole number from 1 to 5
- * answers `testimonialRatingInvalid`, naming the block, the item and the rating. A logo whose SVG image breaks a rule of ADR-0021
- * answers `logoSvgInvalid`, naming the block, the item and the rule. A group of blocks split into two runs, or whose
+ * answers `testimonialRatingInvalid`, naming the block, the item and the rating. A logo or a badge whose SVG image breaks a rule of ADR-0021
+ * answers `logoSvgInvalid`, naming the block, the item, the badge and the rule. A group of blocks split into two runs, or whose
  * members set two tones, answers `blockGroupInvalid`, naming the block, the earlier member and, for a split, the block between.
  */
 const siteScope: Core.MiddlewareFactory = (_config, { strapi }) => {

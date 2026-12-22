@@ -301,7 +301,7 @@ export async function validate(strapi: Core.Strapi, plan: Plan): Promise<number>
         const result = deserialiseData(type.attributes, version.data, context, where)
         missing += result.missing
         checkBlockOptions(type, result.data, where)
-        await checkLogos(plan, type, result.data, where)
+        await checkSvgImages(plan, type, result.data, where)
         await checkBlocksAllowed(strapi, plan, type, document, version, result.data, where)
       }
     }
@@ -396,9 +396,9 @@ function checkBlockOptions(type: ExportedType, data: Record<string, unknown>, wh
   }
 }
 
-// The save of the importer refuses a logo whose SVG image breaks a rule of ADR-0021, section 4
+// The save of the importer refuses a logo or a badge whose SVG image breaks a rule of ADR-0021, section 4
 // (`logoSvgInvalid`); here the image is read from the archive, before its media is stored.
-async function checkLogos(
+async function checkSvgImages(
   plan: Plan,
   type: ArchivedType,
   data: Record<string, unknown>,

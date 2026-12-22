@@ -1,4 +1,4 @@
-// Reads the images of the logos of a save, or of an archive, and checks the SVG ones.
+// Reads the images of the logos and of the badges of a save, or of an archive, and checks the SVG ones.
 import { createReadStream } from 'node:fs'
 import type { Core } from '@strapi/strapi'
 import { z } from 'zod'
@@ -6,7 +6,7 @@ import { LOGO_SVG_READ_TIMEOUT_MS } from '../constants/blocks'
 import type { StagedMedia } from '../site-export/archive'
 import { locate, openFile } from '../site-export/media'
 import { readAs } from '../utils/shape'
-import { logosIn, svgRuleOf, type LogoSvgRule, type LogoSvgViolation } from './rules'
+import { imagesIn, svgRuleOf, type LogoSvgRule, type LogoSvgViolation } from './rules'
 
 const FILE_UID = 'plugin::upload.file'
 const SVG_MIME = 'image/svg+xml'
@@ -17,7 +17,8 @@ const isSvg = (mime: string | null | undefined): boolean =>
   mime?.split(';')[0]?.trim().toLowerCase() === SVG_MIME
 
 /**
- * The first logo of the `logo-cloud` blocks of a save whose image breaks a rule, or `null`.
+ * The first logo of the `logo-cloud` blocks, or badge of the `feature-grid` blocks, of a save whose
+ * image breaks a rule, or `null`.
  *
  * @param zones - The dynamic zones of the save by attribute name, each a list of components.
  * @param ruleOf - Reads the file an `image` names and answers the rule it breaks; `null` for a file
@@ -28,10 +29,10 @@ export async function findLogoSvgViolation(
   ruleOf: (image: unknown) => Promise<LogoSvgRule | null>
 ): Promise<LogoSvgViolation | null> {
   const checked = await Promise.all(
-    logosIn(zones).map(async ({ image, ...place }) => ({ ...place, rule: await ruleOf(image) }))
+    imagesIn(zones).map(async ({ place, image }) => ({ place, rule: await ruleOf(image) }))
   )
-  for (const { zone, position, item, rule } of checked) {
-    if (rule) return { zone, position, block: 'logo-cloud', item, rule }
+  for (const { place, rule } of checked) {
+    if (rule) return { ...place, rule }
   }
   return null
 }
@@ -52,7 +53,7 @@ export async function storedSvgRule(
   const found: unknown = await strapi.db.query(FILE_UID).findMany({
     where: { $or: [{ id: { $in: ids } }, { documentId: { $in: documentIds } }] },
   })
-  for (const file of readAs(fileRows, found, 'the image of a logo')) {
+  for (const file of readAs(fileRows, found, 'the image of a logo or a badge')) {
     if (!isSvg(file.mime)) continue
     let source: string
     try {
@@ -60,7 +61,9 @@ export async function storedSvgRule(
       source = await textOf(await openFile(strapi, locate(file), signal))
     } catch (error) {
       const cause = error instanceof Error ? error.message : 'the read failed'
-      strapi.log.warn(`[micelio] the SVG image ${file.id} of a logo was not checked: ${cause}`)
+      strapi.log.warn(
+        `[micelio] the SVG image ${file.id} of a logo or a badge was not checked: ${cause}`
+      )
       return 'unreadable'
     }
     const rule = svgRuleOf(source)

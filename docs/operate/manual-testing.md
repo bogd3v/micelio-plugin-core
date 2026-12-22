@@ -660,6 +660,17 @@ The catalogue's presentation options (`contract/options.ts`: `layout`, `width`, 
    GRID filled no-icon   # "status":400,"code":"iconInvalid","field":"icon"
    ```
 
+   The SVG image of a badge (**Custom icon**) is checked at save as a logo's is. With the `MARK` of step 8, save one with a script and one without:
+
+   ```bash
+   BADGE() { curl -s -X POST 'localhost:1337/api/pages?status=draft' \
+     -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+     -d "{\"data\":{\"title\":\"Badges\",\"slug\":\"badges-$1\",\"sections\":[{\"__component\":\"section.feature-grid\",\"items\":[{\"title\":\"Fast\",\"badges\":[{\"label\":\"Nuxt\",\"customIcon\":$1}]},{\"title\":\"Small\"},{\"title\":\"Yours\"}]}]}}" \
+     | jq -c '{status, code, block, item, badge, rule, documentId: .data.documentId}'; }
+   BADGE "$(MARK scripted '<script/>')"   # "status":400,"code":"logoSvgInvalid","block":"feature-grid","item":0,"badge":0,"rule":"script"
+   BADGE "$(MARK sound '')"               # a documentId: saved
+   ```
+
 ## Try the block catalogue
 
 **Micelio → Block catalogue** (`http://localhost:1337/admin/plugins/micelio/blocks`) is where a site

@@ -5,7 +5,7 @@ import type { AddressInfo } from 'node:net'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Core } from '@strapi/strapi'
 import { cleanupStrapi, setupStrapi } from './harness'
-import { drawing, logoCloud, SOUND, uploadImage, WALL } from './logo-svg'
+import { drawing, featureGrid, logoCloud, SOUND, uploadImage, WALL } from './logo-svg'
 import { solidPng } from './png'
 import { adminService } from './services'
 
@@ -16,7 +16,7 @@ interface Problem {
 }
 
 // The `review-wall` fixture is a page whose zone holds `section.logo-cloud`, with the fields of
-// `section.logo` of micelio-cms.
+// `section.logo` of micelio-cms, and `section.feature-grid`, with those of its `shared.badge`.
 describe('the SVG image of a logo, at save', () => {
   let strapi: Core.Strapi
   let base: string
@@ -186,5 +186,97 @@ describe('the SVG image of a logo, at save', () => {
     const response = await save([logoCloud(id)])
     expect(response.status).toBe(400)
     expect(await problemOf(response)).toMatchObject({ code: 'logoSvgInvalid', rule: 'unreadable' })
+  })
+
+  it('refuses a badge whose customIcon is an SVG with a script, naming the item, the badge and the rule', async () => {
+    const before = await count()
+    const sound = await uploadImage(strapi, 'sound.svg', SOUND)
+    const scripted = await uploadImage(strapi, 'secret-name.svg', drawing('<script/>'))
+    const grid = featureGrid(
+      [{ label: 'Sound', customIcon: sound.id }],
+      [
+        { label: 'Named', icon: 'leaf' },
+        { label: 'Scripted', customIcon: scripted.id },
+      ]
+    )
+    const response = await save([logoCloud(sound.id), grid])
+    expect(response.status).toBe(400)
+    expect(response.headers.get('content-type')).toContain('application/problem+json')
+    const problem = await problemOf(response)
+    expect(problem).toEqual({
+      type: 'about:blank',
+      title: 'Bad Request',
+      status: 400,
+      detail:
+        'The feature-grid block at sections.1 has an SVG image in badge 1 of item 1 that is not allowed: it has a <script> element',
+      code: 'logoSvgInvalid',
+      zone: 'sections',
+      position: 1,
+      block: 'feature-grid',
+      item: 1,
+      badge: 1,
+      rule: 'script',
+    })
+    expect(await count()).toBe(before)
+  })
+
+  it('refuses a badge with both an icon and an SVG customIcon that breaks a rule', async () => {
+    const sound = await uploadImage(strapi, 'sound.svg', SOUND)
+    const scripted = await uploadImage(strapi, 'scripted.svg', drawing('<script/>'))
+    const both = (customIcon: number) =>
+      save([featureGrid([{ label: 'Both', icon: 'leaf', customIcon }])])
+    const response = await both(scripted.id)
+    expect(response.status).toBe(400)
+    expect(await problemOf(response)).toMatchObject({
+      code: 'logoSvgInvalid',
+      block: 'feature-grid',
+      item: 0,
+      badge: 0,
+      rule: 'script',
+    })
+    // The image is what refuses it: the plugin leaves the exclusion of the two to `micelio-cms`.
+    expect((await both(sound.id)).status).toBe(201)
+  })
+
+  it('accepts a badge with a raster customIcon, with an SVG that follows the rules and with an icon by name', async () => {
+    const png = await uploadImage(strapi, 'raster.png', solidPng(8, 8), 'image/png')
+    const svg = await uploadImage(strapi, 'mark.svg', SOUND)
+    const badges = [
+      { label: 'Raster', customIcon: png.id },
+      { label: 'Sound', customIcon: svg.id },
+      { label: 'Named', icon: 'leaf' },
+      { label: 'Plain' },
+    ]
+    const response = await save([
+      featureGrid(badges, []),
+      { __component: 'section.feature-grid', items: [{ title: 'No badges' }] },
+      { __component: 'section.feature-grid' },
+    ])
+    expect(response.status).toBe(201)
+    const { data } = (await response.json()) as { data: { documentId: string } }
+    const stored = (await strapi.documents(WALL).findOne({
+      documentId: data.documentId,
+      status: 'draft',
+      populate: {
+        sections: {
+          on: {
+            'section.feature-grid': {
+              populate: { items: { populate: { badges: { populate: '*' } } } },
+            },
+          },
+        },
+      },
+    })) as unknown as {
+      sections: {
+        items: { badges: { icon: string | null; customIcon: { id: number } | null }[] }[]
+      }[]
+    }
+    const [grid] = stored.sections
+    expect(grid!.items[0]!.badges.map(({ icon, customIcon }) => [icon, customIcon?.id])).toEqual([
+      [null, png.id],
+      [null, svg.id],
+      ['leaf', undefined],
+      [null, undefined],
+    ])
   })
 })

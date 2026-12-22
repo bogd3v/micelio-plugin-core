@@ -19,7 +19,8 @@ const REASONS: Record<LogoSvgRule, string> = {
 }
 
 /**
- * A save refused because a logo's image is an SVG that breaks an element rule of ADR-0021, section 4.
+ * A save refused because the image of a logo, or of a badge of a feature grid, is an SVG that breaks
+ * an element rule of ADR-0021, section 4.
  *
  * @remarks
  * Strapi answers it as a `ValidationError` (400) where the route has no middleware to say better;
@@ -29,9 +30,11 @@ export class LogoSvgError extends errors.ValidationError {
   readonly violation: LogoSvgViolation
 
   constructor(violation: LogoSvgViolation) {
-    const { zone, position, item, rule } = violation
+    const { zone, position, block, item, rule } = violation
+    const image =
+      block === 'feature-grid' ? `badge ${violation.badge} of item ${item}` : `logo ${item}`
     super(
-      `The logo-cloud block at ${zone}.${position} has an SVG image in logo ${item} that is not allowed: it ${REASONS[rule]}`,
+      `The ${block} block at ${zone}.${position} has an SVG image in ${image} that is not allowed: it ${REASONS[rule]}`,
       { code: LOGO_SVG_INVALID, ...violation }
     )
     this.violation = violation

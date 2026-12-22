@@ -84,8 +84,8 @@ export const heroBadge = part('section.hero-badge', {
 })
 /**
  * A short label with an optional address (micelio-cms#461). A technology mark is a brand's own mark,
- * so a badge offers `customIcon` beside `icon`, one or the other (ADR-0021, section 7). It has no
- * `itemId`: `micelio-cms` stores none.
+ * so a badge offers `customIcon` beside `icon`, one or the other (ADR-0021, section 7); an SVG one is
+ * checked at save (`logoSvgInvalid`). It has no `itemId`: `micelio-cms` stores none.
  */
 const badge = withOneIcon(
   part('shared.badge', {
