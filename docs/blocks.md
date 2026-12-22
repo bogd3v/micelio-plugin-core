@@ -96,7 +96,7 @@ Every block has a `blockId` and every repeatable item an `itemId`, less the badg
 
 ## Eyebrow and anchor
 
-The twelve sections whose renderer uses `SectionHead` (`hero`, `feature-grid`, `stats`, `logo-cloud`, `testimonials`, `pricing`, `faq`, `cta`, `post-list`, `newsletter`, `gallery`, `scene`) have two optional strings next to `blockId`: `eyebrow`, a short line above the heading, and `anchor`, the id a link or a table of contents points at the section by. The anchor is explicit and never derived from the title, so an edited title breaks no link. Adding them is a MINOR of the contract; a section without them renders as before.
+The twelve sections whose renderer uses `SectionHead` (`hero`, `feature-grid`, `stats`, `logo-cloud`, `testimonials`, `pricing`, `faq`, `cta`, `post-list`, `newsletter`, `gallery`, `scene`) have two optional strings next to `blockId`: `eyebrow`, a short line above the heading, and `anchor`, the id a link or a table of contents points at the section by. The anchor is explicit and never derived from the title, so an edited title breaks no link. Adding them is a MINOR of the contract; a section without them renders as before. `media-showcase` has the `eyebrow` alone: it does not use `SectionHead`, so it takes no `anchor` ([Media showcase](#media-showcase)).
 
 **Validation at save.** On `create`, `update` and `clone` the plugin refuses a save whose `anchor` is not a kebab-case slug (lowercase letters and digits joined by single hyphens), or that an earlier block of the page already uses, with `sectionAnchorInvalid` ([`docs/api.md`](api.md#errors)): the problem detail names the zone and position of the block. An absent, `null` or empty anchor is no anchor. Stored content is not re-checked.
 
@@ -119,6 +119,15 @@ The renderer is the third pull request of micelio-cms#460, in `micelio`: until i
 The variant `numbered` joins `grid` (the default), `list` and `bento`. The builder's panel edits an item's icon and link but not its `badges`, a list inside an item: they are edited in the Content Manager, and a save of the builder keeps them.
 
 The change is made in four pull requests, and this catalogue is the second: `micelio-cms` stores `link` and `badges`, and still stores `icon` as an upload, with neither `numbered` nor `iconStyle`, until its fourth, whose boot migration drops the uploads. The renderer is the third, in `micelio`: until it ships, `link` and `badges` are stored and not rendered.
+
+## Media showcase
+
+`media-showcase` (`section.media-showcase`) is an image or a video with a title and a Markdown `text`. Two optional fields add to them (micelio-cms#463):
+
+- `eyebrow`, a short line above the title. The block takes no `anchor`: it does not use `SectionHead` ([Eyebrow and anchor](#eyebrow-and-anchor)).
+- `bullets`, a list of `section.media-bullet`: the `text` of the point (required; Strapi checks it when the page is published, not when a draft is saved) and an optional `icon`, a name of the icon catalogue ([Icons](#icons)), decorative beside the text and drawn in the block's `iconStyle`. The plugin fills each bullet's `itemId` at save ([Instance ids](#instance-ids)).
+
+Adding them is a MINOR of the contract; a block without them renders as before. The renderer is the third pull request of micelio-cms#463, in `micelio`: until it ships, both are stored and not rendered, and the block keeps the CSS and JS measured without them.
 
 ## Logo cloud
 
@@ -267,7 +276,7 @@ The generated schema marks the field with `x-micelio-icon`, the declaration (`{ 
 
 **`iconStyle`.** A block with an icon field offers the `iconStyle` option ([above](#presentation-options)), which draws all of its icons, and a block without one does not. `iconIssues` in `contract/strapi.ts` checks it, with the label of an icon that stands alone and the cost below; `npm run blocks:generate` and `lint:blocks` stop on an entry that breaks one of them.
 
-**Cost.** An icon is delivered in one sprite inlined in the page, never as a request (ADR-0021, section 3), so a block with an icon field declares `cost.icons`: the gzip bytes of the sprite entries its icons add, as `docs/performance.md` of `micelio` ("Icons: the cost of a sprite entry") measures an entry. Raw, an entry is 340 bytes at the median and 562 at the 90th percentile of the set; the 16 entries of the specimen's sprite are 1 549 bytes gzip, wrapper included, 97 per entry. The blocks that hold a link declare 97 bytes per icon they can hold (`hero` 291, for its two links and its badge, `cta` 194, `media-showcase` 97) and `pricing` 194 **per plan**: its link's icon and one feature's. `feature-grid` declares 291 **per item**: its icon, its link's and one badge's. The links are measured (micelio-cms#462, the row of 2026-12-03 of `docs/performance.md` of `micelio`): 95 B per entry, 95.3 in some builds, under the 97 declared. Three are declared and not measured: the hero badge's, those of a feature, which the `micelio` pull request of micelio-cms#461 measures, and that of a plan's feature, which the one of micelio-cms#469 does. The reference below adds the number to the block's **Cost** line. A block without an icon field declares none. Every total of a block's cost adds it to the CSS and JS (`costBytes`, `contract/cost.ts`): the palette and the block panel of the builder, `costKb` of the Block catalogue page (`GET /micelio/block-settings?site=`) and the weight of a page template.
+**Cost.** An icon is delivered in one sprite inlined in the page, never as a request (ADR-0021, section 3), so a block with an icon field declares `cost.icons`: the gzip bytes of the sprite entries its icons add, as `docs/performance.md` of `micelio` ("Icons: the cost of a sprite entry") measures an entry. Raw, an entry is 340 bytes at the median and 562 at the 90th percentile of the set; the 16 entries of the specimen's sprite are 1 549 bytes gzip, wrapper included, 97 per entry. The blocks that hold a link declare 97 bytes per icon they can hold (`hero` 291, for its two links and its badge, `cta` 194). `media-showcase` declares 194: its link's icon and one bullet's, as if every bullet had the same icon, so each different one adds 97 more. `pricing` declares 194 **per plan**: its link's icon and one feature's. `feature-grid` declares 291 **per item**: its icon, its link's and one badge's. The links are measured (micelio-cms#462, the row of 2026-12-03 of `docs/performance.md` of `micelio`): 95 B per entry, 95.3 in some builds, under the 97 declared. Four are declared and not measured: the hero badge's, those of a feature, which the `micelio` pull request of micelio-cms#461 measures, that of a bullet, which the one of micelio-cms#463 does, and that of a plan's feature, which the one of micelio-cms#469 does. The reference below adds the number to the block's **Cost** line. A block without an icon field declares none. Every total of a block's cost adds it to the CSS and JS (`costBytes`, `contract/cost.ts`): the palette and the block panel of the builder, `costKb` of the Block catalogue page (`GET /micelio/block-settings?site=`) and the weight of a page template.
 
 **The fields that take one.** The block catalogue plan of `micelio` (`docs/architecture/block-catalogue-plan.md`, "Icons") picks four fields for step 1, each `required: false`. Each lands with its block's line of the plan, with the change of `micelio-cms` that adds the field to the component:
 
@@ -280,7 +289,7 @@ The generated schema marks the field with `x-micelio-icon`, the declaration (`{ 
 
 A brand's own mark is the one exception, `customIcon` (an upload, ADR-0021, section 7), offered only by `shared.badge`, the badges of a feature, and never with `icon` on the same badge ([Feature grid](#feature-grid)); none of the four does. A `logo` has none: its `image` already is the mark ([Logo cloud](#logo-cloud)).
 
-Of the plan's later icons, the hero's badge has one: `badge.icon`, beside its text ([Hero](#hero), plan line 16).
+Of the plan's later icons, two are in: the hero's `badge.icon` ([Hero](#hero), plan line 16) and `media-bullet.icon`, one for each point of a `media-showcase` ([Media showcase](#media-showcase), plan line 23). Both are beside text: decorative.
 
 ## Link
 
@@ -472,17 +481,19 @@ The CSS of 2026-12-03 is the core's rules alone: the theme's own file is no long
   - `tone`: `default`, `raised`, `accent`; default `default`
   - `ratio`: `16:9`, `4:3`, `1:1`, `auto`; default `16:9`
   - `iconStyle`: `outline`, `filled`; default `outline`
-- **Cost:** 214 B of CSS and 1398 B of JS, gzip; its icons add 97 B of sprite entries, gzip
+- **Cost:** 214 B of CSS and 1398 B of JS, gzip; its icons add 194 B of sprite entries, gzip
 - **Static:** Itself: the block needs no JavaScript, and a video shows its native controls.
 
-| Field     | Type                   | Required | Details |
-| --------- | ---------------------- | -------- | ------- |
-| `blockId` | string                 | No       |         |
-| `title`   | string                 | No       |         |
-| `text`    | richtext               | No       |         |
-| `media`   | media (images, videos) | Yes      |         |
-| `link`    | `section.link`         | No       |         |
-| `group`   | `section.group`        | No       |         |
+| Field     | Type                               | Required | Details |
+| --------- | ---------------------------------- | -------- | ------- |
+| `blockId` | string                             | No       |         |
+| `eyebrow` | string                             | No       |         |
+| `title`   | string                             | No       |         |
+| `text`    | richtext                           | No       |         |
+| `bullets` | `section.media-bullet`, repeatable | No       |         |
+| `media`   | media (images, videos)             | Yes      |         |
+| `link`    | `section.link`                     | No       |         |
+| `group`   | `section.group`                    | No       |         |
 
 ### `stats`
 
@@ -909,6 +920,16 @@ Nested in `logo-cloud`.
 | `image`  | media (images) | Yes      |                            |
 | `name`   | string         | Yes      |                            |
 | `url`    | string         | No       | matches `^https?:\/\/\S+$` |
+
+### `section.media-bullet`
+
+Nested in `media-showcase`.
+
+| Field    | Type                  | Required | Details                                                        |
+| -------- | --------------------- | -------- | -------------------------------------------------------------- |
+| `itemId` | string                | No       |                                                                |
+| `text`   | string                | Yes      |                                                                |
+| `icon`   | icon (`micelio.icon`) | No       | a name of the icon catalogue, drawn in the block's `iconStyle` |
 
 ### `section.plan`
 

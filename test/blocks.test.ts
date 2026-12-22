@@ -55,6 +55,7 @@ const PARTS: Record<string, string[]> = {
   'section.hero-badge': ['hero'],
   'section.feature-item': ['feature-grid'],
   'shared.badge': ['feature-grid'],
+  'section.media-bullet': ['media-showcase'],
   'section.faq-item': ['faq'],
   'section.logo': ['logo-cloud'],
   'section.plan': ['pricing'],
@@ -223,11 +224,11 @@ describe('the block catalogue', () => {
 
   // `section.rich-text` and `shared.slider` are left out with their blocks; they stay components of the
   // host until they are retired.
-  it('accounts for the 42 components of the fixture', () => {
+  it('accounts for the 43 components of the fixture', () => {
     const described = new Set(
       BLOCKS.flatMap((block) => Object.keys(strapiComponents(block).components))
     )
-    expect(Object.keys(components)).toHaveLength(42)
+    expect(Object.keys(components)).toHaveLength(43)
     expect(
       Object.keys(components)
         .filter((uid) => !described.has(uid))
@@ -598,13 +599,14 @@ describe('the cost of a block', () => {
     }
   })
 
-  it('a block declares one sprite entry per icon it can hold, pricing two per plan, and feature-grid those of one item', () => {
+  it('a block declares one sprite entry per icon it can hold, pricing two per plan, media-showcase its link and one bullet, and feature-grid those of one item', () => {
     const icons = BLOCKS.filter((block) => block.cost.icons !== undefined)
     expect(Object.fromEntries(icons.map((block) => [block.id, block.cost.icons]))).toEqual({
       hero: 3 * 97,
       // Per item: its icon, its link's and one badge's.
       'feature-grid': 3 * 97,
-      'media-showcase': 97,
+      // Its link's and one bullet's.
+      'media-showcase': 2 * 97,
       // Per plan: its link's and one feature's.
       pricing: 2 * 97,
       cta: 2 * 97,
@@ -712,6 +714,55 @@ describe('the feature-grid block', () => {
     expect(accepts({ link: { url: '/docs' } })).toBe(false)
     expect(accepts({ badges: [{ url: '/docs' }] })).toBe(false)
     expect(accepts({ badges: [{ label: 'Nuxt', url: 'javascript:x' }] })).toBe(false)
+  })
+})
+
+// micelio-cms#463: a media showcase takes an eyebrow and a list of points.
+describe('the media-showcase block', () => {
+  const accepts = (content: Record<string, unknown>) =>
+    blockContentSchema(blockOf('media-showcase')).safeParse({
+      variant: 'left',
+      media: { url: '/uploads/a.png', mime: 'image/png' },
+      ...content,
+    }).success
+
+  it('takes an eyebrow and bullets, each with an optional decorative icon, and no anchor', () => {
+    const { components: own } = strapiComponents(blockOf('media-showcase'))
+    const fields = Object.keys(blockOf('media-showcase').schema.fields.shape)
+    expect(fields).toEqual([
+      'blockId',
+      'eyebrow',
+      'title',
+      'text',
+      'bullets',
+      'media',
+      'link',
+      'group',
+    ])
+    expect(Object.keys(entryOf(own, 'section.media-bullet'))).toEqual(['itemId', 'text', 'icon'])
+    expect(iconFieldsOf(blockOf('media-showcase'))).toEqual([
+      { path: 'bullets[].icon', declaration: { required: false, alone: false } },
+      { path: 'link.icon', declaration: { required: false, alone: false } },
+    ])
+  })
+
+  it('stays valid without the new fields, and asks each bullet for its text', () => {
+    for (const content of [
+      {},
+      { eyebrow: null, bullets: null },
+      { bullets: [] },
+      { eyebrow: 'Why', bullets: [{ text: 'Fast' }, { text: 'Yours', icon: 'lock' }] },
+    ]) {
+      expect(accepts(content), JSON.stringify(content)).toBe(true)
+    }
+    for (const bullet of [
+      {},
+      { icon: 'lock' },
+      { text: null },
+      { text: 'Fast', icon: 'No name' },
+    ]) {
+      expect(accepts({ bullets: [bullet] }), JSON.stringify(bullet)).toBe(false)
+    }
   })
 })
 

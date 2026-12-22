@@ -13,6 +13,7 @@ import {
   heroBadge,
   link,
   logo,
+  mediaBullet,
   plan,
   slide,
   stat,
@@ -110,8 +111,10 @@ export const SECTION_BLOCKS: readonly Block[] = [
     synonyms: ['image and text', 'video', 'spotlight', 'imagen y texto', 'destacado'],
     schema: part('section.media-showcase', {
       blockId: BLOCK_ID,
+      eyebrow: EYEBROW,
       title: string(),
       text: richtext(),
+      bullets: component(mediaBullet, { repeatable: true }),
       media: media(['images', 'videos'], { required: true }),
       link: component(link),
       group: GROUP,
@@ -120,8 +123,9 @@ export const SECTION_BLOCKS: readonly Block[] = [
       variant: variant('left', 'right', 'stacked'),
       ...presentation('media-showcase', 'section', 'align', 'tone', 'ratio', 'iconStyle'),
     },
-    // One link, one sprite entry.
-    cost: { css: 214, js: 1398, island: null, icons: SPRITE_ENTRY },
+    // Its link's icon and one bullet's (`docs/blocks.md`, "Icons"). The CSS and JS are those measured
+    // before the eyebrow and the bullets, until their renderer is (micelio-cms#463).
+    cost: { css: 214, js: 1398, island: null, icons: 2 * SPRITE_ENTRY },
     static: 'Itself: the block needs no JavaScript, and a video shows its native controls.',
   },
   {

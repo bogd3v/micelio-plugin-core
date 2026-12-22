@@ -845,6 +845,43 @@ stack's `page` is site-scoped and holds every block, so it shows what the page d
 
 4. In Content Manager → Article, open "Quotes": the first **Quote** shows **quote**, **author**, **role** and **sourceUrl** filled, and **width** and **align**; the second shows **title** and **body**. The builder composes a page's sections, so it does not open an article.
 
+## Try the points of a media showcase
+
+`media-showcase` (`section.media-showcase`) takes an `eyebrow` and a list of `bullets`, each a `text` with an optional `icon` ([`docs/blocks.md`](../blocks.md#media-showcase)). A frontend that does not read them yet renders the block without them.
+
+1. Create the first admin and an API token of type **Full access**, as in [Try the block options](#try-the-block-options): `read -rs TOKEN && export TOKEN`, and `ADMIN` as in [Try the block catalogue](#try-the-block-catalogue).
+2. The catalogue lists the block's fields and options, and the fields of a bullet:
+
+   ```bash
+   curl -s localhost:1337/micelio/blocks -H "Authorization: Bearer $ADMIN" \
+     | jq -c '.data[] | select(.id == "media-showcase") | (.schema.properties | keys_unsorted), (.schema.properties.bullets | (.items // .anyOf[0].items).properties | keys_unsorted)'
+   # ["blockId","eyebrow","title","text","bullets","media","link","group","variant","align","tone","ratio","iconStyle"]
+   # ["itemId","text","icon"]
+   ```
+
+3. A page takes a showcase with both fields, and one without them; each bullet gets an `itemId`:
+
+   ```bash
+   curl -s -g -X POST 'localhost:1337/api/pages?status=draft&populate[sections][on][section.media-showcase][populate]=*' \
+     -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+     -d '{"data":{"title":"Points","slug":"points","sections":[{"__component":"section.media-showcase","variant":"right","tone":"raised","eyebrow":"Why","title":"Yours","bullets":[{"text":"Fast"},{"text":"Private","icon":"lock"}]},{"__component":"section.media-showcase","variant":"left","title":"Before"}]}}' \
+     | jq -c '.data.sections[] | [.title, .eyebrow, (.bullets | map([.text, .icon, (.itemId != null)]))]'
+   # ["Yours","Why",[["Fast",null,true],["Private","lock",true]]]
+   # ["Before",null,[]]
+   ```
+
+4. A bullet whose icon is not in the catalogue is refused, and no page is created:
+
+   ```bash
+   curl -s -X POST 'localhost:1337/api/pages?status=draft' \
+     -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+     -d '{"data":{"title":"No icon","slug":"no-icon","sections":[{"__component":"section.media-showcase","variant":"left","bullets":[{"text":"Fast","icon":"no-icon"}]}]}}' \
+     | jq -c '[.status, .code, .field]'
+   # [400,"iconInvalid","icon"]
+   ```
+
+5. In the builder, open "Points" and select the first **Media showcase**: the panel shows **Eyebrow** and, under **Points**, its two items. Open the second: it has **Text** and the icon picker of **Icon**. In Spanish the list is **Puntos**. Both blocks say **Needs content**, and the builder does not save the page, until each has its image or video.
+
 ## Try the plans of a pricing
 
 A plan of `pricing` (`section.plan`) has a list of features, `featureItems`, a price per billing period, `prices`, and the optional `currency`, `priceNote` and `highlightLabel` ([`docs/blocks.md`](../blocks.md#pricing)). The stack stores what `micelio-cms` stores today, so the component still has `features`, `price` and `period` too, and a frontend that does not read the new fields yet renders only those three.

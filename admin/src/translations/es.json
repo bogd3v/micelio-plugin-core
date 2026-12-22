@@ -592,6 +592,7 @@
   "builder.field.reusableBlock": "Bloque reutilizable",
   "builder.field.alt": "Texto alternativo",
   "builder.field.items": "Elementos",
+  "builder.field.bullets": "Puntos",
   "builder.field.variant": "Variante",
   "builder.field.columns": "Columnas",
   "builder.field.density": "Densidad",
