@@ -44,6 +44,15 @@ const COMPONENTS: Record<string, Record<string, object>> = {
   },
   'shared.table-column': { label: { type: 'string' } },
   'shared.table-row': { cells: { type: 'json' } },
+  'section.pricing': {
+    title: { type: 'string' },
+    plans: { type: 'component', component: 'section.plan', repeatable: true },
+  },
+  'section.plan': {
+    name: { type: 'string' },
+    currency: { type: 'string' },
+    priceNote: { type: 'string' },
+  },
 }
 const attributesOf: AttributesOf = (component) => COMPONENTS[component]
 
@@ -140,6 +149,29 @@ describe('what a template keeps of a block', () => {
     expect(shapeContent(attributesOf, 'section.feature-grid', once, 'sample')).toEqual(once)
   })
 
+  it('keeps the currency of a plan as a setting, with sample and with clear content', () => {
+    const pricing = {
+      title: 'Plans',
+      plans: [{ name: 'Team', currency: 'EUR', priceNote: 'from' }, { name: 'Solo' }],
+    }
+    const sample = shapeContent(attributesOf, 'section.pricing', pricing, 'sample')
+    expect(sample).toEqual(pricing)
+    const clear = shapeContent(attributesOf, 'section.pricing', pricing, 'clear')
+    expect(clear).toEqual({ plans: [{ currency: 'EUR' }, {}] })
+    // Applied to its own result, it changes nothing.
+    expect(shapeContent(attributesOf, 'section.pricing', sample, 'sample')).toEqual(sample)
+    expect(shapeContent(attributesOf, 'section.pricing', clear, 'clear')).toEqual(clear)
+  })
+
+  it('leaves out the currency of a plan that is not a string', () => {
+    const pricing = { plans: [{ currency: 5 }, { currency: { code: 'EUR' } }, { currency: 'EUR' }] }
+    for (const content of ['sample', 'clear'] as const) {
+      expect(shapeContent(attributesOf, 'section.pricing', pricing, content)).toEqual({
+        plans: [{}, {}, { currency: 'EUR' }],
+      })
+    }
+  })
+
   it('keeps no blockId or itemId, and counts neither as a sample text', () => {
     const entry = {
       blockId: 'b-1',
@@ -202,6 +234,28 @@ describe('the sample texts of a page', () => {
     expect(findSampleText(attributesOf, zone, ['Why', 'Fast', 'Sample'])).toEqual([
       { block: 'hero', position: 0, fields: ['text'] },
       { block: 'feature-grid', position: 1, fields: ['title', 'items[1].text'] },
+    ])
+  })
+
+  it('does not count the currency of a plan as a sample text', () => {
+    const data = { title: 'Plans', plans: [{ name: 'Team', currency: 'EUR', priceNote: 'from' }] }
+    const pricing: TemplateBlock = {
+      block: 'pricing',
+      component: 'section.pricing',
+      content: 'sample',
+      fixed: false,
+      data,
+    }
+    expect(samplesOf(attributesOf, [pricing])).toEqual(['Plans', 'Team', 'from'])
+  })
+
+  it('are not found in the currency of a plan, though a page made before recorded it', () => {
+    const plans = (name: string) => [
+      { __component: 'section.pricing', title: 'Own', plans: [{ name, currency: 'EUR' }] },
+    ]
+    expect(findSampleText(attributesOf, plans('Mine'), ['Team', 'EUR'])).toEqual([])
+    expect(findSampleText(attributesOf, plans('Team'), ['Team', 'EUR'])).toEqual([
+      { block: 'pricing', position: 0, fields: ['plans[1].name'] },
     ])
   })
 

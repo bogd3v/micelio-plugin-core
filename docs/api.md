@@ -573,7 +573,9 @@ codes:
 
 The exported document is `{ format: 1, name, description, pageTypes, scope, origin, version,
 blocks }`; each block is `{ block, component, content, fixed, data }`, `data` holding the
-options, and the text when `content` is `sample`. A change of its shape raises `format`.
+options and settings, and the text when `content` is `sample`. The `currency` of a plan is a
+setting, not a text: it is kept as stored with `sample` and with `clear`, and `sampleTextPresent`
+never counts it. A change of the document's shape raises `format`.
 
 ## Block catalogue
 

@@ -21,8 +21,9 @@ The dialog asks for:
 - A **name**, unique on the site, and a **description** shown on the template's card.
 - The **page type** the template is for.
 - For each block, **Keep as sample text** or **Clear**, and **Fixed**. The block and its options
-  are always kept. A cleared block keeps its options and the number of its items, empty (a
-  table keeps its rows, with an empty cell for each column). Images
+  are always kept, and so is the **Currency** of a plan. A cleared block keeps its options and
+  the number of its items, empty (a table keeps its rows, with an empty cell for each column, and
+  a plan its currency). Images
   and links are never kept, whatever you choose. **Fixed** is recorded on the template and
   enforced on the pages made from it (below).
 - **Available to**: this site only, or every site of the CMS.
@@ -51,7 +52,8 @@ opens in the builder, and the new page records `templateId` and `templateVersion
   builder, with a note, until you replace it.
 - A page that still holds a sample text cannot be published or scheduled: the transition is
   refused with `sampleTextPresent`, naming the blocks and fields
-  ([Errors](../api.md#errors)). Moving it to review is allowed.
+  ([Errors](../api.md#errors)). Moving it to review is allowed. The currency of a plan is a
+  setting, not a sample text: it can stay as it is.
 - A role needs the permission to create the page type in the Content Manager, with the fields a
   page writes (the blocks, title, slug and page type), in the page's locale (the default one when
   none is chosen). It does not need `templates.manage`. To save a page as a template, a role needs
