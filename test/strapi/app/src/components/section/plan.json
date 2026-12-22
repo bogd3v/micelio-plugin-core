@@ -1,0 +1,59 @@
+{
+  "collectionName": "components_section_plans",
+  "info": {
+    "displayName": "Plan",
+    "icon": "priceTag",
+    "description": "A pricing plan"
+  },
+  "options": {},
+  "attributes": {
+    "itemId": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string",
+      "required": true
+    },
+    "price": {
+      "type": "string",
+      "required": true
+    },
+    "period": {
+      "type": "string"
+    },
+    "features": {
+      "type": "text",
+      "description": "One feature per line"
+    },
+    "link": {
+      "type": "component",
+      "repeatable": false,
+      "component": "section.link"
+    },
+    "recommended": {
+      "type": "boolean",
+      "default": false
+    },
+    "featureItems": {
+      "type": "component",
+      "repeatable": true,
+      "component": "section.plan-feature"
+    },
+    "prices": {
+      "type": "component",
+      "repeatable": true,
+      "component": "section.plan-price"
+    },
+    "currency": {
+      "type": "string",
+      "regex": "^[A-Z]{3}$",
+      "description": "ISO 4217 code, such as COP or EUR"
+    },
+    "priceNote": {
+      "type": "string"
+    },
+    "highlightLabel": {
+      "type": "string"
+    }
+  }
+}

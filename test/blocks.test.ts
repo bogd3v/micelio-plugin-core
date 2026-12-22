@@ -58,6 +58,8 @@ const PARTS: Record<string, string[]> = {
   'section.faq-item': ['faq'],
   'section.logo': ['logo-cloud'],
   'section.plan': ['pricing'],
+  'section.plan-feature': ['pricing'],
+  'section.plan-price': ['pricing'],
   'section.stat': ['stats'],
   'section.testimonial': ['testimonials'],
   'shared.slide': ['gallery'],
@@ -68,6 +70,7 @@ const PARTS: Record<string, string[]> = {
 const FIELDS = ['shared.seo', 'shared.meta-social', 'shared.reference', 'shared.tech-item']
 
 const ISLANDS: Record<string, { id: string; budget: string }> = {
+  pricing: { id: 'pricing-toggle', budget: 'pricing-toggle' },
   gallery: { id: 'lightbox', budget: 'lightbox' },
   scene: { id: 'scene', budget: 'scene' },
   playground: { id: 'playground', budget: 'playground' },
@@ -105,7 +108,8 @@ const RETIRED: Record<string, string[]> = { 'section.gallery': ['images'] }
 // update that brings that change fails here until those entries go. The fourth of micelio-cms#459
 // retires a quote's `title` and `body` (emptied, closed to writes) and leaves them in the schema, so
 // nothing may fail here: move the `shared.quote` entry to `RETIRED` by hand with that update. It
-// goes when the follow-up deletes the two fields.
+// goes when the follow-up deletes the two fields. The fourth of micelio-cms#469 does the same with a
+// plan's `price` (no longer required then, so this fails), `period` and `features`: same move.
 const STORED_BEFORE: Record<string, StrapiAttributes> = {
   'section.feature-grid': {
     variant: {
@@ -117,6 +121,11 @@ const STORED_BEFORE: Record<string, StrapiAttributes> = {
   },
   'section.feature-item': { icon: { type: 'media', multiple: false, allowedTypes: ['images'] } },
   'shared.quote': { title: { type: 'string' }, body: { type: 'text' } },
+  'section.plan': {
+    price: { type: 'string', required: true },
+    period: { type: 'string' },
+    features: { type: 'text', description: 'One feature per line' },
+  },
 }
 
 describe('the block catalogue', () => {
@@ -214,11 +223,11 @@ describe('the block catalogue', () => {
 
   // `section.rich-text` and `shared.slider` are left out with their blocks; they stay components of the
   // host until they are retired.
-  it('accounts for the 40 components of the fixture', () => {
+  it('accounts for the 42 components of the fixture', () => {
     const described = new Set(
       BLOCKS.flatMap((block) => Object.keys(strapiComponents(block).components))
     )
-    expect(Object.keys(components)).toHaveLength(40)
+    expect(Object.keys(components)).toHaveLength(42)
     expect(
       Object.keys(components)
         .filter((uid) => !described.has(uid))
@@ -291,7 +300,7 @@ describe('the block catalogue', () => {
     })
   })
 
-  it('declares an island for gallery, scene and playground only, with their registry id and budget', () => {
+  it('declares an island for pricing, gallery, scene and playground only, with their registry id and budget', () => {
     const islands = BLOCKS.filter((block) => block.cost.island)
     expect(Object.fromEntries(islands.map((block) => [block.id, pick(block)]))).toEqual(ISLANDS)
   })
@@ -308,6 +317,7 @@ describe('the block catalogue', () => {
         ])
       )
     ).toEqual({
+      pricing: { kind: 'data', loadKb: 1.5, alternative: ['plans'] },
       gallery: { kind: 'media', loadKb: 1.5, alternative: ['items'] },
       scene: { kind: '3d', loadKb: 151.3, alternative: ['poster', 'alt'] },
       playground: { kind: 'runtime', loadKb: 406.7, alternative: ['expectedOutput'] },
@@ -588,14 +598,15 @@ describe('the cost of a block', () => {
     }
   })
 
-  it('a block declares one sprite entry per icon it can hold, pricing one per plan, and feature-grid those of one item', () => {
+  it('a block declares one sprite entry per icon it can hold, pricing two per plan, and feature-grid those of one item', () => {
     const icons = BLOCKS.filter((block) => block.cost.icons !== undefined)
     expect(Object.fromEntries(icons.map((block) => [block.id, block.cost.icons]))).toEqual({
       hero: 3 * 97,
       // Per item: its icon, its link's and one badge's.
       'feature-grid': 3 * 97,
       'media-showcase': 97,
-      pricing: 97,
+      // Per plan: its link's and one feature's.
+      pricing: 2 * 97,
       cta: 2 * 97,
     })
   })
@@ -740,6 +751,75 @@ describe('the quote block', () => {
   })
 })
 
+// micelio-cms#469: a plan lists its features and has a price per period, in place of `features`,
+// `price` and `period`, and the block declares the `pricing-toggle` island.
+describe('the pricing block', () => {
+  const accepts = (plan: Record<string, unknown>) =>
+    blockContentSchema(blockOf('pricing')).safeParse({
+      variant: 'cards',
+      plans: [{ name: 'Team', ...plan }],
+    }).success
+
+  it('a plan takes featureItems, prices, currency, priceNote and highlightLabel, and no features, price or period', () => {
+    const { components: own } = strapiComponents(blockOf('pricing'))
+    const plan = entryOf(own, 'section.plan')
+    expect(Object.keys(plan)).toEqual([
+      'itemId',
+      'name',
+      'link',
+      'recommended',
+      'featureItems',
+      'prices',
+      'currency',
+      'priceNote',
+      'highlightLabel',
+    ])
+    // No currency is a default, and none is required.
+    expect(plan.currency).not.toHaveProperty('default')
+    expect(plan.currency).not.toHaveProperty('required')
+    expect(entryOf(own, 'section.plan-feature').included).toEqual({
+      type: 'boolean',
+      default: true,
+    })
+  })
+
+  it('checks the text of a feature, the period and amount of a price and the form of a currency', () => {
+    const month = { period: 'month', amount: '10' }
+    for (const plan of [
+      {},
+      { featureItems: [{ text: 'Backups' }, { text: 'SSO', included: false, icon: 'lock' }] },
+      { prices: [month, { period: 'year', amount: '100' }, { period: 'once', amount: 'Free' }] },
+      { prices: [month], currency: 'COP', priceNote: 'from', highlightLabel: 'Most chosen' },
+      { featureItems: null, prices: null, currency: null, priceNote: null, highlightLabel: null },
+    ]) {
+      expect(accepts(plan), JSON.stringify(plan)).toBe(true)
+    }
+    for (const plan of [
+      { featureItems: [{ included: true }] },
+      { prices: [{ period: 'week', amount: '10' }] },
+      { prices: [{ period: 'month' }] },
+      { prices: [{ amount: '10' }] },
+      { currency: 'cop' },
+      { currency: '$' },
+    ]) {
+      expect(accepts(plan), JSON.stringify(plan)).toBe(false)
+    }
+  })
+
+  it('declares the pricing-toggle island with its budget key and the plans as its alternative', () => {
+    const pricing = blockOf('pricing')
+    expect(pricing.cost.island).toMatchObject({ id: 'pricing-toggle', budget: 'pricing-toggle' })
+    // Small enough to load when it scrolls into view, never on a click.
+    expect(triggerOf(pricing.cost.island?.loadKb ?? 0)).toBe('view')
+    expect(pricing.static).toContain('all its prices, each labelled by its period')
+    const block = { __component: 'section.pricing' }
+    expect(findMissingAlternatives([{ ...block, plans: [] }])).toEqual([
+      { block: 'pricing', position: 0, fields: ['plans'] },
+    ])
+    expect(findMissingAlternatives([{ ...block, plans: [{ name: 'Team' }] }])).toEqual([])
+  })
+})
+
 // micelio-cms#462: a call to action gains an icon, its position, external and download.
 describe('the link part', () => {
   const hero = (link: Record<string, unknown>) => ({
@@ -767,6 +847,7 @@ describe('the link part', () => {
     ])
     expect(iconFieldsOf(blockOf('pricing'))).toEqual([
       { path: 'plans[].link.icon', declaration: { required: false, alone: false } },
+      { path: 'plans[].featureItems[].icon', declaration: { required: false, alone: false } },
     ])
   })
 

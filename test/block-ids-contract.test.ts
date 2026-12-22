@@ -29,6 +29,7 @@ describe('the instance ids in the catalogue', () => {
       'section.feature-item',
       'section.logo',
       'section.plan',
+      'section.plan-feature',
       'section.stat',
       'section.testimonial',
       'shared.slide',

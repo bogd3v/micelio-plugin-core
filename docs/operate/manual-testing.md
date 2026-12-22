@@ -845,6 +845,40 @@ stack's `page` is site-scoped and holds every block, so it shows what the page d
 
 4. In Content Manager → Article, open "Quotes": the first **Quote** shows **quote**, **author**, **role** and **sourceUrl** filled, and **width** and **align**; the second shows **title** and **body**. The builder composes a page's sections, so it does not open an article.
 
+## Try the plans of a pricing
+
+A plan of `pricing` (`section.plan`) has a list of features, `featureItems`, a price per billing period, `prices`, and the optional `currency`, `priceNote` and `highlightLabel` ([`docs/blocks.md`](../blocks.md#pricing)). The stack stores what `micelio-cms` stores today, so the component still has `features`, `price` and `period` too, and a frontend that does not read the new fields yet renders only those three.
+
+1. Create the first admin and an API token of type **Full access**, as in [Try the block options](#try-the-block-options): `read -rs TOKEN && export TOKEN`, and `ADMIN` as in [Try the block catalogue](#try-the-block-catalogue).
+2. The catalogue lists the fields of a plan, with no `features`, `price` or `period`, and the island of the block:
+
+   ```bash
+   curl -s localhost:1337/micelio/blocks -H "Authorization: Bearer $ADMIN" \
+     | jq -c '.data[] | select(.id == "pricing") | (.schema.properties.plans | (.items // .anyOf[0].items).properties | keys_unsorted), [.cost.island.id, .cost.island.kind, .cost.island.alternative]'
+   # ["itemId","name","link","recommended","featureItems","prices","currency","priceNote","highlightLabel"]
+   # ["pricing-toggle","data",["plans"]]
+   ```
+
+3. A page takes a plan with two prices and no currency, and one with a currency:
+
+   ```bash
+   curl -s -g -X POST 'localhost:1337/api/pages?status=draft&populate[sections][on][section.pricing][populate][plans][populate]=*' \
+     -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+     -d '{"data":{"title":"Plans","slug":"plans","sections":[{"__component":"section.pricing","variant":"cards","plans":[{"name":"Solo","price":"10","featureItems":[{"text":"Backups"},{"text":"SSO","included":false,"icon":"lock"}],"prices":[{"period":"month","amount":"10"},{"period":"year","amount":"100"}]},{"name":"Team","price":"20","currency":"EUR","priceNote":"from","highlightLabel":"Most chosen","prices":[{"period":"month","amount":"20"},{"period":"year","amount":"200"}]}]}]}}' \
+     | jq -c '.data.sections[0].plans[] | [.name, .currency, (.prices | map([.period, .amount])), (.featureItems | map([.text, .included, .icon]))]'
+   # ["Solo",null,[["month","10"],["year","100"]],[["Backups",true,null],["SSO",false,"lock"]]]
+   # ["Team","EUR",[["month","20"],["year","200"]],[]]
+   ```
+
+4. The log of the CMS warns of the first plan only (`npm run dev:docker` prints the command that shows it):
+
+   ```bash
+   docker compose -f compose.dev.yml logs cms | grep -o '\[micelio\] the plan at .*'
+   # [micelio] the plan at api::page.page sections.0.plans.0 has 2 prices and no currency; each amount renders as written until it has an ISO 4217 code
+   ```
+
+5. In Content Manager → Page, open "Plans" and expand the **Pricing** block: each plan has **featureItems**, **prices**, **currency**, **priceNote** and **highlightLabel**. In the builder, the palette lists **Pricing**, under **Conversion**, with the badge of a data island.
+
 ## Try the groups of a page
 
 Every page section of the stack has the optional `group` key (`groupId` and `tone`), written into the stack's components from `test/fixtures/micelio-cms-components-with-ids.json` ([`docs/blocks.md`](../blocks.md#groups)). A save whose group is split into two runs, or whose members set two tones, is refused with `blockGroupInvalid`, naming the position. `section.reusable` is in the stack's page zone too, so a page references a reusable block of its site.

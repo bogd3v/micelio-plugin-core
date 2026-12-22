@@ -50,8 +50,8 @@ export const GROUP = component(
  * The gzip bytes of one sprite entry, as `docs/performance.md` of `micelio` ("Icons: the cost of a
  * sprite entry") measures the specimen's: 1 549 bytes for 16 entries, wrapper included. Declared per
  * icon a block can hold (a link's, the hero badge's, a feature's). The link icons are measured
- * (micelio-cms#462): 95 B each, 95.3 in some builds, under the 97 declared. The hero badge's and the
- * ones of a feature and its badges are not measured yet.
+ * (micelio-cms#462): 95 B each, 95.3 in some builds, under the 97 declared. The hero badge's, the
+ * ones of a feature and its badges and the one of a plan's feature are not measured yet.
  */
 export const SPRITE_ENTRY = 97
 
@@ -124,15 +124,38 @@ export const logo = part('section.logo', {
   name: string({ required: true }),
   url: string({ regex: '^https?://\\S+$' }),
 })
-/** One plan of a `pricing`. */
+/**
+ * One feature of a plan (micelio-cms#469). Its icon is decorative beside the `text`; `included` says
+ * whether the plan has it.
+ */
+const planFeature = part('section.plan-feature', {
+  itemId: ITEM_ID,
+  text: string({ required: true }),
+  included: boolean({ default: true }),
+  ...iconFields({ required: false }),
+})
+/** The price of a plan for one billing period; `amount` is a text, shown as written. */
+const planPrice = part('section.plan-price', {
+  period: enumeration(['month', 'year', 'once'], { required: true }),
+  amount: string({ required: true }),
+})
+/**
+ * One plan of a `pricing`. `currency` has no default and is not required: a save of a plan with
+ * several prices and none only warns (`server/src/plan-currency/`).
+ */
 export const plan = part('section.plan', {
   itemId: ITEM_ID,
   name: string({ required: true }),
-  price: string({ required: true }),
-  period: string(),
-  features: text({ description: 'One feature per line' }),
   link: component(link),
   recommended: boolean({ default: false }),
+  featureItems: component(planFeature, { repeatable: true }),
+  prices: component(planPrice, { repeatable: true }),
+  currency: string({
+    regex: '^[A-Z]{3}$',
+    description: 'ISO 4217 code, such as COP or EUR',
+  }),
+  priceNote: string(),
+  highlightLabel: string(),
 })
 /** One figure of a `stats`. */
 export const stat = part('section.stat', {
