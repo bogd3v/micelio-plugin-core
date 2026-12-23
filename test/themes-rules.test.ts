@@ -181,6 +181,64 @@ describe('the rules of the Themes page', () => {
     )
   })
 
+  it('reads the slots of a theme and of a report, and none from an older frontend', () => {
+    const entry = { id: 'starter', version: '1.2.0' }
+    const report = { id: 'starter', version: '1.2.0', digest: DIGEST }
+    const read = (theme: object, of: object) => {
+      const catalogue = parseThemeCatalogue({
+        installed: [{ ...entry, ...theme }],
+        reports: [{ ...report, ...of }],
+      })!
+      return { theme: catalogue.installed[0]!, report: catalogue.reports[0]! }
+    }
+    const file = { file: 'slots/ThemeHero.svg', bytes: 1204 }
+    const slot = { slot: 'ThemeHero', form: 'drawing', files: [file] }
+    const declared = { slot: 'ThemeHero', ...file }
+
+    const full = read({ slots: [slot] }, { declarativeSlots: [declared], packageBytes: 20480 })
+    expect(full.theme.slots).toStrictEqual([slot])
+    expect(full.report.declarativeSlots).toStrictEqual([declared])
+    expect(full.report.packageBytes).toBe(20480)
+    expect(read({}, { packageBytes: null }).report.packageBytes).toBeNull()
+
+    // An older frontend answers none, and a value of another shape is none.
+    for (const [theme, of] of [
+      [{}, {}],
+      [{ slots: 'all' }, { declarativeSlots: {}, packageBytes: '20480' }],
+      [{ slots: null }, { declarativeSlots: null, packageBytes: -1 }],
+      [{}, { packageBytes: 1.5 }],
+    ] as const) {
+      const older = read(theme, of)
+      expect(older.theme.slots).toBeUndefined()
+      expect(older.report.declarativeSlots).toBeUndefined()
+      expect(older.report.packageBytes).toBeUndefined()
+    }
+
+    // An entry or a file of another shape is left out, the others stay.
+    const mixed = read(
+      {
+        slots: [
+          7,
+          { ...slot, slot: 1 },
+          { ...slot, form: 'video' },
+          { ...slot, files: 'none' },
+          { ...slot, files: [7, { file: 'a' }, { file: 3, bytes: 1 }, file] },
+        ],
+      },
+      {
+        declarativeSlots: [
+          null,
+          { slot: 'ThemeHero' },
+          { ...declared, slot: 2 },
+          { ...declared, bytes: -1 },
+          declared,
+        ],
+      }
+    )
+    expect(mixed.theme.slots).toStrictEqual([slot])
+    expect(mixed.report.declarativeSlots).toStrictEqual([declared])
+  })
+
   it('refuses a code theme, a ninth pin, a version the index does not hold, and the removal of the active or the previous theme', () => {
     const { catalogue } = newThemeBehaviour()
     const index = indexOf(catalogue)

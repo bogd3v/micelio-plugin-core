@@ -8,6 +8,8 @@ import type {
   CatalogueChecks,
   CatalogueLayout,
   CatalogueMode,
+  CatalogueReportSlot,
+  CatalogueSlot,
   FrontendInstalledPin,
   FrontendThemeCatalogue,
   FrontendThemeStatus,
@@ -59,7 +61,8 @@ export type SentPin = Readonly<Partial<Record<keyof ThemePin, unknown>>>
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
-const isString = (value: unknown): value is string => typeof value === 'string'
+/** Whether a value is a string. */
+export const isString = (value: unknown): value is string => typeof value === 'string'
 
 const optionalString = (value: unknown): string | undefined => (isString(value) ? value : undefined)
 
@@ -72,6 +75,15 @@ const ACCESSIBILITY_STATUSES: readonly CatalogueAccessibility['status'][] = [
   'passed-with-core-failures',
   'partial',
   'failed',
+]
+
+// The fields of bogd3v/micelio#1207.
+const SLOT_FORMS: readonly CatalogueSlot['form'][] = [
+  'drawing',
+  'set',
+  'css',
+  'component',
+  'default',
 ]
 
 /** Whether `value` is one of `members`. */
@@ -329,7 +341,8 @@ export function parseThemeStatus(body: unknown): FrontendThemeStatus | null {
 /**
  * The frontend's catalogue, or `null` when the body is not one. Entries of another shape are left out,
  * and so is an optional field of bogd3v/micelio#1018 (`name`, `modes`, `layout`, `checks`,
- * `accessibility`) that an older frontend lacks or that has another shape.
+ * `accessibility`) or of bogd3v/micelio#1207 (`slots`, `declarativeSlots`, `packageBytes`) that an
+ * older frontend lacks or that has another shape.
  */
 export function parseThemeCatalogue(body: unknown): FrontendThemeCatalogue | null {
   if (!isRecord(body) || !Array.isArray(body.installed)) return null
@@ -350,6 +363,7 @@ export function parseThemeCatalogue(body: unknown): FrontendThemeCatalogue | nul
               name: isString(item.name) && item.name !== '' ? item.name : undefined,
               modes: modesOf(item.modes),
               layout: layoutOf(item.layout),
+              slots: slotsOf(item.slots),
             }),
           ]
         : []
@@ -408,11 +422,49 @@ export function parseThemeCatalogue(body: unknown): FrontendThemeCatalogue | nul
               summary: isString(report.summary) ? report.summary : '',
               checks: checksOf(report.checks),
               accessibility: accessibilityOf(report.accessibility),
+              declarativeSlots: reportSlotsOf(report.declarativeSlots),
+              packageBytes: report.packageBytes === null ? null : bytesOf(report.packageBytes),
             }),
           ]
         : []
     ),
   }
+}
+
+function bytesOf(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : undefined
+}
+
+function slotsOf(value: unknown): CatalogueSlot[] | undefined {
+  if (!Array.isArray(value)) return undefined
+  return value.flatMap((item: unknown) =>
+    isRecord(item) &&
+    isString(item.slot) &&
+    isOneOf(SLOT_FORMS, item.form) &&
+    Array.isArray(item.files)
+      ? [
+          {
+            slot: item.slot,
+            form: item.form,
+            files: item.files.flatMap((file: unknown) => {
+              const bytes = isRecord(file) ? bytesOf(file.bytes) : undefined
+              return isRecord(file) && isString(file.file) && bytes !== undefined
+                ? [{ file: file.file, bytes }]
+                : []
+            }),
+          },
+        ]
+      : []
+  )
+}
+
+function reportSlotsOf(value: unknown): CatalogueReportSlot[] | undefined {
+  if (!Array.isArray(value)) return undefined
+  return value.flatMap((item: unknown) => {
+    if (!isRecord(item) || !isString(item.slot) || !isString(item.file)) return []
+    const bytes = bytesOf(item.bytes)
+    return bytes === undefined ? [] : [{ slot: item.slot, file: item.file, bytes }]
+  })
 }
 
 function modesOf(value: unknown): CatalogueMode[] | undefined {

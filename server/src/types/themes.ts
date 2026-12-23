@@ -1,6 +1,7 @@
-// What the Themes page reads and writes (issue #59). The frontend's shapes are copies of
-// `ThemeStatus` and `ThemeCatalogue` of `app/interfaces/theme.ts` of `micelio`: this plugin reads them
-// over HTTP and never imports the frontend.
+// What the Themes page reads and writes (issue #59), and what `GET /micelio/themes/contents` answers
+// (#422). The frontend's shapes are copies of `ThemeStatus`, `ThemeCatalogue` and `ThemeContents` of
+// `app/interfaces/theme.ts` of `micelio`: this plugin reads them over HTTP and never imports the
+// frontend.
 
 /** What the site settings ask for, as the frontend's status names it: an id alone, or an exact version and its digest. */
 export interface RequestedTheme {
@@ -50,7 +51,7 @@ export interface FrontendThemeStatus {
 }
 
 /** A theme of one of the frontend's stores. */
-interface CatalogueInstalledTheme {
+export interface CatalogueInstalledTheme {
   id: string
   version: string
   packageDigest: string
@@ -67,6 +68,35 @@ interface CatalogueInstalledTheme {
   modes?: CatalogueMode[]
   /** The variant of each region; absent on an older frontend. */
   layout?: CatalogueLayout
+  /** How the theme fills each slot; absent on a frontend that predates bogd3v/micelio#1207. */
+  slots?: CatalogueSlot[]
+}
+
+/** A file of a theme package that fills a slot. */
+interface CatalogueSlotFile {
+  /** Its path in the package, such as `slots/ThemeHero.svg`. */
+  file: string
+  /** Its size in the package. */
+  bytes: number
+}
+
+/**
+ * How an installed theme fills one slot.
+ *
+ * @remarks
+ * `drawing`: one SVG file, or the hero and its compact file; `set`: several drawings; `css`: CSS
+ * alone; `component`: a Vue component; `default`: the theme has no file for the slot.
+ */
+export interface CatalogueSlot {
+  slot: string
+  form: 'drawing' | 'set' | 'css' | 'component' | 'default'
+  /** The files that fill the slot; empty for `default`. */
+  files: CatalogueSlotFile[]
+}
+
+/** A file that fills a slot without a component, as an admission report lists it. */
+export interface CatalogueReportSlot extends CatalogueSlotFile {
+  slot: string
 }
 
 /** A mode of a theme, as its `theme.json` declares it. */
@@ -131,6 +161,10 @@ export interface CatalogueReport {
   checks?: CatalogueChecks
   /** Its manual accessibility check; `null` when the report has none, absent on an older frontend. */
   accessibility?: CatalogueAccessibility | null
+  /** The files that fill a slot without a component; absent on a frontend that predates bogd3v/micelio#1207. */
+  declarativeSlots?: CatalogueReportSlot[]
+  /** The size of the package the report admitted; `null` when it has none, absent on an older frontend. */
+  packageBytes?: number | null
 }
 
 /** The result of one check of an admission report; `missing`: the job that should have run it did not. */
@@ -230,6 +264,43 @@ export interface ThemesAnswer {
   /** The newest draft of each page type of the site, newest first: the pages the theme preview shows. */
   pages: ThemePreviewPage[]
 }
+
+/** One drawing of an installed theme. */
+export interface ThemeDrawing {
+  slot: string
+  /** Its path in the package. */
+  file: string
+  /** A `data:image/svg+xml;base64,` URL; absent when the frontend answered anything else. */
+  image?: string
+}
+
+/** What `GET <site.url>/api/theme/contents` answers of an installed theme (bogd3v/micelio#1208). */
+export interface FrontendThemeContents {
+  drawings: ThemeDrawing[]
+  /** The font families of the theme. */
+  fonts: string[]
+  /** The locales of the theme's messages. */
+  languages: string[]
+}
+
+/**
+ * What `GET /micelio/themes/contents?site=&id=&version=` answers: a theme of one of the frontend's
+ * stores, or one only the registry's index lists. `report` is `null` when the theme names none or
+ * the frontend did not read it.
+ */
+export type ThemeContentsAnswer =
+  | {
+      source: 'installed'
+      theme: CatalogueInstalledTheme
+      report: CatalogueReport | null
+      /** `null` when the frontend did not answer the contents. */
+      contents: FrontendThemeContents | null
+    }
+  | {
+      source: 'registry'
+      theme: CatalogueVersion & { id: string }
+      report: CatalogueReport | null
+    }
 
 /** What `POST /micelio/themes/activate` and `POST /micelio/themes/revert` answer. */
 export interface ThemeActivationAnswer {
