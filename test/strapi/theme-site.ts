@@ -26,6 +26,8 @@ export interface ThemeBehaviour {
   readPin: () => Promise<ThemePin | null>
   /** Reads the site's installed list, as the frontend reads its site settings; empty by default. */
   readInstalled: () => Promise<ThemePin[]>
+  /** The stub is a frontend before bogd3v/micelio#1033: its status reports no `pins`. */
+  isOlder?: boolean
   /** How far the install of a listed theme is, by `<id>@<version>`; `installed` for one not named. */
   installs: Record<string, Pick<FrontendInstalledPin, 'state' | 'reason' | 'retryable'>>
 }
@@ -252,6 +254,28 @@ export function themeRoutes(behaviour: ThemeBehaviour = newThemeBehaviour()): Th
     }))
   }
 
+  // The catalogue also lists the themes of the list that are installed, as the deployment store holds them.
+  async function catalogue(): Promise<FrontendThemeCatalogue> {
+    const { installed, registry } = behaviour.catalogue
+    const held = (await pins())
+      .filter(({ state }) => state === 'installed')
+      .filter(
+        (pin) => !installed.some(({ id, version }) => id === pin.id && version === pin.version)
+      )
+      .map(({ id, version, digest }) => ({
+        id,
+        version,
+        packageDigest: digest,
+        contract:
+          registry
+            ?.find((theme) => theme.id === id)
+            ?.versions.find((each) => each.version === version)?.contract ?? '',
+        code: false,
+        store: 'deployment' as const,
+      }))
+    return { ...behaviour.catalogue, installed: [...installed, ...held] }
+  }
+
   return {
     behaviour,
     active: settle,
@@ -266,7 +290,7 @@ export function themeRoutes(behaviour: ThemeBehaviour = newThemeBehaviour()): Th
       }
       const body =
         path === '/api/theme/catalogue'
-          ? behaviour.catalogue
+          ? await catalogue()
           : ({
               active: await settle(),
               requested,
@@ -276,7 +300,7 @@ export function themeRoutes(behaviour: ThemeBehaviour = newThemeBehaviour()): Th
                 builtIn: behaviour.builtIn,
                 registry: { install: true, tiers: ['official'] },
               },
-              pins: await pins(),
+              ...(behaviour.isOlder ? {} : { pins: await pins() }),
             } satisfies FrontendThemeStatus & { available: { registry: unknown } })
       response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
       response.end(JSON.stringify(body))

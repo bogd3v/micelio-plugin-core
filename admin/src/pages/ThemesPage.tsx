@@ -1,23 +1,28 @@
-import { Box, Button, Flex, Tabs, Typography } from '@strapi/design-system'
+import { Box, Button, Flex, Tabs, Typography, VisuallyHidden } from '@strapi/design-system'
 import { Layouts, Page } from '@strapi/strapi/admin'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import styled from 'styled-components'
 
 import type { ThemesAnswer } from '../../../server/src/types/themes'
+import { InstalledCounter } from '../components/InstalledCounter'
 import { Notice } from '../components/Notice'
 import { ThemeCard } from '../components/ThemeCard'
 import { ThemeChangeNotice } from '../components/ThemeChangeNotice'
 import { useThemeChange, type ThemeChange } from '../hooks/useThemeChange'
-import { useThemes } from '../hooks/useThemes'
+import { useListPolling, useThemes } from '../hooks/useThemes'
 import { useMessages } from '../messages'
 import { THEMES_MANAGE_PERMISSION } from '../permissions'
 import { PLUGIN_ID } from '../pluginId'
 import {
   isActive,
+  isPending,
+  listedBadge,
   needsRebuild,
   themeCards,
   themeLabel,
   themeOfPin,
+  withInstalledList,
   type ThemeCardKind,
   type ThemeCardModel,
 } from '../utils/themes'
@@ -77,7 +82,8 @@ const TAB_KINDS: ThemeCardKind[] = ['installed', 'registry', 'update']
 /**
  * The Themes page (issues #59 and #288): for one site, the themes its frontend holds, those of the
  * registry and the updates, in three tabs, each card with its admission report; the way to the theme
- * preview, where a theme is activated, and to the Customize page; revert.
+ * preview, where a theme is activated, and to the Customize page; revert. The registry tab also shows
+ * the site's installed list: its counter and, on each theme of it, how far the frontend is (issue #419).
  *
  * @remarks
  * Everything comes from `GET /micelio/themes`, which reads the frontend on the server: the admin
@@ -99,9 +105,25 @@ function ThemesContent() {
   const { t, rich } = useMessages()
   const [searchParams, setSearchParams] = useSearchParams()
   const chosen = searchParams.get('site')
-  const { state, reload, refresh } = useThemes(chosen)
+  const { state, reload, refresh, poll, reads } = useThemes(chosen)
   const data = state.kind === 'ready' ? state.data : undefined
   const { change, revert } = useThemeChange(data?.site.slug ?? chosen ?? '', data?.status, refresh)
+  const all = themeCards(data?.catalogue ?? null, data?.status ?? null)
+  const cards = {
+    ...all,
+    registry: withInstalledList(
+      all.registry,
+      data?.installed ?? [],
+      data?.status ?? null,
+      data?.catalogue ?? null
+    ),
+  }
+  useListPolling(
+    cards.registry.some(({ listed }) => listed && isPending(listed.state)),
+    reads,
+    poll,
+    change.kind === 'waiting'
+  )
 
   if (state.kind === 'loading') {
     return (
@@ -129,7 +151,7 @@ function ThemesContent() {
 
   const { site, status, catalogue } = data
   const isBusy = change.kind === 'sending' || change.kind === 'waiting'
-  const cards = themeCards(catalogue, status)
+  const isRegistryUnread = catalogue !== null && catalogue.registry === null
   const linksOf = (card: ThemeCardModel) => ({
     preview: `/plugins/${PLUGIN_ID}/themes/preview?${new URLSearchParams({
       site: site.slug,
@@ -145,10 +167,7 @@ function ThemesContent() {
   }
   const empty: Record<ThemeCardKind, string> = {
     installed: t('themes.installed.none'),
-    registry:
-      catalogue && catalogue.registry === null
-        ? t('themes.registry.none', { reason: catalogue.reason ?? '—' })
-        : t('themes.registry.empty'),
+    registry: t('themes.registry.empty'),
     update: t('themes.updates.none'),
   }
 
@@ -195,6 +214,7 @@ function ThemesContent() {
             onRevert={() => void revert()}
             onRetry={reload}
           />
+          <ListAnnouncer cards={cards.registry} />
           <Tabs.Root defaultValue="installed" variant="simple">
             <TabList aria-label={t('themes.tabs')}>
               {TAB_KINDS.map((kind) => (
@@ -211,18 +231,28 @@ function ThemesContent() {
                       {t('themes.registry.note')}
                     </Typography>
                   ) : null}
+                  {kind === 'registry' ? <InstalledCounter cards={cards.registry} /> : null}
+                  {kind === 'registry' && isRegistryUnread ? (
+                    <Typography textColor="neutral600">
+                      {t('themes.registry.none', { reason: catalogue.reason ?? '—' })}
+                    </Typography>
+                  ) : null}
                   {cards[kind].length === 0 ? (
-                    <Typography textColor="neutral600">{empty[kind]}</Typography>
+                    kind === 'registry' && isRegistryUnread ? null : (
+                      <Typography textColor="neutral600">{empty[kind]}</Typography>
+                    )
                   ) : (
                     <Cards>
                       {cards[kind].map((card) => (
                         <ThemeCard
-                          key={`${card.theme.id}@${card.theme.version ?? ''}`}
+                          key={`${card.theme.id}@${card.theme.version ?? ''}@${card.listed?.digest ?? ''}`}
                           card={card}
                           isActive={card.kind === 'installed' && isActive(card.theme, status)}
                           rebuild={needsRebuild({ ...card.theme, code: card.code }, status)}
                           site={site.name}
                           links={linksOf(card)}
+                          status={status}
+                          origin={site.origin}
                         />
                       ))}
                     </Cards>
@@ -239,6 +269,39 @@ function ThemesContent() {
         </Flex>
       </Layouts.Content>
     </>
+  )
+}
+
+/**
+ * Says, once, each theme of the list whose badge changed since the last read: nothing on the first
+ * one, nor on a read with no change.
+ */
+function ListAnnouncer({ cards }: { cards: ThemeCardModel[] }) {
+  const { t } = useMessages()
+  const [text, setText] = useState('')
+  const seenRef = useRef<Map<string, string> | null>(null)
+  useEffect(() => {
+    const now = new Map<string, string>()
+    const changed: string[] = []
+    for (const { theme, listed } of cards) {
+      if (!listed) continue
+      const key = `${themeLabel(theme)}@${listed.digest}`
+      const badge = listedBadge(listed.state)
+      now.set(key, badge)
+      const before = seenRef.current?.get(key)
+      if (before && before !== badge) {
+        changed.push(`${themeLabel(theme)}: ${t(`themes.list.badge.${badge}`)}`)
+      }
+    }
+    seenRef.current = now
+    if (changed.length > 0) setText(changed.join('. '))
+  })
+  return (
+    <VisuallyHidden>
+      <span role="status" data-list-announcer>
+        {text}
+      </span>
+    </VisuallyHidden>
   )
 }
 

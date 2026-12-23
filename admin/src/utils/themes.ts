@@ -4,6 +4,7 @@ import type {
   CatalogueReport,
   FrontendThemeCatalogue,
   FrontendThemeStatus,
+  InstalledTheme,
   ThemePin,
 } from '../../../server/src/types/themes'
 import { withoutUndefined } from '../../../server/src/utils/without-undefined'
@@ -37,7 +38,41 @@ export interface ThemeCardModel {
   report?: CatalogueReport
   /** Whether this core runs the version; `false` only for a registry version that says so. */
   runs: boolean
+  /** The pin of the site's installed list the card shows; absent for a theme that is not on it. */
+  listed?: ListedPin
 }
+
+/**
+ * How far a theme of the site's installed list is, as the table of issue #419 reads the server's
+ * answer: `retrying` is a failure that may pass; `waiting`, `older` and `noAnswer` are the three
+ * ways a state is unknown (the frontend has not read the list, it predates the list, it did not answer).
+ */
+export type ListedState =
+  'installed' | 'installing' | 'failed' | 'retrying' | 'waiting' | 'older' | 'noAnswer'
+
+/** What a card says of its pin of the installed list. */
+export interface ListedPin {
+  state: ListedState
+  /** The frontend's one-line reason of a failed install, as it sends it; `null` when it gave none. */
+  reason: string | null
+  /** The pin's digest, which tells two pins of one version apart. */
+  digest: string
+  /** Whether a catalogue names that version; a card of a version none names has no chips. */
+  isDescribed: boolean
+}
+
+/** The badge a listed theme has: the three unknown states share one. */
+export type ListedBadge = Exclude<ListedState, 'older' | 'noAnswer'> | 'unknown'
+
+/** The badges in the order the counter names them. */
+export const LISTED_BADGES: ListedBadge[] = [
+  'installed',
+  'installing',
+  'failed',
+  'retrying',
+  'waiting',
+  'unknown',
+]
 
 /** What a semver change from one version to another is. */
 export type VersionChange = 'major' | 'minor' | 'patch'
@@ -113,6 +148,110 @@ export function themeCards(
     }
   })
   return { installed, registry, update: updates }
+}
+
+/** The state of one pin of the installed list, from the server's entry and the frontend's status. */
+function listedState(entry: InstalledTheme, status: FrontendThemeStatus | null): ListedState {
+  switch (entry.state) {
+    case 'installed':
+    case 'installing':
+      return entry.state
+    case 'failed':
+      return entry.retryable ? 'retrying' : 'failed'
+    case 'unknown':
+      if (!status) return 'noAnswer'
+      return status.pins ? 'waiting' : 'older'
+  }
+}
+
+/**
+ * The cards of the registry tab with the site's installed list: the card of a listed version takes
+ * its state, and a listed version with no card (not the registry's newest, or in no catalogue) gets
+ * its own, after the others, so every theme of the list is on the tab (issue #419).
+ *
+ * @param registry - The registry cards of {@link themeCards}.
+ * @param installed - `installed` of the answer of `GET /micelio/themes`.
+ */
+export function withInstalledList(
+  registry: ThemeCardModel[],
+  installed: InstalledTheme[],
+  status: FrontendThemeStatus | null,
+  catalogue: FrontendThemeCatalogue | null
+): ThemeCardModel[] {
+  const cards = [...registry]
+  const own: ThemeCardModel[] = []
+  for (const entry of installed) {
+    const id = entry.pin.themeId ?? ''
+    const version = entry.pin.themeVersion ?? ''
+    const held = installedTheme({ id, version }, catalogue)
+    const published = catalogue?.registry
+      ?.find((theme) => theme.id === id)
+      ?.versions.find((each) => each.version === version)
+    const listed: ListedPin = {
+      state: listedState(entry, status),
+      reason: entry.reason,
+      digest: entry.pin.themeDigest ?? '',
+      isDescribed: Boolean(held ?? published),
+    }
+    const at = cards.findIndex(
+      (card) => !card.listed && card.theme.id === id && card.theme.version === version
+    )
+    const card = cards[at]
+    if (card) {
+      cards[at] = { ...card, listed }
+      continue
+    }
+    own.push({
+      kind: 'registry',
+      theme: { id, version },
+      name: themeName(id, catalogue),
+      // The list holds data-only themes alone (ADR-0009 of `micelio`, amendment of 2026-12-01).
+      code: false,
+      contract: published?.contract ?? held?.contract ?? '',
+      ...withoutUndefined({
+        license: published?.license,
+        tier: published?.tier,
+        modes: held?.modes,
+        layout: held?.layout,
+        report: reportOf(published?.report ?? held?.report, catalogue),
+      }),
+      runs: published?.runs ?? true,
+      listed,
+    })
+  }
+  return [...cards, ...own]
+}
+
+/** The badge of a listed state. */
+export function listedBadge(state: ListedState): ListedBadge {
+  return state === 'older' || state === 'noAnswer' ? 'unknown' : state
+}
+
+/** How many listed cards have each badge. */
+export function countListed(cards: ThemeCardModel[]): Record<ListedBadge, number> {
+  const counts: Record<ListedBadge, number> = {
+    installed: 0,
+    installing: 0,
+    failed: 0,
+    retrying: 0,
+    waiting: 0,
+    unknown: 0,
+  }
+  for (const { listed } of cards) if (listed) counts[listedBadge(listed.state)] += 1
+  return counts
+}
+
+/** Whether the page reads the answer again for a theme in this state: it can change on its own. */
+export function isPending(state: ListedState): boolean {
+  return state === 'installing' || state === 'waiting' || state === 'retrying'
+}
+
+/**
+ * How long the page waits before it reads the answer again, `elapsedMs` after it first saw a pending
+ * theme: 3 seconds for 3 minutes, then 30 seconds.
+ */
+export function nextReadDelay(elapsedMs: number): number {
+  return elapsedMs < 3 * 60_000 ? 3000 : 30_000
 }
 
 /** The modes of a theme by name, or by id when one has no name, in the theme's order. */

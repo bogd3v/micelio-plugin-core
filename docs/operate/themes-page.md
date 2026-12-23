@@ -14,12 +14,12 @@ With the permission, the Content Manager still edits the pin (**Content Manager 
 
 ## What the page reads
 
-The plugin's server asks the site's frontend, at the origin of the site's `url`, for `GET /api/theme/status` and `GET /api/theme/catalogue`, at most two seconds each, every time the page loads. The browser never calls the frontend or the registry. The frontend must be a `micelio` image that serves both routes (bogd3v/micelio#403 and #993) and the preview of a theme (bogd3v/micelio#736); a frontend that does not answer is said so on the page, which then shows no theme. From bogd3v/micelio#1018 on, the catalogue also names each installed theme's name, modes and layout variants, and each report's checks and manual accessibility check; an older frontend's cards show the theme's id instead of its name, no modes or variants, and **Admitted** alone.
+The plugin's server asks the site's frontend, at the origin of the site's `url`, for `GET /api/theme/status` and `GET /api/theme/catalogue`, at most two seconds each, every time the page loads. The browser never calls the frontend or the registry. The frontend must be a `micelio` image that serves both routes (bogd3v/micelio#403 and #993) and the preview of a theme (bogd3v/micelio#736); a frontend that does not answer is said so on the page, which then shows only the [installed themes](#installed-themes) of the site, each **Unknown**. From bogd3v/micelio#1018 on, the catalogue also names each installed theme's name, modes and layout variants, and each report's checks and manual accessibility check; an older frontend's cards show the theme's id instead of its name, no modes or variants, and **Admitted** alone.
 
 The **Site** picker, beside the title, chooses the site; the subtitle names the theme it runs. Three tabs list the themes, **Installed** first:
 
 - **Installed (n)**: the themes of the frontend's stores, the one it renders first, with a 2 px green border and the badge **Active**; the others have **Installed**.
-- **Available in the registry (n)**: the newest version of each theme of the registry's index, with the badge **Registry · <tier>** and its licence. The frontend reads the registry once an hour; when it could not read the index, the tab shows why.
+- **Available in the registry (n)**: the newest version of each theme of the registry's index, with the badge **Registry · <tier>** and its licence, and every theme of the site's installed list, with the badge of its state ([Installed themes](#installed-themes)). The frontend reads the registry once an hour; when it could not read the index, the tab shows why, above the cards of the list.
 - **Updates (n)**: a newer version of an installed theme that runs on this core, with the badge **Update**, the version it replaces, whether the change is major, minor or patch, and what a preview compares.
 
 A card shows the theme's name (its id when the catalogue has none), the line `<id> <version> · contract <c> · code theme|data-only` (and the licence of a registry version), and chips: its modes; the five variants it picked for header, home, post list, article and footer, which a site cannot change; **Admitted**, with **AA** when the report's static and quality checks passed and **budgets pass** when its performance runs did, or **Refused at admission**, or **No admission report**; **Manual a11y check <date>** when the report records a passed check of that version; **Activates without a rebuild** for a data-only theme, **Needs an image built with it** for a code theme the image was not built with; and **Does not run on this core** for a registry version the index marks so. Contrast and axe come from the admission report: they were checked at admission and do not depend on the site's content.
@@ -65,12 +65,30 @@ After an activation the page shows **Revert to <theme>**: it writes back the pin
 
 ## Installed themes
 
-A site keeps a list of data-only themes of the registry, at most 8, which its frontend installs in the background and keeps without activating them (`installed` of the site's **Theme**; ADR-0009 of `micelio`, amendment of 2026-12-01). The frontend follows the list from bogd3v/micelio#1033 on; an older one ignores it and every theme of the list reads `unknown`. The page has no button for it yet (#292): the list is changed with the routes `add`, `remove` and `install-and-activate` of [docs/api.md](../api.md#themes), or in the Content Manager, which asks for the digest too.
+A site keeps a list of data-only themes of the registry, at most 8, which its frontend installs in the background and keeps without activating them (`installed` of the site's **Theme**; ADR-0009 of `micelio`, amendment of 2026-12-01). The frontend follows the list from bogd3v/micelio#1033 on; an older one ignores it and every theme of the list reads `unknown`. The page shows the list (below) and has no button to change it yet (#292): it is changed with the routes `add`, `remove` and `install-and-activate` of [docs/api.md](../api.md#themes), or in the Content Manager, which asks for the digest too.
 
 - **Who.** Who may change the theme ([Who may use it](#who-may-use-it)), by the same rule.
 - **What may be on it.** A theme without code, at a version of the registry's index that is published and runs on this core: one the registry has yanked cannot be added, and stays if it was already on the list. A theme built into the image needs no entry.
 - **What cannot leave it.** The active theme, and the one **Revert** goes back to.
 - **With the frontend down** the list can still be changed, checked against the last registry index the frontend answered; its state reads `unknown`, and nothing can be activated.
+
+### On the Themes page
+
+The tab **Available in the registry** has, above its cards, **Themes from the registry on this site · n of 8** and how many of them are in each state. Every theme of the list has a card there: the registry's when the list holds its newest version, else one of its own, after the others, also with the frontend down. A card of a version no catalogue names shows its id, its version and **data-only**, and no chips. Its badge and text are what the frontend reports, never the list alone:
+
+| What the server answers                   | Badge                                                 | Text on the card                                                                                                                     |
+| ----------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `installed`                               | **Installed**                                         | Not active: the site looks the same until it is activated (nothing when it is the active theme)                                      |
+| `installing`                              | **Installing**, with a progress bar of unknown length | The frontend is downloading and checking it. You can leave this page                                                                 |
+| `failed`, not `retryable`                 | **Install failed**                                    | The frontend's `reason`, as it sends it, and that a refused package is not tried again                                               |
+| `failed`, `retryable`                     | **Trying again**                                      | The `reason`, and that the frontend tries again on its own                                                                           |
+| `unknown`, the frontend answers `pins`    | **Waiting**                                           | The frontend has not read the list yet: it reads it when it renders a page of the site, after up to a minute. With **Open the site** |
+| `unknown`, the frontend answers no `pins` | **Unknown**                                           | This frontend is older than the list                                                                                                 |
+| `unknown`, the frontend does not answer   | **Unknown**                                           | On the list of the site; its state is not known right now                                                                            |
+
+**Trying again** and a refusal: the frontend keeps what failed in memory. A package it refused is not tried again while it runs, but **a restart of the frontend tries it once more** (and refuses it again). The frontend starts at most 6 installs an hour, each try of a failing theme included; past that, the reason says so, and a restart starts the count again.
+
+While a theme is **Installing**, **Waiting** or **Trying again**, the page reads the answer again on its own: every 3 seconds for 3 minutes, then every 30 seconds, and not while the browser tab is hidden. A read that fails leaves the page as it is. A screen reader hears a theme when its badge changes. A read in which the frontend does not answer turns the cards to **Unknown**, which the page does not read again on its own: reload it.
 
 The list travels with the site in its archive. An import by a user who may not change the theme keeps the pin and the list the site has ([transfer-page.md](transfer-page.md)).
 
