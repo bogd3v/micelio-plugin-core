@@ -10,7 +10,7 @@ import {
   removeTheme,
   type InstalledRequest,
 } from '../themes/installed'
-import { readThemes } from '../themes/read'
+import { readThemeContents, readThemeSite, readThemes } from '../themes/read'
 import { abilityOf, adminUserIdOf } from '../utils/admin-request'
 import { sendProblem } from '../utils/problem'
 import { createRateLimiter, type RateLimiter } from '../utils/rate-limit'
@@ -39,7 +39,7 @@ const THEME_ID = new RegExp(themeSchema.attributes.themeId.regex)
 const THEME_VERSION = new RegExp(themeSchema.attributes.themeVersion.regex)
 
 /**
- * `GET /micelio/themes`, the changes of a site's theme (`activate`, `revert`) and of its installed list
+ * `GET /micelio/themes` and `GET /micelio/themes/contents`, the changes of a site's theme (`activate`, `revert`) and of its installed list
  * (`add`, `remove`, `install-and-activate`), for an admin user with the themes permission: see
  * `docs/api.md`.
  */
@@ -47,7 +47,10 @@ export default ({
   strapi,
 }: {
   strapi: Core.Strapi
-}): Record<'find' | 'activate' | 'revert' | 'add' | 'remove' | 'installAndActivate', Handler> => {
+}): Record<
+  'find' | 'contents' | 'activate' | 'revert' | 'add' | 'remove' | 'installAndActivate',
+  Handler
+> => {
   const limiter = createRateLimiter(CHANGE_LIMIT, CHANGE_WINDOW_SECONDS)
   const listLimiter = createRateLimiter(LIST_LIMIT, CHANGE_WINDOW_SECONDS)
 
@@ -83,6 +86,48 @@ export default ({
       const answer = await readThemes(strapi, slug)
       if (!answer) {
         refuse(ctx, 404, 'themeSiteNotFound', `There is no site "${slug}".`)
+        return
+      }
+      ctx.set('Cache-Control', 'private, no-store')
+      ctx.body = { data: answer }
+    },
+
+    async contents(ctx) {
+      if (!isAllowed(ctx)) return
+      const { site, id, version } = ctx.query
+      if (
+        (site !== undefined && typeof site !== 'string') ||
+        typeof id !== 'string' ||
+        !THEME_ID.test(id) ||
+        typeof version !== 'string' ||
+        !THEME_VERSION.test(version)
+      ) {
+        refuse(
+          ctx,
+          400,
+          'themeRequestInvalid',
+          'The query needs id, in the grammar of themeId, and version, an exact SemVer version; site is a slug, and optional.'
+        )
+        return
+      }
+      const slug = site === undefined || site === '' ? null : site
+      const found = await readThemeSite(strapi, slug)
+      if (!found) {
+        refuse(ctx, 404, 'themeSiteNotFound', `There is no site "${slug}".`)
+        return
+      }
+      const answer = await readThemeContents(found.origin, { id, version })
+      if (answer === 'frontendUnavailable') {
+        refuse(
+          ctx,
+          502,
+          'themesFrontendUnavailable',
+          'The frontend of the site did not answer its theme catalogue.'
+        )
+        return
+      }
+      if (answer === 'unknown') {
+        refuse(ctx, 404, 'themeUnknown', `The frontend has no theme ${id} at ${version}.`)
         return
       }
       ctx.set('Cache-Control', 'private, no-store')

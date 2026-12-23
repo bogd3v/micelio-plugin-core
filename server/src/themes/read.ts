@@ -9,12 +9,14 @@ import { readSites } from '../status/read'
 import type {
   FrontendThemeCatalogue,
   FrontendThemeStatus,
+  ThemeContentsAnswer,
   ThemeIndex,
   ThemePin,
   ThemePreviewPage,
   ThemesAnswer,
 } from '../types/themes'
 import { readAs } from '../utils/shape'
+import { contentsSourceOf, parseThemeContents } from './contents'
 import {
   indexOf,
   installedFrom,
@@ -159,6 +161,32 @@ export async function readFrontendThemes(origin: string | null): Promise<Fronten
     readJson(`${origin}/api/theme/catalogue`),
   ])
   return { status: parseThemeStatus(status), catalogue: parseThemeCatalogue(catalogue) }
+}
+
+/**
+ * What the theme `id` at `version` ships, as the frontend at `origin` says:
+ * `frontendUnavailable` when its catalogue does not answer, `unknown` when no store holds the theme
+ * and the registry's index does not list it.
+ *
+ * @remarks
+ * Reads `GET /api/theme/catalogue`, and `GET /api/theme/contents` for an installed theme alone, at
+ * most two seconds each. It writes nothing: the kept registry index is left as it is.
+ */
+export async function readThemeContents(
+  origin: string | null,
+  theme: { id: string; version: string }
+): Promise<ThemeContentsAnswer | 'frontendUnavailable' | 'unknown'> {
+  if (!origin) return 'frontendUnavailable'
+  const catalogue = parseThemeCatalogue(await readJson(`${origin}/api/theme/catalogue`))
+  if (!catalogue) return 'frontendUnavailable'
+  const found = contentsSourceOf(theme, catalogue)
+  if (!found) return 'unknown'
+  if (found.source === 'registry') return found
+  const query = new URLSearchParams({ id: theme.id, version: theme.version })
+  const contents = parseThemeContents(
+    await readJson(`${origin}/api/theme/contents?${query.toString()}`)
+  )
+  return { ...found, contents }
 }
 
 /**

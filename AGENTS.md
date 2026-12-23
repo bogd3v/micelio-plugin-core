@@ -164,7 +164,8 @@ never`; a CMS-wide one is a row of its owner site with `scope: cms`), the `pageT
     code theme the image lacks) and whether a pin is still installed), `read.ts` (behind
     `GET /micelio/themes?site=`: the site's `GET /api/theme/status` and `/api/theme/catalogue`, at most two
     seconds each, read on the server, never by the admin; the revert target; the pages the preview
-    offers), `activate.ts` (`POST /micelio/themes/activate` and `/revert`: the site's pin, a row of the
+    offers; behind `GET /micelio/themes/contents?site=&id=&version=`, what one theme ships, from the catalogue
+    and `GET /api/theme/contents`, its pure part in `contents.ts`), `activate.ts` (`POST /micelio/themes/activate` and `/revert`: the site's pin, a row of the
     hidden `plugin::micelio.theme-activation` (`export: never`) and one `info` line; `themeRebuildRequired`),
     `installed.ts` (the installed list of a site, `theme.installed`, #291: `POST /micelio/themes/add`,
     `/remove` and `/install-and-activate`, checked by the pure `planAddition` and `refusalOfRemoval` of

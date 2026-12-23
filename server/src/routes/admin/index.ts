@@ -182,6 +182,12 @@ export default (): Core.RouterInput => ({
       config: { policies: ['admin::isAuthenticatedAdmin'] },
     },
     {
+      method: 'GET',
+      path: '/themes/contents',
+      handler: 'themes.contents',
+      config: { policies: ['admin::isAuthenticatedAdmin'] },
+    },
+    {
       method: 'POST',
       path: '/themes/activate',
       handler: 'themes.activate',

@@ -1,5 +1,5 @@
-// A stand-in for the theme routes of a site's frontend: `GET /api/theme/status` (bogd3v/micelio#403)
-// and `GET /api/theme/catalogue` (bogd3v/micelio#993), with a switch that plays the frontend's: it
+// A stand-in for the theme routes of a site's frontend: `GET /api/theme/status` (bogd3v/micelio#403),
+// `GET /api/theme/catalogue` (bogd3v/micelio#993) and `GET /api/theme/contents` (bogd3v/micelio#1208), with a switch that plays the frontend's: it
 // reads the site's pin and makes active a theme the image was built with, or a data-only theme of the
 // catalogue, and refuses a code theme the image lacks (ADR-0009 of micelio, sections 3 and 4). Its
 // status also reports each pin of the site's installed list (`pins`, bogd3v/micelio#1033).
@@ -30,6 +30,15 @@ export interface ThemeBehaviour {
   isOlder?: boolean
   /** How far the install of a listed theme is, by `<id>@<version>`; `installed` for one not named. */
   installs: Record<string, Pick<FrontendInstalledPin, 'state' | 'reason' | 'retryable'>>
+  /**
+   * What `GET /api/theme/contents` answers, by `<id>@<version>`, whatever its shape; a theme not
+   * named is a `404`, as one the catalogue does not list.
+   */
+  contents: Record<string, unknown>
+  /** The contents route alone answers `503`. */
+  isContentsDown?: boolean
+  /** The queries the contents route was asked, as `<id>@<version>`. */
+  contentsAsked: string[]
 }
 
 /** The stub's theme routes, which also say what a preview of a theme would render. */
@@ -56,7 +65,9 @@ const digestOf = (id: string, version: string) =>
 /**
  * The stub's image and catalogue: `bogota` (a code theme the image was built with, the default) and
  * `starter` (data-only) built in, each with the `name`, `modes` and `layout` of bogd3v/micelio#1018,
- * and each report with its `checks` and `accessibility`; `sendero`, a data-only theme of the registry the stub installs at
+ * and each report with its `checks` and `accessibility`, the themes with the `slots` and the reports
+ * with the `declarativeSlots` and `packageBytes` of bogd3v/micelio#1207, and `starter` with its
+ * contents (bogd3v/micelio#1208); `sendero`, a data-only theme of the registry the stub installs at
  * runtime; `mosaico`, a code theme of the registry the image was not built with.
  */
 export function newThemeBehaviour(): ThemeBehaviour {
@@ -74,6 +85,8 @@ export function newThemeBehaviour(): ThemeBehaviour {
     // Only bogota's report records the manual accessibility check, for the version it admitted.
     accessibility:
       id === 'bogota' ? { status: 'passed' as const, current: true, date: '2026-10-18' } : null,
+    declarativeSlots: [{ slot: 'ThemeHero', file: 'slots/ThemeHero.svg', bytes: 1204 }],
+    packageBytes: 20480,
   })
   const version = (
     id: string,
@@ -120,6 +133,14 @@ export function newThemeBehaviour(): ThemeBehaviour {
             article: 'aside',
             footer: 'minimal',
           },
+          slots: [
+            {
+              slot: 'ThemeMark',
+              form: 'component',
+              files: [{ file: 'slots/ThemeMark.vue', bytes: 900 }],
+            },
+            { slot: 'ThemeHero', form: 'default', files: [] },
+          ],
         },
         {
           id: 'starter',
@@ -141,6 +162,14 @@ export function newThemeBehaviour(): ThemeBehaviour {
             article: 'centered',
             footer: 'minimal',
           },
+          slots: [
+            { slot: 'ThemeMark', form: 'default', files: [] },
+            {
+              slot: 'ThemeEmptyState',
+              form: 'drawing',
+              files: [{ file: 'slots/ThemeEmptyState.svg', bytes: 640 }],
+            },
+          ],
         },
       ],
       registry: [
@@ -172,6 +201,23 @@ export function newThemeBehaviour(): ThemeBehaviour {
     readPin: async () => null,
     readInstalled: async () => [],
     installs: {},
+    contents: {
+      'starter@1.2.0': {
+        id: 'starter',
+        version: '1.2.0',
+        packageDigest: digestOf('starter', '1.2.0'),
+        drawings: [
+          {
+            slot: 'ThemeEmptyState',
+            file: 'slots/ThemeEmptyState.svg',
+            image: `data:image/svg+xml;base64,${Buffer.from('<svg/>').toString('base64')}`,
+          },
+        ],
+        fonts: ['Fraunces'],
+        languages: ['en', 'es'],
+      },
+    },
+    contentsAsked: [],
   }
 }
 
@@ -282,10 +328,21 @@ export function themeRoutes(behaviour: ThemeBehaviour = newThemeBehaviour()): Th
     isInstalled: ({ id, version }) =>
       behaviour.catalogue.installed.some((theme) => theme.id === id && theme.version === version),
     answer: async (request, response) => {
-      const path = new URL(request.url ?? '/', 'http://stub').pathname
-      if (path !== '/api/theme/status' && path !== '/api/theme/catalogue') return false
-      if (behaviour.isDown) {
+      const { pathname: path, searchParams } = new URL(request.url ?? '/', 'http://stub')
+      const isContents = path === '/api/theme/contents'
+      if (path !== '/api/theme/status' && path !== '/api/theme/catalogue' && !isContents) {
+        return false
+      }
+      if (behaviour.isDown || (isContents && behaviour.isContentsDown)) {
         response.writeHead(503).end()
+        return true
+      }
+      if (isContents) {
+        const asked = `${searchParams.get('id')}@${searchParams.get('version')}`
+        behaviour.contentsAsked.push(asked)
+        const found = behaviour.contents[asked]
+        response.writeHead(found === undefined ? 404 : 200, { 'Content-Type': 'application/json' })
+        response.end(JSON.stringify(found ?? {}))
         return true
       }
       const body =
