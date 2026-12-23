@@ -1,6 +1,7 @@
 import { BLOCKS, costBytes, optionsOf, type Block } from '../../../contract/blocks'
 import { OPTION_NAMES } from '../../../contract/options'
 import { isInstanceId } from '../block-ids/rules'
+import { isCode } from '../utils/is-code'
 import type {
   TemplateBlock,
   TemplateContent,
@@ -29,13 +30,6 @@ const isRecord = (value: unknown): value is Row =>
 
 const TEXT_TYPES = new Set(['string', 'text', 'richtext'])
 const KEPT_TYPES = new Set(['enumeration', 'boolean', 'integer'])
-
-/**
- * The `currency` of a plan: a `string` that holds an ISO 4217 code, so a template treats it as a
- * setting, like an `enumeration`, and never as a text to replace.
- */
-const isCode = (component: string, name: string) =>
-  component === 'section.plan' && name === 'currency'
 
 /** Whether an attribute holds text an editor writes: what a template copies as a sample text. */
 const isText = (component: string, name: string, { type }: ComponentAttribute) =>
