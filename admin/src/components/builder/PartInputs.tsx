@@ -102,6 +102,7 @@ export function PartInputs(props: {
           <Fieldset key={`${props.scopeKey}|${part.name}`} data-part={part.name}>
             <Legend>{label}</Legend>
             <TextInputs
+              component={part.component}
               fields={fields.text.filter((field) => field !== url)}
               values={value ?? {}}
               idPrefix={id}

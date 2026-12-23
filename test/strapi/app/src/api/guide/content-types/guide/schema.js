@@ -30,6 +30,7 @@ module.exports = withSiteScope(
             'section.scene',
             'section.feature-grid',
             'section.logo-cloud',
+            'section.pricing',
             'shared.media',
             'shared.rich-text',
           ],

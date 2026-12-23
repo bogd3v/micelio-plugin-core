@@ -1,5 +1,6 @@
 import { useTheme } from 'styled-components'
 
+import { isCode } from '../../../../server/src/utils/is-code'
 import { useMessages } from '../../messages'
 import type { TextField } from '../../utils/builder/fields'
 import { fieldLabel, Input, labelStyle, Textarea } from './fieldStyle'
@@ -7,6 +8,8 @@ import { MarkdownInput } from './MarkdownInput'
 
 /** The text fields of a block or an item, each marked when it is missing or holds a sample text. */
 export function TextInputs(props: {
+  /** The UID of the component the fields belong to: a plan's currency is never a sample text. */
+  component: string
   fields: TextField[]
   values: Record<string, unknown>
   onChange: (name: string, value: string) => void
@@ -32,7 +35,10 @@ export function TextInputs(props: {
         const isAlternative = props.alternative?.includes(field.name) === true
         const isAlternativeMissing = isAlternative && !isInvalid && value.trim() === ''
         const isRequired = field.required || isAlternative
-        const isSample = props.samples?.has(value.trim()) === true && value.trim() !== ''
+        const isSample =
+          props.samples?.has(value.trim()) === true &&
+          value.trim() !== '' &&
+          !isCode(props.component, field.name)
         const common = {
           'data-sample': isSample ? 'true' : undefined,
           id,

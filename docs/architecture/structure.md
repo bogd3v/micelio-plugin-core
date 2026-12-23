@@ -112,7 +112,8 @@ runs the manage page (`manage`, `update`, `retire`, `duplicate`) and the Templat
 `components/SaveTemplateDialog.tsx` (opened from the page settings drawer),
 `pages/TemplatesGalleryPage.tsx` at `new/:uid` (opened by the create view's
 `components/NewFromTemplateAction.tsx`) and `components/TemplateThumbnail.tsx`; the builder greys
-the sample texts of `BuilderDocument.samples` and locks the blocks of `BuilderDocument.fixed`.
+the sample texts of `BuilderDocument.samples`, never the `currency` of a plan (`isCode` of
+`utils/is-code.ts`, the rule `rules.ts` reads too), and locks the blocks of `BuilderDocument.fixed`.
 `pages/TemplatesManagePage.tsx` (`templates`) is the Page templates page,
 `pages/TemplateBuilderPage.tsx` (`templates/:id/edit`) the builder without the preview frame, on
 `useTemplateDocument`, and `components/builder/TemplateTab.tsx` the Template tab of the drawer.

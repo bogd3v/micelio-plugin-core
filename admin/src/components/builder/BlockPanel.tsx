@@ -170,6 +170,7 @@ export function BlockPanel(props: BlockPanelProps) {
   const itemList = item ? itemsOf(block.fields, item.field) : []
   const current = item ? itemList[item.index] : undefined
   const currentFields = item ? props.itemFields[item.field] : undefined
+  const itemComponent = fields.items.find(({ name }) => name === item?.field)?.component ?? ''
   const missing = missingRequired(
     item && currentFields ? currentFields : fields,
     current ?? block.fields
@@ -256,14 +257,14 @@ export function BlockPanel(props: BlockPanelProps) {
             </button>{' '}
             › <span aria-current="page">{t('builder.panel.item', { number: item.index + 1 })}</span>
             <div style={{ fontSize: 11, color: colors.neutral600 }}>
-              <code>{fields.items.find(({ name }) => name === item.field)?.component}</code> ·{' '}
-              {t('builder.panel.escUp')}
+              <code>{itemComponent}</code> · {t('builder.panel.escUp')}
             </div>
           </nav>
         ) : null}
         {item && currentFields ? (
           <>
             <TextInputs
+              component={itemComponent}
               fields={currentFields.text}
               values={current ?? {}}
               idPrefix={`${id}-item`}
@@ -299,7 +300,7 @@ export function BlockPanel(props: BlockPanelProps) {
                 values={current ?? {}}
                 scope={{
                   ...props.related,
-                  component: fields.items.find(({ name }) => name === item.field)?.component ?? '',
+                  component: itemComponent,
                   id: typeof current?.id === 'number' ? current.id : undefined,
                 }}
                 idPrefix={`${id}-item`}
@@ -370,6 +371,7 @@ export function BlockPanel(props: BlockPanelProps) {
               <Heading>{t('builder.panel.content')}</Heading>
             ) : null}
             <TextInputs
+              component={block.component}
               fields={fields.text}
               values={block.fields}
               idPrefix={`${id}-field`}

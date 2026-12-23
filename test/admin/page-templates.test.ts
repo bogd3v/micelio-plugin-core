@@ -226,6 +226,68 @@ describe('page templates in the admin', () => {
     await eventually(() => page.getByTestId('sample-text').count()).toBe(0)
   })
 
+  it('does not mark the currency of a plan as a sample text in the builder', async () => {
+    const source = await guides().create({
+      locale: 'en',
+      data: {
+        title: 'Plans of Micelio',
+        slug: 'plans-of-micelio',
+        pageType: 'landing',
+        site: siteDocumentId,
+        sections: [
+          {
+            __component: 'section.pricing',
+            title: 'EUR',
+            plans: [{ name: 'Team', price: '10', currency: 'EUR' }],
+          },
+        ],
+      } as never,
+    })
+    const template = await service().save({
+      site: { documentId: siteDocumentId, slug: 'default' },
+      uid: GUIDE_UID,
+      documentId: source.documentId,
+      locale: 'en',
+      name: 'Plans',
+      scope: 'site',
+    })
+    const { documentId } = await service().createPage(template.id, {
+      uid: GUIDE_UID,
+      site: { documentId: siteDocumentId, slug: 'default' },
+      locale: 'en',
+      title: 'A page with a plan',
+    })
+    const page = await open(`${base}/admin/plugins/micelio/builder/${GUIDE_UID}/${documentId}`)
+    await page
+      .getByRole('region', { name: /Page blocks/ })
+      .locator('[data-block-key]')
+      .first()
+      .click()
+    const panel = page.locator('[data-shortcut-region="panel"]')
+    /** What marks a field: its attribute, what describes it and the note under it. */
+    const marksOf = async (label: string) => {
+      const field = panel.getByLabel(label)
+      await field.waitFor()
+      return {
+        value: await field.inputValue(),
+        sample: await field.getAttribute('data-sample'),
+        isDescribed: (await field.getAttribute('aria-describedby')) !== null,
+        notes: await field.locator('xpath=..').getByTestId('sample-text').count(),
+      }
+    }
+    // The title holds the same code as the currency: it is a sample text, and stays marked.
+    const marked = { sample: 'true', isDescribed: true, notes: 1 }
+    expect(await marksOf('Title')).toEqual({ value: 'EUR', ...marked })
+    await panel.getByRole('button', { name: 'Item 1' }).click()
+    expect(await marksOf('Name')).toEqual({ value: 'Team', ...marked })
+    expect(await marksOf('Currency')).toEqual({
+      value: 'EUR',
+      sample: null,
+      isDescribed: false,
+      notes: 0,
+    })
+  })
+
   it('holds Save as template until the page is saved, so the template is not made from an old draft', async () => {
     const documentId = await newGuide()
     const page = await open(`${base}/admin/plugins/micelio/builder/${GUIDE_UID}/${documentId}`)
