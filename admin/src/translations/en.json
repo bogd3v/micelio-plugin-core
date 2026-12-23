@@ -605,6 +605,7 @@
   "builder.field.iconStyle": "Icon style",
   "builder.field.treatment": "Treatment",
   "builder.field.background": "Background",
+  "builder.field.media": "Media",
   "builder.field.name": "Name",
   "builder.field.label": "Label",
   "builder.field.value": "Value",

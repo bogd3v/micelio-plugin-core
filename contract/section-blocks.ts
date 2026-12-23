@@ -285,13 +285,15 @@ export const SECTION_BLOCKS: readonly Block[] = [
       text: text(),
       primaryLink: component(link),
       secondaryLink: component(link),
+      media: media(['images']),
       group: GROUP,
     }),
     options: {
       variant: variant('banner', 'card'),
       ...presentation('cta', 'section', 'layout', 'align', 'tone', 'iconStyle'),
     },
-    // Two links, one sprite entry each.
+    // Two links, one sprite entry each. The CSS and JS are those measured before the image, until its
+    // renderer is (micelio-cms#470).
     cost: { css: 483, js: 931, island: null, icons: 2 * SPRITE_ENTRY },
     static: ITSELF,
   },
