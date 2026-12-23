@@ -5,6 +5,8 @@
 // A field the core's site does not hold answers `null`, so the frontend keeps its own default:
 // `homePage` always, and `modules` and `theme` when the site has none. The two components have the
 // fields of micelio-cms v0.6.0's, so the Customize page's saves show on the frontend (#60).
+// `theme.installed`, the site's installed list, is not in v0.6.0 either: the frontend of the stack
+// reads it and installs those themes (#419).
 // `fediverse` is not in the response of v0.6.0.
 // The pin in `theme` is what the Themes page activates (#59), so the frontend switches to it.
 
@@ -36,6 +38,7 @@ const FIELDS = [
 ]
 
 // The fields of `micelio-site.modules` and `micelio-site.theme`, as v0.6.0's response lists them.
+const PIN = ['themeId', 'themeVersion', 'themeDigest']
 const MODULES = ['newsletter', 'comments', 'accounts', 'drafts', 'fediverse', 'search', 'support']
 const THEME = ['themeId', 'themeVersion', 'themeDigest', 'defaultMode', 'displayFont']
 
@@ -58,6 +61,7 @@ function shape(site) {
           accentOverrides: (site.theme.accentOverrides ?? []).map((override) =>
             pick(override, ['mode', 'color'])
           ),
+          installed: (site.theme.installed ?? []).map((pin) => pick(pin, PIN)),
         }
       : null,
     homePage: null,
@@ -76,7 +80,7 @@ module.exports = ({ strapi }) => ({
         defaultOgImage: true,
         socialLinks: true,
         modules: true,
-        theme: { populate: { accentOverrides: true } },
+        theme: { populate: { accentOverrides: true, installed: true } },
       },
     }
     const locale = typeof ctx.query?.locale === 'string' ? ctx.query.locale : undefined

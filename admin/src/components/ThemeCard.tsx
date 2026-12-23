@@ -3,17 +3,21 @@ import type { ReactNode } from 'react'
 import { NavLink } from 'react-router-dom'
 import styled from 'styled-components'
 
-import type { CatalogueReport } from '../../../server/src/types/themes'
+import type { CatalogueReport, FrontendThemeStatus } from '../../../server/src/types/themes'
 import { useMessages } from '../messages'
 import {
   admissionPasses,
+  isActive as isRendered,
   layoutVariants,
+  listedBadge,
   manualCheckDate,
   modeNames,
   themeLabel,
   versionChange,
+  type ListedBadge,
   type ThemeCardModel,
 } from '../utils/themes'
+import { ListedTheme } from './ListedTheme'
 
 type Tone = 'neutral' | 'success' | 'danger' | 'warning' | 'secondary' | 'alternative'
 
@@ -74,7 +78,8 @@ export interface ThemeCardLinks {
  * One card of the Themes page (issue #288): the theme's name and meta line with its badge, its chips
  * (modes, variants, admission, accessibility, rebuild), the note of a registry code theme the image
  * was not built with or of an update, and its buttons. Nothing activates here: a theme is activated
- * from its preview.
+ * from its preview. A theme of the site's installed list has the badge and the text of its state
+ * (issue #419).
  */
 export function ThemeCard(props: {
   card: ThemeCardModel
@@ -82,9 +87,12 @@ export function ThemeCard(props: {
   rebuild: boolean
   site: string
   links: ThemeCardLinks
+  /** The frontend's status and origin, for a theme of the installed list. */
+  status?: FrontendThemeStatus | null
+  origin?: string | null
 }) {
   const { t } = useMessages()
-  const { card, isActive, rebuild, site, links } = props
+  const { card, isActive, rebuild, site, links, status = null, origin = null } = props
   const label = themeLabel(card.theme)
   const isUpdate = card.kind === 'update'
   const meta = isUpdate
@@ -125,7 +133,18 @@ export function ThemeCard(props: {
           </Flex>
           <CardBadge card={card} isActive={isActive} />
         </Flex>
-        {isUpdate ? null : <Chips card={card} rebuild={rebuild} />}
+        {isUpdate || card.listed?.isDescribed === false ? null : (
+          <Chips card={card} rebuild={rebuild} />
+        )}
+        {card.listed ? (
+          <ListedTheme
+            listed={card.listed}
+            theme={label}
+            site={site}
+            isActive={isRendered(card.theme, status)}
+            origin={origin}
+          />
+        ) : null}
         {card.kind === 'registry' && rebuild ? (
           <Typography tag="p" variant="pi" textColor="neutral600">
             {t('themes.registry.code')}
@@ -153,6 +172,15 @@ export function ThemeCard(props: {
   )
 }
 
+const LISTED_TONES: Record<ListedBadge, Tone> = {
+  installed: 'success',
+  installing: 'secondary',
+  failed: 'danger',
+  retrying: 'warning',
+  waiting: 'alternative',
+  unknown: 'neutral',
+}
+
 function CardBadge({ card, isActive }: { card: ThemeCardModel; isActive: boolean }) {
   const { t } = useMessages()
   if (isActive) {
@@ -160,6 +188,14 @@ function CardBadge({ card, isActive }: { card: ThemeCardModel; isActive: boolean
       <Tag $tone="success" $size="badge" data-badge="active">
         <Dot aria-hidden="true" />
         {t('themes.badge.active')}
+      </Tag>
+    )
+  }
+  if (card.listed) {
+    const badge = listedBadge(card.listed.state)
+    return (
+      <Tag $tone={LISTED_TONES[badge]} $size="badge" data-badge={badge}>
+        {t(`themes.list.badge.${badge}`)}
       </Tag>
     )
   }

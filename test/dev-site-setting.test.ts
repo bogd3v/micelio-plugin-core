@@ -154,7 +154,24 @@ describe('the site-setting fixture of compose.dev.yml', () => {
       defaultMode: 'dark',
       displayFont: 'newsreader',
       accentOverrides: [{ mode: 'light', color: '#1f5a34' }],
+      installed: [],
     })
+  })
+
+  it('the site-setting fixture answers the installed themes of the default site', async () => {
+    const pin = {
+      themeId: 'sendero',
+      themeVersion: '2.1.0',
+      themeDigest: `sha256:${'b'.repeat(64)}`,
+    }
+    const listing = { ...site, theme: { id: 9, installed: [{ id: 10, ...pin }] } }
+    const { body, calls } = await run([listing])
+    expect(calls[0]).toMatchObject({ populate: { theme: { populate: { installed: true } } } })
+    const theme = (body as { data: Data }).data.theme as { installed: object[] }
+    // The three fields of a pin, and nothing of its row.
+    expect(theme.installed).toEqual([pin])
+    const bare = { ...site, theme: { id: 11, themeId: 'starter' } }
+    expect((await run([bare])).body).toMatchObject({ data: { theme: { installed: [] } } })
   })
 
   it('the site-setting fixture answers the theme pin of the default site', async () => {
