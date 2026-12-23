@@ -1693,6 +1693,18 @@
             { "type": "null" }
           ]
         },
+        "media": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": { "url": { "type": "string" }, "mime": { "type": "string" } },
+              "required": ["url", "mime"],
+              "additionalProperties": {},
+              "x-strapi": { "type": "media", "multiple": false, "allowedTypes": ["images"] }
+            },
+            { "type": "null" }
+          ]
+        },
         "group": {
           "anyOf": [
             {

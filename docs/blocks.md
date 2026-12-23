@@ -129,6 +129,12 @@ The change is made in four pull requests, and this catalogue is the second: `mic
 
 Adding them is a MINOR of the contract; a block without them renders as before. The renderer is the third pull request of micelio-cms#463, in `micelio`: until it ships, both are stored and not rendered, and the block keeps the CSS and JS measured without them.
 
+## Call to action
+
+`cta` (`section.cta`) is a title with a text and up to two links ([Link](#link)). `media` adds one optional image, an illustration (micelio-cms#470); its alternative text is the one the media library stores. The field declares images only, no video, but Strapi does not check the type of the file at save.
+
+Adding it is a MINOR of the contract; a block without it renders as before. The renderer is the third pull request of micelio-cms#470, in `micelio`: until it ships, the image is stored and not rendered, and the block keeps the CSS and JS measured without it.
+
 ## Logo cloud
 
 `logo-cloud` (`section.logo-cloud`) holds `section.logo` entries: an `image`, a `name` and an optional `url`. The image is the brand's own mark, an SVG or a raster file, so a logo has no `customIcon` (ADR-0021, section 7). `treatment` says how the marks are drawn (micelio-cms#455): `original` adds no rule of the core, so the theme decides (`bogota` draws them gray at rest), and `monochrome` draws them in shades of gray whatever the theme does. Adding it is a MINOR of the contract; a block without it renders as before. The renderer is the third pull request of micelio-cms#455, in `micelio`; a `micelio` without it draws `monochrome` as `original`.
@@ -630,6 +636,7 @@ The CSS of 2026-12-03 is the core's rules alone: the theme's own file is no long
 | `text`          | text            | No       |         |
 | `primaryLink`   | `section.link`  | No       |         |
 | `secondaryLink` | `section.link`  | No       |         |
+| `media`         | media (images)  | No       |         |
 | `group`         | `section.group` | No       |         |
 
 ### `post-list`

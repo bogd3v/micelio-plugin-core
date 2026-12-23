@@ -882,6 +882,35 @@ stack's `page` is site-scoped and holds every block, so it shows what the page d
 
 5. In the builder, open "Points" and select the first **Media showcase**: the panel shows **Eyebrow** and, under **Points**, its two items. Open the second: it has **Text** and the icon picker of **Icon**. In Spanish the list is **Puntos**. Both blocks say **Needs content**, and the builder does not save the page, until each has its image or video.
 
+## Try the image of a call to action
+
+`cta` (`section.cta`) takes `media`, one optional image ([`docs/blocks.md`](../blocks.md#call-to-action)). A frontend that does not read it yet renders the block without it.
+
+1. Create the first admin and an API token of type **Full access**, as in [Try the block options](#try-the-block-options): `read -rs TOKEN && export TOKEN`, and `ADMIN` as in [Try the block catalogue](#try-the-block-catalogue).
+2. The catalogue lists the field, and what it takes:
+
+   ```bash
+   curl -s localhost:1337/micelio/blocks -H "Authorization: Bearer $ADMIN" \
+     | jq -c '.data[] | select(.id == "cta") | (.schema.properties | keys_unsorted), (.schema.properties.media.anyOf[0]."x-strapi")'
+   # ["blockId","eyebrow","anchor","title","text","primaryLink","secondaryLink","media","group","variant","layout","align","tone","iconStyle"]
+   # {"type":"media","multiple":false,"allowedTypes":["images"]}
+   ```
+
+3. A page takes a call to action with an image of the media library, and one without:
+
+   ```bash
+   IMAGE=$(curl -s localhost:1337/api/upload/files -H "Authorization: Bearer $TOKEN" \
+     | jq '[.[] | select(.mime | startswith("image/"))][0].id')
+   curl -s -g -X POST 'localhost:1337/api/pages?status=draft&populate[sections][on][section.cta][populate]=*' \
+     -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+     -d '{"data":{"title":"Calls","slug":"calls","sections":[{"__component":"section.cta","variant":"card","title":"With an image","media":'"$IMAGE"'},{"__component":"section.cta","variant":"banner","title":"Before"}]}}' \
+     | jq -c '.data.sections[] | [.title, (.media.mime // "" | startswith("image/"))]'
+   # ["With an image",true]
+   # ["Before",false]
+   ```
+
+4. In the builder, open "Calls" and select the first **Cta**: the panel shows **Media** with the image and its alternative text. In Spanish the field is **Multimedia**. The second shows **Media** with no file, and the builder saves the page all the same: the image is optional.
+
 ## Try the plans of a pricing
 
 A plan of `pricing` (`section.plan`) has a list of features, `featureItems`, a price per billing period, `prices`, and the optional `currency`, `priceNote` and `highlightLabel` ([`docs/blocks.md`](../blocks.md#pricing)). The stack stores what `micelio-cms` stores today, so the component still has `features`, `price` and `period` too, and a frontend that does not read the new fields yet renders only those three.

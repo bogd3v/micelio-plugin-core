@@ -766,6 +766,23 @@ describe('the media-showcase block', () => {
   })
 })
 
+// micelio-cms#470: a call to action takes an illustration.
+describe('the cta block', () => {
+  const image = { url: '/uploads/a.png', mime: 'image/png' }
+  const accepts = (content: Record<string, unknown>) =>
+    blockContentSchema(blockOf('cta')).safeParse({ variant: 'banner', title: 'Join', ...content })
+      .success
+
+  it('the cta offers an optional media of one image', () => {
+    const own = entryOf(strapiComponents(blockOf('cta')).components, 'section.cta')
+    expect(own.media).toEqual({ type: 'media', multiple: false, allowedTypes: ['images'] })
+    for (const content of [{}, { media: null }, { media: image }]) {
+      expect(accepts(content), JSON.stringify(content)).toBe(true)
+    }
+    expect(accepts({ media: [image] })).toBe(false)
+  })
+})
+
 // micelio-cms#459: `quote` takes the field set of a testimonial in place of `title` and `body`.
 describe('the quote block', () => {
   it('quote and testimonial name their text field quote, with author, role and sourceUrl', () => {
