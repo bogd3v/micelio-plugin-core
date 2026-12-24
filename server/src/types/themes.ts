@@ -45,6 +45,11 @@ export interface FrontendThemeStatus {
   available: {
     /** The themes compiled into the image: a code theme activates only from here. */
     builtIn: { id: string; version?: string; code: boolean }[]
+    /**
+     * Whether the frontend installs a data-only theme of the registry, and the tiers it installs
+     * (`ThemeStatus` of `micelio`); absent on a frontend that does not say, taken as one that installs.
+     */
+    registry?: { install: boolean; tiers: string[] }
   }
   /** The pins of the site's installed list; absent on a frontend before bogd3v/micelio#1033. */
   pins?: FrontendInstalledPin[]

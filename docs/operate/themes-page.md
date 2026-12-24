@@ -24,7 +24,7 @@ The **Site** picker, beside the title, chooses the site; the subtitle names the 
 
 A card shows the theme's name (its id when the catalogue has none), the line `<id> <version> · contract <c> · code theme|data-only` (and the licence of a registry version), and chips: its modes; the five variants it picked for header, home, post list, article and footer, which a site cannot change; **Admitted**, with **AA** when the report's static and quality checks passed and **budgets pass** when its performance runs did, or **Refused at admission**, or **No admission report**; **Manual a11y check <date>** when the report records a passed check of that version; **Activates without a rebuild** for a data-only theme, **Needs an image built with it** for a code theme the image was not built with; and **Does not run on this core** for a registry version the index marks so. Contrast and axe come from the admission report: they were checked at admission and do not depend on the site's content.
 
-The buttons of a card: the active theme has **Customize**, which opens the [Customize page](../guide/customize.md) of the site (`customize?site=<slug>`), and **Admission report**, which opens the report's summary in a dialog; another installed theme has **Preview on <site>** and **Admission report**; a registry theme **Preview on <site>**; an update **Preview the update**. No card activates a theme: that is done from its preview.
+The buttons of a card: the active theme has **Customize**, which opens the [Customize page](../guide/customize.md) of the site (`customize?site=<slug>`), and **Admission report**, which opens the report's summary in a dialog; another installed theme has **Preview on <site>** and **Admission report**; an update **Preview the update**; a registry theme has [Install or Remove](#install-and-remove), and **Preview on <site>** only when a store of the frontend holds that version. A preview installs nothing, so a registry theme that is not held says **Install it to preview it on your pages** where it can be installed, and a code theme the image was not built with says that the operator builds the frontend's image with it (not one the catalogue lists as built in, when the frontend's status is not read). No card activates a theme: that is done from its preview.
 
 ## The theme preview
 
@@ -65,7 +65,7 @@ After an activation the page shows **Revert to <theme>**: it writes back the pin
 
 ## Installed themes
 
-A site keeps a list of data-only themes of the registry, at most 8, which its frontend installs in the background and keeps without activating them (`installed` of the site's **Theme**; ADR-0009 of `micelio`, amendment of 2026-12-01). The frontend follows the list from bogd3v/micelio#1033 on; an older one ignores it and every theme of the list reads `unknown`. The page shows the list (below) and has no button to change it yet (#292): it is changed with the routes `add`, `remove` and `install-and-activate` of [docs/api.md](../api.md#themes), or in the Content Manager, which asks for the digest too.
+A site keeps a list of data-only themes of the registry, at most 8, which its frontend installs in the background and keeps without activating them (`installed` of the site's **Theme**; ADR-0009 of `micelio`, amendment of 2026-12-01). The frontend follows the list from bogd3v/micelio#1033 on; an older one ignores it and every theme of the list reads `unknown`. The page shows the list and [adds and removes themes](#install-and-remove); the list is also changed with the routes `add`, `remove` and `install-and-activate` of [docs/api.md](../api.md#themes), or in the Content Manager, which asks for the digest too.
 
 - **Who.** Who may change the theme ([Who may use it](#who-may-use-it)), by the same rule.
 - **What may be on it.** A theme without code, at a version of the registry's index that is published and runs on this core: one the registry has yanked cannot be added, and stays if it was already on the list. A theme built into the image needs no entry.
@@ -74,7 +74,7 @@ A site keeps a list of data-only themes of the registry, at most 8, which its fr
 
 ### On the Themes page
 
-The tab **Available in the registry** has, above its cards, **Themes from the registry on this site · n of 8** and how many of them are in each state. Every theme of the list has a card there: the registry's when the list holds its newest version, else one of its own, after the others, also with the frontend down. A card of a version no catalogue names shows its id, its version and **data-only**, and no chips. Its badge and text are what the frontend reports, never the list alone:
+The tab **Available in the registry**, under its heading **Themes in the registry**, has, above its cards, **Themes from the registry on this site · n of 8** and how many of them are in each state. Every theme of the list has a card there: the registry's when the list holds its newest version, else one of its own, after the others, also with the frontend down. A card of a version no catalogue names shows its id, its version and **data-only**, and no chips. Its badge and text are what the frontend reports, never the list alone:
 
 | What the server answers                   | Badge                                                 | Text on the card                                                                                                                     |
 | ----------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
@@ -91,6 +91,23 @@ The tab **Available in the registry** has, above its cards, **Themes from the re
 While a theme is **Installing**, **Waiting** or **Trying again**, the page reads the answer again on its own: every 3 seconds for 3 minutes, then every 30 seconds, and not while the browser tab is hidden. A read that fails leaves the page as it is. A screen reader hears a theme when its badge changes. A read in which the frontend does not answer turns the cards to **Unknown**, which the page does not read again on its own: reload it.
 
 The list travels with the site in its archive. An import by a user who may not change the theme keeps the pin and the list the site has ([transfer-page.md](transfer-page.md)).
+
+### Install and remove
+
+**Install** adds the theme of a registry card to the list, and **Remove** takes it off after a dialog that says what that means. The page reads the answer again without reloading, and the frontend follows the list: there is no Retry button. While one change is sent, no card's button can be pressed. **Remove** also works with the frontend down, on the cards of the list. After an **Install** or a **Remove**, refused or not, the focus moves to the tab's heading. Whoever sees the page sees the buttons: both need only [the permission of the page](#who-may-use-it).
+
+| The theme of a registry card                                                               | Install                    | Remove                            |
+| ------------------------------------------------------------------------------------------ | -------------------------- | --------------------------------- |
+| Data-only, published, runs on this core, not on the list                                   | Offered                    | None                              |
+| The same, and the list has 8 themes                                                        | Disabled: the list is full | None                              |
+| The same, and the frontend installs nothing, or not its tier (`status.available.registry`) | Disabled: says which       | None                              |
+| A code theme, or a version that does not run here or is not published                      | None                       | None                              |
+| Installing                                                                                 | None                       | None                              |
+| On the list otherwise (installed, failed, trying again, waiting, unknown)                  | None                       | Offered                           |
+| On the list, and the site's active theme or the one **Revert** goes back to                | None                       | Disabled: says why                |
+| Built into the frontend's image at that version, and not on the list                       | None                       | Disabled: it comes with the image |
+
+A disabled button's reason is written beside it. A refusal of the server is shown in a notice, in the server's English; the rate limit's notice is in the admin's language. When a change is saved and the page cannot read the themes again, a notice says that what it shows may be out of date; the next read that answers takes it away. Each change is recorded in [the log](#the-log).
 
 ## The log
 

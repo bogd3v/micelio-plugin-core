@@ -26,6 +26,8 @@ export interface ThemeBehaviour {
   readPin: () => Promise<ThemePin | null>
   /** Reads the site's installed list, as the frontend reads its site settings; empty by default. */
   readInstalled: () => Promise<ThemePin[]>
+  /** What the status says the stub installs from the registry; the `official` tier by default. */
+  registry?: NonNullable<FrontendThemeStatus['available']['registry']>
   /** The stub is a frontend before bogd3v/micelio#1033: its status reports no `pins`. */
   isOlder?: boolean
   /** How far the install of a listed theme is, by `<id>@<version>`; `installed` for one not named. */
@@ -37,6 +39,8 @@ export interface ThemeBehaviour {
   contents: Record<string, unknown>
   /** The contents route alone answers `503`. */
   isContentsDown?: boolean
+  /** The status route alone answers `503`. */
+  isStatusDown?: boolean
   /** The queries the contents route was asked, as `<id>@<version>`. */
   contentsAsked: string[]
 }
@@ -333,7 +337,12 @@ export function themeRoutes(behaviour: ThemeBehaviour = newThemeBehaviour()): Th
       if (path !== '/api/theme/status' && path !== '/api/theme/catalogue' && !isContents) {
         return false
       }
-      if (behaviour.isDown || (isContents && behaviour.isContentsDown)) {
+      const isStatus = path === '/api/theme/status'
+      if (
+        behaviour.isDown ||
+        (isContents && behaviour.isContentsDown) ||
+        (isStatus && behaviour.isStatusDown)
+      ) {
         response.writeHead(503).end()
         return true
       }
@@ -355,10 +364,10 @@ export function themeRoutes(behaviour: ThemeBehaviour = newThemeBehaviour()): Th
               error,
               available: {
                 builtIn: behaviour.builtIn,
-                registry: { install: true, tiers: ['official'] },
+                registry: behaviour.registry ?? { install: true, tiers: ['official'] },
               },
               ...(behaviour.isOlder ? {} : { pins: await pins() }),
-            } satisfies FrontendThemeStatus & { available: { registry: unknown } })
+            } satisfies FrontendThemeStatus)
       response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
       response.end(JSON.stringify(body))
       return true

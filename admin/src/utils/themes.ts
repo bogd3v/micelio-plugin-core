@@ -6,7 +6,10 @@ import type {
   FrontendThemeStatus,
   InstalledTheme,
   ThemePin,
+  ThemesAnswer,
 } from '../../../server/src/types/themes'
+import { MAX_INSTALLED_THEMES } from '../../../server/src/constants/themes'
+import { isSamePin } from '../../../server/src/themes/rules'
 import { withoutUndefined } from '../../../server/src/utils/without-undefined'
 
 /** A theme the pages name: an id and, but for a built-in theme pinned by id alone, a version. */
@@ -73,6 +76,22 @@ export const LISTED_BADGES: ListedBadge[] = [
   'waiting',
   'unknown',
 ]
+
+/** Whether a button of a card is offered, disabled with a reason the card writes, or not there. */
+type ThemeAction<Reason extends string> =
+  { kind: 'offered' } | { kind: 'disabled'; reason: Reason } | { kind: 'absent' }
+
+/** Why Install is disabled: the frontend installs no theme, not one of this tier, or the list is full. */
+type InstallReason = 'off' | 'tier' | 'full'
+
+/** Why Remove is disabled: the site's active theme, the one a revert goes back to, or a theme of the image. */
+type RemoveReason = 'active' | 'previous' | 'builtIn'
+
+/** The buttons of a registry card that change the site's installed list. */
+export interface ThemeActions {
+  install: ThemeAction<InstallReason>
+  remove: ThemeAction<RemoveReason>
+}
 
 /** What a semver change from one version to another is. */
 export type VersionChange = 'major' | 'minor' | 'patch'
@@ -372,6 +391,76 @@ export function reportOf(
   catalogue: FrontendThemeCatalogue | null
 ): CatalogueReport | undefined {
   return digest ? catalogue?.reports.find((report) => report.digest === digest) : undefined
+}
+
+/**
+ * The Install and Remove of a registry card (issue #292), from the answer of `GET /micelio/themes`;
+ * both absent on a card of another tab.
+ *
+ * @remarks
+ * A theme of the list is decided by the list, built into the image or not: it has no action while it
+ * installs, and its Remove is disabled for the site's active theme and the one a revert goes back to,
+ * as the server refuses them. A frontend that does not say what it installs installs every tier.
+ */
+export function themeActions(
+  card: ThemeCardModel,
+  answer: Pick<ThemesAnswer, 'installed' | 'pin' | 'revert' | 'status' | 'catalogue'>
+): ThemeActions {
+  const absent = { kind: 'absent' } as const
+  const none: ThemeActions = { install: absent, remove: absent }
+  if (card.kind !== 'registry') return none
+  const { id, version = '' } = card.theme
+  const removal = (remove: ThemeActions['remove']): ThemeActions => ({ install: absent, remove })
+  const install = (reason: InstallReason): ThemeActions => ({
+    install: { kind: 'disabled', reason },
+    remove: absent,
+  })
+
+  if (card.listed) {
+    if (card.listed.state === 'installing') return none
+    const pin = { themeId: id, themeVersion: version, themeDigest: card.listed.digest }
+    if (isSamePin(pin, answer.pin)) return removal({ kind: 'disabled', reason: 'active' })
+    if (answer.revert && isSamePin(pin, answer.revert.pin)) {
+      return removal({ kind: 'disabled', reason: 'previous' })
+    }
+    return removal({ kind: 'offered' })
+  }
+  const isBuiltIn = answer.catalogue?.installed.some(
+    (theme) => theme.store === 'built-in' && theme.id === id && theme.version === version
+  )
+  if (isBuiltIn) return removal({ kind: 'disabled', reason: 'builtIn' })
+  const published = answer.catalogue?.registry
+    ?.find((theme) => theme.id === id)
+    ?.versions.find((each) => each.version === version)
+  if (card.code || !card.runs || published?.status !== 'published') return none
+  const installs = answer.status?.available.registry
+  if (installs && !installs.install) return install('off')
+  if (installs && !installs.tiers.includes(published.tier)) return install('tier')
+  if (answer.installed.length >= MAX_INSTALLED_THEMES) return install('full')
+  return { install: { kind: 'offered' }, remove: absent }
+}
+
+/**
+ * Whether a registry card offers Preview: a store of the frontend holds that version, and it is not a
+ * code theme the image was not built with. A preview installs nothing (ADR-0019 of `micelio`).
+ */
+export function offersPreview(
+  card: ThemeCardModel,
+  catalogue: FrontendThemeCatalogue | null,
+  status: FrontendThemeStatus | null
+): boolean {
+  return (
+    isInstalled(card.theme, catalogue) && !needsRebuild({ ...card.theme, code: card.code }, status)
+  )
+}
+
+/** Whether a registry card says to install the theme to preview it: only where Install is there. */
+export function saysInstallToPreview(
+  card: ThemeCardModel,
+  actions: ThemeActions,
+  catalogue: FrontendThemeCatalogue | null
+): boolean {
+  return !card.code && actions.install.kind !== 'absent' && !isInstalled(card.theme, catalogue)
 }
 
 /** Whether a store of the frontend holds that version of a theme, which a preview needs: a preview installs nothing. */

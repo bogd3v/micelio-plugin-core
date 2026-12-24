@@ -465,13 +465,16 @@ describe('the Themes page in the admin', () => {
     await expect(
       mosaico
         .getByText(
-          'You can preview it once a store of the frontend holds it. Activating it on this deployment needs an image built with it (ADR-0009); the operator is told how.'
+          "It ships code this frontend's image was not built with, so it cannot be installed or previewed here. The operator builds the frontend's image with it and deploys it (ADR-0009); then it can be activated."
         )
         .count()
     ).resolves.toBe(1)
     await expect(mosaico.getByRole('button', { name: /Activate/ }).count()).resolves.toBe(0)
-    // The theme preview has no Activate button for it either.
-    await mosaico.getByRole('link', { name: `Preview on ${siteName}: mosaico 0.9.0` }).click()
+    await expect(mosaico.getByRole('link', { name: /^Preview/ }).count()).resolves.toBe(0)
+    // The theme preview, opened by its URL, has no Activate button for it either.
+    await page.goto(
+      `${base}/admin/plugins/micelio/themes/preview?site=default&theme=mosaico&version=0.9.0`
+    )
     await page
       .getByRole('heading', { level: 1, name: `Preview mosaico 0.9.0 on ${siteName}` })
       .waitFor()
@@ -805,22 +808,31 @@ describe('the Themes page in the admin', () => {
       await expect(
         mosaico
           .getByText(
-            'You can preview it once a store of the frontend holds it. Activating it on this deployment needs an image built with it (ADR-0009); the operator is told how.',
+            "It ships code this frontend's image was not built with, so it cannot be installed or previewed here. The operator builds the frontend's image with it and deploys it (ADR-0009); then it can be activated.",
             { exact: true }
           )
           .count()
       ).resolves.toBe(1)
-      await expect(namesOf(mosaico)).resolves.toEqual([`Preview on ${siteName}: mosaico 0.9.0`])
+      // A code theme the image was not built with has neither Install nor Preview.
+      await expect(namesOf(mosaico)).resolves.toEqual([])
+      await expect(namesOf(card(page, 'starter'))).resolves.toEqual(['Install starter 1.3.0'])
       const data = card(page, 'sendero')
       await expect(chipsOf(data)).resolves.toEqual([
         'Admitted · AA · budgets pass',
         'Activates without a rebuild',
         'Does not run on this core',
       ])
-      // The note is for a code theme only.
+      // The note is for a code theme only, and a theme that does not run here cannot be installed.
       await expect(data.locator('p').count()).resolves.toBe(0)
-      await expect(page.getByRole('button', { name: /Install/ }).count()).resolves.toBe(0)
-      await expect(page.getByRole('link', { name: /Install/ }).count()).resolves.toBe(0)
+      await expect(namesOf(data)).resolves.toEqual([])
+
+      sendero.runs = true
+      await page.reload()
+      await page.getByRole('tab', { name: 'Available in the registry (3)' }).click()
+      await expect(namesOf(data)).resolves.toEqual(['Install sendero 2.1.0'])
+      await expect(data.locator('p').allTextContents()).resolves.toEqual([
+        'Install it to preview it on your pages.',
+      ])
 
       // A code theme the image is built with needs neither the note nor the chip.
       site.themes.behaviour.builtIn.push({ id: 'mosaico', version: '0.9.0', code: true })

@@ -316,6 +316,7 @@ export function parseThemeStatus(body: unknown): FrontendThemeStatus | null {
   const active = identityOf(body.active)
   const available = isRecord(body.available) ? body.available : null
   if (!active || !available || !Array.isArray(available.builtIn)) return null
+  const registry = installationOf(available.registry)
   return {
     active,
     requested: requestedOf(body.requested),
@@ -333,6 +334,7 @@ export function parseThemeStatus(body: unknown): FrontendThemeStatus | null {
             ]
           : []
       ),
+      ...(registry ? { registry } : {}),
     },
     ...(Array.isArray(body.pins) ? { pins: body.pins.flatMap(reportedPinOf) } : {}),
   }
@@ -519,6 +521,14 @@ function accessibilityOf(value: unknown): CatalogueAccessibility | null | undefi
 
 function pinOf(themeId: string, themeVersion: string, themeDigest: string): ThemePin {
   return { themeId, themeVersion, themeDigest }
+}
+
+/** What the frontend says it installs from the registry; `undefined` when it does not say, or not in this shape. */
+function installationOf(value: unknown): FrontendThemeStatus['available']['registry'] {
+  if (!isRecord(value) || typeof value.install !== 'boolean' || !Array.isArray(value.tiers)) {
+    return undefined
+  }
+  return { install: value.install, tiers: value.tiers.filter(isString) }
 }
 
 function reportedPinOf(value: unknown): FrontendInstalledPin[] {
