@@ -1,0 +1,32 @@
+{
+  "collectionName": "components_shared_steps",
+  "info": {
+    "displayName": "Steps",
+    "icon": "bulletList",
+    "description": "An ordered list of steps, sometimes dated: a procedure or the history of a project"
+  },
+  "options": {},
+  "attributes": {
+    "blockId": {
+      "type": "string"
+    },
+    "variant": {
+      "type": "enumeration",
+      "enum": ["numbered", "timeline"],
+      "default": "numbered",
+      "required": true
+    },
+    "items": {
+      "type": "component",
+      "repeatable": true,
+      "component": "shared.step",
+      "required": true,
+      "min": 1
+    },
+    "iconStyle": {
+      "type": "enumeration",
+      "enum": ["outline", "filled"],
+      "default": "outline"
+    }
+  }
+}

@@ -44,6 +44,11 @@ const COMPONENTS: Record<string, Record<string, object>> = {
   },
   'shared.table-column': { label: { type: 'string' } },
   'shared.table-row': { cells: { type: 'json' } },
+  'shared.steps': {
+    variant: { type: 'enumeration' },
+    items: { type: 'component', component: 'shared.step', repeatable: true },
+  },
+  'shared.step': { title: { type: 'string' }, text: { type: 'text' }, date: { type: 'date' } },
   'section.pricing': {
     title: { type: 'string' },
     plans: { type: 'component', component: 'section.plan', repeatable: true },
@@ -147,6 +152,21 @@ describe('what a template keeps of a block', () => {
       'sample'
     )
     expect(shapeContent(attributesOf, 'section.feature-grid', once, 'sample')).toEqual(once)
+  })
+
+  it('keeps the texts of a step and never its date', () => {
+    const steps = {
+      variant: 'timeline',
+      items: [{ title: 'First release', text: 'It installs.', date: '2024-02-29' }],
+    }
+    expect(shapeContent(attributesOf, 'shared.steps', steps, 'sample')).toEqual({
+      variant: 'timeline',
+      items: [{ title: 'First release', text: 'It installs.' }],
+    })
+    expect(shapeContent(attributesOf, 'shared.steps', steps, 'clear')).toEqual({
+      variant: 'timeline',
+      items: [{}],
+    })
   })
 
   it('keeps the currency of a plan as a setting, with sample and with clear content', () => {

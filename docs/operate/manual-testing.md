@@ -691,10 +691,10 @@ stack's `page` is site-scoped and holds every block, so it shows what the page d
      -d "{\"data\":{\"title\":\"$1\",\"slug\":\"$1\",\"sections\":[$2]}}"; }
    ```
 
-2. Open the page. The table lists the 21 blocks of the catalogue, all on, and the line above it
-   reads "0 disabled on default · 21 enabled". `PALETTE` lists 21 ids, `hero` among them.
-3. Switch **Hero** off. The row turns grey and the line reads "1 disabled on default · 20
-   enabled". `PALETTE` lists 20 ids and no `hero`. **Disabled only** leaves that one row.
+2. Open the page. The table lists the 22 blocks of the catalogue, all on, and the line above it
+   reads "0 disabled on default · 22 enabled". `PALETTE` lists 22 ids, `hero` among them.
+3. Switch **Hero** off. The row turns grey and the line reads "1 disabled on default · 21
+   enabled". `PALETTE` lists 21 ids and no `hero`. **Disabled only** leaves that one row.
 4. Try to add the disabled block:
 
    ```bash
@@ -953,6 +953,48 @@ stack's `page` is site-scoped and holds every block, so it shows what the page d
    ```
 
 5. In the builder, open "Callouts": the palette lists **Callout** under the writing blocks. Select the first one: the panel shows **Kind**, **Width**, **Icon style**, **Title**, **Body** and the icon picker of **Icon**. Type `## Careful` in **Body** and save: the builder says why it is refused.
+
+## Try the steps
+
+`steps` (`shared.steps`) is an ordered list of steps, `numbered` or a `timeline`, in a page and in an article ([`docs/blocks.md`](../blocks.md#steps)). A frontend that does not render it yet leaves it out of the page.
+
+1. Create the first admin and an API token of type **Full access**, as in [Try the block options](#try-the-block-options): `read -rs TOKEN && export TOKEN`, and `ADMIN` as in [Try the block catalogue](#try-the-block-catalogue).
+2. The catalogue lists the block with its options, the fields of a step and the bytes its icons add:
+
+   ```bash
+   curl -s 'localhost:1337/micelio/blocks?site=default' -H "Authorization: Bearer $ADMIN" \
+     | jq -c '.data[] | select(.id == "steps") | .group, (.options | map_values(.values)), (.schema.properties.items.items.properties | keys_unsorted), .cost.icons'
+   # "both"
+   # {"variant":["numbered","timeline"],"iconStyle":["outline","filled"]}
+   # ["itemId","title","text","icon","date"]
+   # 97
+   ```
+
+3. A page takes a timeline with a date and an icon, and a list with neither, which starts `numbered`:
+
+   ```bash
+   curl -s -g -X POST 'localhost:1337/api/pages?status=draft&populate[sections][on][shared.steps][populate]=items' \
+     -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+     -d '{"data":{"title":"Steps","slug":"steps","sections":[{"__component":"shared.steps","variant":"timeline","items":[{"title":"First release","text":"It installs.","date":"2024-02-29","icon":"map-pin"},{"title":"Next","text":"No date yet."}]},{"__component":"shared.steps","items":[{"title":"Install","text":"Run it."}]}]}}' \
+     | jq -c '.data.sections[] | [.variant, .iconStyle, (.items[] | [.title, .date, .icon, (.itemId | type)])]'
+   # ["timeline","outline",["First release","2024-02-29","map-pin","string"],["Next",null,null,"string"]]
+   # ["numbered","outline",["Install",null,null,"string"]]
+   ```
+
+4. A value an option does not offer is refused, in a page and in an article, and nothing is created:
+
+   ```bash
+   STEPS() { curl -s -X POST "localhost:1337/api/$1?status=draft" \
+     -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+     -d "{\"data\":{\"title\":\"No\",\"slug\":\"no-steps\",\"$2\":[{\"__component\":\"shared.steps\",$3,\"items\":[{\"title\":\"A\",\"text\":\"B\"}]}]}}" \
+     | jq -c '[.status, .code, .option]'; }
+   STEPS pages sections '"variant":"horizontal"'
+   STEPS articles blocks '"iconStyle":"duotone"'
+   # [400,"blockOptionInvalid","variant"]
+   # [400,"blockOptionInvalid","iconStyle"]
+   ```
+
+5. In the builder, open "Steps": the palette lists **Steps** under the writing blocks, and typing _cronología_ finds it. Select the first one: the panel shows **Variant**, **Icon style** and the two **Items**; an item shows **Title**, **Text** and the icon picker of **Icon**. Its date has no input there: change the title, save, and the Content Manager's form still shows the date.
 
 ## Try the plans of a pricing
 

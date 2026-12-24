@@ -200,7 +200,7 @@ never`; a CMS-wide one is a row of its owner site with `scope: cms`), the `pageT
     and catalogue, a pin and what the themes routes answer) it is the shared folder of section 4 of
     the standard.
 - `contract/` — the block catalogue (ADR-0018) and the icon catalogue (ADR-0021: `icons.ts`, the pinned Tabler version, its names and the alias table; `icons.names.json` and `icons.schema.json` generated, the schema published as `./icons.schema.json`): `seo.ts` (the SEO and social limits, derivations and
-  checks the server and the admin share), `blocks.ts` (`BLOCKS`, the 21 entries, `code`, `table`, `callout`, `reusable`, `gallery` in both zones and the `group` key of a page section among them; everything imports the catalogue from it),
+  checks the server and the admin share), `blocks.ts` (`BLOCKS`, the 22 entries, `code`, `table`, `callout`, `steps`, `reusable`, `gallery` in both zones and the `group` key of a page section among them; everything imports the catalogue from it),
   `section-blocks.ts` and `article-blocks.ts` (the entries it joins: a new block goes in one of them, by its component, `section.*` or `shared.*`),
   `block-parts.ts` (the parts and the fields the entries share), `block-options.ts` (`variant` and `presentation`, which declare an entry's options) and `block-types.ts`,
   `islands.ts` (what the catalogue and the admin share about islands: the five kinds, the 1 MB

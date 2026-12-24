@@ -2,7 +2,7 @@
 
 The blocks a page is made of, as a contract ([ADR-0018](https://github.com/bogd3v/micelio/blob/main/docs/adr/0018-blocks-as-a-contract.md)): each block has a stable `id`, the `schema` of the Strapi component that stores its content, its presentation `options`, its `cost`, its `static` alternative and its `category`, and optionally the `module` of `site.modules` it needs and the `synonyms` the palette's search matches ([Categories](#categories)). The catalogue is the builder's palette and the theme creator's reference.
 
-The first catalogue was the 19 blocks of ADR-0018, section 6, read from `micelio-cms` `v0.4.0`; it has 21 now: `rich-text` (`section.rich-text`, the page's Markdown section) left it and `prose` (`shared.rich-text`) is the one block for running Markdown text, allowed in a page and in an article ([Prose](#prose), micelio-cms#445), `slider` (`shared.slider`) left it for the `slider` variant of `gallery`, which takes captions and credits and is allowed in both zones ([Gallery](#gallery), micelio-cms#446), `reusable` (`section.reusable`) references a reusable block ([Reusable](#reusable), ADR-0022), `code` (`shared.code`) shows code with a file name, highlighted lines and a caption ([Code](#code), micelio-cms#448), `table` (`shared.table`) is a table of data with a caption and header cells ([Table](#table), micelio-cms#449), and `callout` (`shared.callout`) is a note, a tip or a warning that stands out from the text ([Callout](#callout), micelio-cms#464). It changes no block's content: the components stay in `micelio-cms` until the cut-over of release line 0.7. The presentation options of the vocabulary ([below](#presentation-options)) are the one addition.
+The first catalogue was the 19 blocks of ADR-0018, section 6, read from `micelio-cms` `v0.4.0`; it has 22 now: `rich-text` (`section.rich-text`, the page's Markdown section) left it and `prose` (`shared.rich-text`) is the one block for running Markdown text, allowed in a page and in an article ([Prose](#prose), micelio-cms#445), `slider` (`shared.slider`) left it for the `slider` variant of `gallery`, which takes captions and credits and is allowed in both zones ([Gallery](#gallery), micelio-cms#446), `reusable` (`section.reusable`) references a reusable block ([Reusable](#reusable), ADR-0022), `code` (`shared.code`) shows code with a file name, highlighted lines and a caption ([Code](#code), micelio-cms#448), `table` (`shared.table`) is a table of data with a caption and header cells ([Table](#table), micelio-cms#449), `callout` (`shared.callout`) is a note, a tip or a warning that stands out from the text ([Callout](#callout), micelio-cms#464), and `steps` (`shared.steps`) is an ordered list of steps, a procedure or a project's history ([Steps](#steps), micelio-cms#466). It changes no block's content: the components stay in `micelio-cms` until the cut-over of release line 0.7. The presentation options of the vocabulary ([below](#presentation-options)) are the one addition.
 
 ## Where it lives
 
@@ -10,7 +10,7 @@ The first catalogue was the 19 blocks of ADR-0018, section 6, read from `micelio
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `contract/blocks.ts`          | The catalogue, the source of truth: `BLOCKS` joins the entries of the next two files and holds `reusable`, its last one. Everything else imports the catalogue from here |
 | `contract/section-blocks.ts`  | The entries stored in a `section.*` component, `gallery` included                                                                                                        |
-| `contract/article-blocks.ts`  | The entries stored in a `shared.*` component, the ones allowed in both zones (`prose`, `code`, `table`, `callout`) included                                              |
+| `contract/article-blocks.ts`  | The entries stored in a `shared.*` component, the ones allowed in both zones (`prose`, `code`, `table`, `callout`, `steps`) included                                     |
 | `contract/block-parts.ts`     | What the entries share: the parts (`section.link`, `shared.image-credit`) and the fields every block or section has (`blockId`, `eyebrow`, `anchor`, `group`)            |
 | `contract/block-options.ts`   | `variant` and `presentation`, with which an entry declares its options                                                                                                   |
 | `contract/block-types.ts`     | The types of an entry, the modules of a site and the categories of the palette ([Categories](#categories))                                                               |
@@ -40,14 +40,14 @@ A change to the catalogue follows ADR-0018, section 2: a new block, option, opti
 
 Every entry has a `category`, where the builder's palette lists it whatever zone it is allowed in (#210): one of `structure`, `writing`, `media`, `data`, `conversion` and `people`, in the order the palette shows them (`BLOCK_CATEGORIES`, `contract/block-types.ts`). `group` stays the zone a block is allowed in. An entry may add `synonyms`: other words for the block, in English and Spanish and in lower case, that the palette's search matches as it matches the name ("carousel" and "carrusel" find `gallery`, "accordion" finds `faq`); the search ignores case and accents. Both are metadata of the entry, not content: neither is in `contract/blocks.schema.json`, which describes what a block stores, nor in the fingerprint `blockCatalogueChanged` compares, so they change no stored block. `GET /micelio/blocks` answers them ([`docs/api.md`](api.md)) and the reference below lists them. Adding them was a MINOR of the contract (ADR-0018, section 2); a new block's entry sets its own `category`.
 
-| Category     | Blocks                                               |
-| ------------ | ---------------------------------------------------- |
-| `structure`  | `hero`, `feature-grid`, `media-showcase`, `reusable` |
-| `writing`    | `prose`, `quote`, `code`, `table`, `callout`         |
-| `media`      | `media`, `gallery`, `scene`, `playground`            |
-| `data`       | `stats`, `post-list`                                 |
-| `conversion` | `cta`, `pricing`, `newsletter`, `faq`, `logo-cloud`  |
-| `people`     | `testimonials`                                       |
+| Category     | Blocks                                                |
+| ------------ | ----------------------------------------------------- |
+| `structure`  | `hero`, `feature-grid`, `media-showcase`, `reusable`  |
+| `writing`    | `prose`, `quote`, `code`, `table`, `callout`, `steps` |
+| `media`      | `media`, `gallery`, `scene`, `playground`             |
+| `data`       | `stats`, `post-list`                                  |
+| `conversion` | `cta`, `pricing`, `newsletter`, `faq`, `logo-cloud`   |
+| `people`     | `testimonials`                                        |
 
 `reusable` has a category because every entry has one, but the palette never lists it under it: a reference is inserted from the site's reusable blocks ([Reusable](#reusable)).
 
@@ -55,19 +55,19 @@ Every entry has a `category`, where the builder's palette lists it whatever zone
 
 A block's `options` are a closed set of presentation values (ADR-0018, section 1). `variant` is the block's own set. It is stored as `variant`, except in `callout`, whose set is stored as `kind`: the entry says so (`storedAs`), and the content, the save, a site's defaults and the problem details use that name. The rest come from one vocabulary, `contract/options.ts`: eleven names with short value sets, each with a default (in bold below) that keeps today's content valid. A block declares which names it exposes (the reference below lists them per block) and offers all of a name's values, less the two withheld below. The vocabulary is the only place a value is written; a theme styles each value and may restyle it, and how it does so is in `docs/themes/` of `micelio`.
 
-| Option         | Values, in the artboard's order (default in bold) | Exposed by                                                                                                              |
-| -------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `layout`       | **`centered`**, `split`, `stacked`                | `hero`, `cta`, `testimonials`                                                                                           |
-| `width`        | **`prose`**, `wide`, `full`                       | `callout`, `code`, `gallery`, `media`, `quote`, `table`                                                                 |
-| `columns`      | `2`, **`3`**, `4`, `6`                            | `feature-grid`, `stats`, `pricing`, `logo-cloud`, `testimonials`, `post-list`                                           |
-| `density`      | **`comfortable`**, `compact`                      | `feature-grid`, `gallery`, `logo-cloud`, `testimonials`, `faq`, `post-list`                                             |
-| `align`        | **`start`**, `center` (there is no `end`)         | `quote` and the thirteen page sections other than `reusable`                                                            |
-| `tone`         | **`default`**, `raised`, `accent`                 | the thirteen page sections other than `reusable`                                                                        |
-| `ratio`        | **`16:9`**, `4:3`, `1:1`, `auto`                  | `media`, `media-showcase`                                                                                               |
-| `height`       | `s`, **`m`**, `l`, `full`                         | `hero`, `scene`, `playground`                                                                                           |
-| `iconStyle`    | **`outline`**, `filled`                           | every block with an icon field ([Icons](#icons)): `hero`, `feature-grid`, `media-showcase`, `pricing`, `cta`, `callout` |
-| `iconPosition` | **`start`**, `end`, `only`                        | no block: a field of the `section.link` part ([Link](#link))                                                            |
-| `treatment`    | **`original`**, `monochrome`                      | `logo-cloud` ([Logo cloud](#logo-cloud))                                                                                |
+| Option         | Values, in the artboard's order (default in bold) | Exposed by                                                                                                                       |
+| -------------- | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `layout`       | **`centered`**, `split`, `stacked`                | `hero`, `cta`, `testimonials`                                                                                                    |
+| `width`        | **`prose`**, `wide`, `full`                       | `callout`, `code`, `gallery`, `media`, `quote`, `table`                                                                          |
+| `columns`      | `2`, **`3`**, `4`, `6`                            | `feature-grid`, `stats`, `pricing`, `logo-cloud`, `testimonials`, `post-list`                                                    |
+| `density`      | **`comfortable`**, `compact`                      | `feature-grid`, `gallery`, `logo-cloud`, `testimonials`, `faq`, `post-list`                                                      |
+| `align`        | **`start`**, `center` (there is no `end`)         | `quote` and the thirteen page sections other than `reusable`                                                                     |
+| `tone`         | **`default`**, `raised`, `accent`                 | the thirteen page sections other than `reusable`                                                                                 |
+| `ratio`        | **`16:9`**, `4:3`, `1:1`, `auto`                  | `media`, `media-showcase`                                                                                                        |
+| `height`       | `s`, **`m`**, `l`, `full`                         | `hero`, `scene`, `playground`                                                                                                    |
+| `iconStyle`    | **`outline`**, `filled`                           | every block with an icon field ([Icons](#icons)): `hero`, `feature-grid`, `media-showcase`, `pricing`, `cta`, `callout`, `steps` |
+| `iconPosition` | **`start`**, `end`, `only`                        | no block: a field of the `section.link` part ([Link](#link))                                                                     |
+| `treatment`    | **`original`**, `monochrome`                      | `logo-cloud` ([Logo cloud](#logo-cloud))                                                                                         |
 
 `tone` and `align` are on the thirteen page sections (`page.sections`) that have options: `reusable` has none of its own ([Reusable](#reusable)). A `scene` offers them only in its `inline` variant: its `background` variant paints its own poster, and a save that sets either on it (a `scene` with no `variant` takes `background`) is refused with `blockOptionInvalid` unless the value is the option's default, the only value allowed (the content API stores both on a `scene`). The builder leaves both out of a new `background` scene, so a site's default of either never reaches it.
 
@@ -212,6 +212,18 @@ Its own measure is not declared yet: it declares the cost of `pricing` as measur
 
 Adding the block is a MINOR of the contract. The renderer is the third pull request of micelio-cms#464, in `micelio`: until it ships, a callout is stored and not rendered. Its cost is not measured until then: it declares the CSS and JS of `prose`, whose Markdown its `body` is and whose measured CSS holds the callout's rules.
 
+## Steps
+
+`steps` (`shared.steps`) is an ordered list of steps, sometimes dated: a procedure or the history of a project, allowed in a page's zone and in an article's (its `group` is `both`; micelio-cms#466). `variant` is `numbered` (the default) or `timeline`; its other option is `iconStyle`. `items` is a repeatable `shared.step`, at least one, in the order the page shows them; Strapi checks that minimum and the required fields when the page is published, not when a draft is saved. Each step has:
+
+- `title` and `text`, both required and plain text;
+- `icon`, an optional name of the icon catalogue ([Icons](#icons)), decorative beside the title: an empty one draws none;
+- `date`, an optional calendar day (`2026-01-31`), with no time. It is stored in both variants and rendered only in `timeline`. Nothing sorts the steps by it. The builder's panel has no input for it: the Content Manager's form does, and a save in the builder keeps it. A page template never keeps it.
+
+The plugin fills each step's `itemId` at save ([Instance ids](#instance-ids)). The block has no `HowTo` structured data: search engines withdrew it.
+
+Adding the block is a MINOR of the contract. The renderer is the third pull request of micelio-cms#466, in `micelio`: until it ships, the block is stored and not rendered. Its cost is not measured until then: it declares the CSS and JS of `feature-grid` as the row of 2026-12-22 of `docs/performance.md` of `micelio` records them (861 B and 1920 B), because its `numbered` variant has a counter, and an icon by name, on each item too.
+
 ## Pricing
 
 `pricing` (`section.pricing`) holds `plans`, each a `section.plan`: a `name`, an optional `link`, `recommended`, and five optional fields (micelio-cms#469):
@@ -292,7 +304,7 @@ The generated schema marks the field with `x-micelio-icon`, the declaration (`{ 
 
 **`iconStyle`.** A block with an icon field offers the `iconStyle` option ([above](#presentation-options)), which draws all of its icons, and a block without one does not. `iconIssues` in `contract/strapi.ts` checks it, with the label of an icon that stands alone and the cost below; `npm run blocks:generate` and `lint:blocks` stop on an entry that breaks one of them.
 
-**Cost.** An icon is delivered in one sprite inlined in the page, never as a request (ADR-0021, section 3), so a block with an icon field declares `cost.icons`: the gzip bytes of the sprite entries its icons add, as `docs/performance.md` of `micelio` ("Icons: the cost of a sprite entry") measures an entry. Raw, an entry is 340 bytes at the median and 562 at the 90th percentile of the set; the 16 entries of the specimen's sprite are 1 549 bytes gzip, wrapper included, 97 per entry. The blocks that hold a link declare 97 bytes per icon they can hold (`hero` 291, for its two links and its badge, `cta` 194). `media-showcase` declares 194: its link's icon and one bullet's, as if every bullet had the same icon, so each different one adds 97 more. `pricing` declares 194 **per plan**: its link's icon and one feature's. `feature-grid` declares 291 **per item**: its icon, its link's and one badge's. The links are measured (micelio-cms#462, the row of 2026-12-03 of `docs/performance.md` of `micelio`): 95 B per entry, 95.3 in some builds, under the 97 declared. Five are declared and not measured: the hero badge's, those of a feature, which the `micelio` pull request of micelio-cms#461 measures, that of a bullet, which the one of micelio-cms#463 does, that of a plan's feature, which the one of micelio-cms#469 does, and that of a callout (97, chosen or the core's), which the one of micelio-cms#464 does. The reference below adds the number to the block's **Cost** line. A block without an icon field declares none. Every total of a block's cost adds it to the CSS and JS (`costBytes`, `contract/cost.ts`): the palette and the block panel of the builder, `costKb` of the Block catalogue page (`GET /micelio/block-settings?site=`) and the weight of a page template.
+**Cost.** An icon is delivered in one sprite inlined in the page, never as a request (ADR-0021, section 3), so a block with an icon field declares `cost.icons`: the gzip bytes of the sprite entries its icons add, as `docs/performance.md` of `micelio` ("Icons: the cost of a sprite entry") measures an entry. Raw, an entry is 340 bytes at the median and 562 at the 90th percentile of the set; the 16 entries of the specimen's sprite are 1 549 bytes gzip, wrapper included, 97 per entry. The blocks that hold a link declare 97 bytes per icon they can hold (`hero` 291, for its two links and its badge, `cta` 194). `media-showcase` declares 194: its link's icon and one bullet's, as if every bullet had the same icon, so each different one adds 97 more. `pricing` declares 194 **per plan**: its link's icon and one feature's. `feature-grid` declares 291 **per item**: its icon, its link's and one badge's. The links are measured (micelio-cms#462, the row of 2026-12-03 of `docs/performance.md` of `micelio`): 95 B per entry, 95.3 in some builds, under the 97 declared. Six are declared and not measured: the hero badge's, those of a feature, which the `micelio` pull request of micelio-cms#461 measures, that of a bullet, which the one of micelio-cms#463 does, that of a plan's feature, which the one of micelio-cms#469 does, that of a callout (97, chosen or the core's), which the one of micelio-cms#464 does, and that of a step (97 **per step**), which the one of micelio-cms#466 does. The reference below adds the number to the block's **Cost** line. A block without an icon field declares none. Every total of a block's cost adds it to the CSS and JS (`costBytes`, `contract/cost.ts`): the palette and the block panel of the builder, `costKb` of the Block catalogue page (`GET /micelio/block-settings?site=`) and the weight of a page template.
 
 **The fields that take one.** The block catalogue plan of `micelio` (`docs/architecture/block-catalogue-plan.md`, "Icons") picks four fields for step 1, each `required: false`. Each lands with its block's line of the plan, with the change of `micelio-cms` that adds the field to the component:
 
@@ -305,7 +317,7 @@ The generated schema marks the field with `x-micelio-icon`, the declaration (`{ 
 
 A brand's own mark is the one exception, `customIcon` (an upload, ADR-0021, section 7), offered only by `shared.badge`, the badges of a feature, and never with `icon` on the same badge ([Feature grid](#feature-grid)); none of the four does. A `logo` has none: its `image` already is the mark ([Logo cloud](#logo-cloud)).
 
-Of the plan's later icons, three are in: the hero's `badge.icon` ([Hero](#hero), plan line 16), `media-bullet.icon`, one for each point of a `media-showcase` ([Media showcase](#media-showcase), plan line 23), and the `icon` of a `callout`, with a default per `kind` ([Callout](#callout), plan line 25). All are beside text: decorative.
+Of the plan's later icons, four are in: the hero's `badge.icon` ([Hero](#hero), plan line 16), `media-bullet.icon`, one for each point of a `media-showcase` ([Media showcase](#media-showcase), plan line 23), the `icon` of a `callout`, with a default per `kind` ([Callout](#callout), plan line 25), and `step.icon`, one for each step of a `steps` ([Steps](#steps), plan line 28). All are beside text: decorative.
 
 ## Link
 
@@ -325,6 +337,7 @@ Each block's JSON Schema describes its content as the content API answers it, it
 | `richtext`                                              | `string` with `contentMediaType: text/markdown`                                 |
 | `integer`, `boolean`                                    | `integer` with `minimum` and `maximum`, `boolean`                               |
 | `enumeration`                                           | `string` with `enum`                                                            |
+| `date`                                                  | `string` with `format: date` and its `pattern`                                  |
 | `json`                                                  | The value's own schema (`highlight`: a list of integers from 1)                 |
 | `media`, with `multiple` and `allowedTypes`             | An uploaded file (`url`, `mime` and more), or a list of them                    |
 | `relation`, with `relation` and `target`                | An entry with its `documentId`                                                  |
@@ -434,6 +447,7 @@ The CSS of 2026-12-03 is the core's rules alone: the theme's own file is no long
 | `code`           | `shared.code`            | `writing`    |                                                       | `width`                                            | 1240         | 867         | No                      |
 | `table`          | `shared.table`           | `writing`    |                                                       | `width`, `density`                                 | 805          | 1186        | No                      |
 | `callout`        | `shared.callout`         | `writing`    | `note`, `tip`, `warning`, `danger` (stored as `kind`) | `width`, `iconStyle`                               | 1895         | 610         | No                      |
+| `steps`          | `shared.steps`           | `writing`    | `numbered`, `timeline`                                | `iconStyle`                                        | 861          | 1920        | No                      |
 | `reusable`       | `section.reusable`       | `structure`  |                                                       |                                                    | 814          | 1593        | No                      |
 
 ### `hero`
@@ -874,6 +888,21 @@ The CSS of 2026-12-03 is the core's rules alone: the theme's own file is no long
 | `body`    | richtext              | Yes      |                                                                |
 | `icon`    | icon (`micelio.icon`) | No       | a name of the icon catalogue, drawn in the block's `iconStyle` |
 
+### `steps`
+
+- **Component:** `shared.steps` (page sections, and article and About blocks)
+- **Category:** `writing`; the palette's search also finds it by "timeline", "procedure", "instructions", "history", "pasos", "procedimiento", "cronología", "línea de tiempo"
+- **Options:**
+  - `variant`: `numbered`, `timeline`; default `numbered`
+  - `iconStyle`: `outline`, `filled`; default `outline`
+- **Cost:** 861 B of CSS and 1920 B of JS, gzip; its icons add 97 B of sprite entries, gzip
+- **Static:** Itself: an `<ol>` numbered by CSS counters, which needs no JavaScript.
+
+| Field     | Type                      | Required | Details    |
+| --------- | ------------------------- | -------- | ---------- |
+| `blockId` | string                    | No       |            |
+| `items`   | `shared.step`, repeatable | Yes      | at least 1 |
+
 ### `reusable`
 
 - **Component:** `section.reusable` (page sections)
@@ -1065,6 +1094,18 @@ Nested in `gallery`.
 | `file`    | media (images)        | Yes      |         |
 | `caption` | text                  | No       |         |
 | `credit`  | `shared.image-credit` | No       |         |
+
+### `shared.step`
+
+Nested in `steps`.
+
+| Field    | Type                  | Required | Details                                                        |
+| -------- | --------------------- | -------- | -------------------------------------------------------------- |
+| `itemId` | string                | No       |                                                                |
+| `title`  | string                | Yes      |                                                                |
+| `text`   | text                  | Yes      |                                                                |
+| `icon`   | icon (`micelio.icon`) | No       | a name of the icon catalogue, drawn in the block's `iconStyle` |
+| `date`   | date                  | No       |                                                                |
 
 ### `shared.table-column`
 

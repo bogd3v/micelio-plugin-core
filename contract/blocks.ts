@@ -19,7 +19,7 @@ export type { Block, BlockCategory, BlockOption, SiteModule } from './block-type
 
 /**
  * The block catalogue, read only: the blocks of ADR-0018, section 6 (`rich-text` left it for `prose`,
- * micelio-cms#445, and `slider` for the `slider` variant of `gallery`, micelio-cms#446), `reusable` of ADR-0022, section 1, `code` (micelio-cms#448), `table` (micelio-cms#449) and `callout` (micelio-cms#464). Every page section may carry a `group` key.
+ * micelio-cms#445, and `slider` for the `slider` variant of `gallery`, micelio-cms#446), `reusable` of ADR-0022, section 1, `code` (micelio-cms#448), `table` (micelio-cms#449), `callout` (micelio-cms#464) and `steps` (micelio-cms#466). Every page section may carry a `group` key.
  */
 export const BLOCKS: readonly Block[] = [
   ...SECTION_BLOCKS,

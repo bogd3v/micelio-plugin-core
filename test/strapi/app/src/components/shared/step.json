@@ -1,0 +1,30 @@
+{
+  "collectionName": "components_shared_step_items",
+  "info": {
+    "displayName": "Step",
+    "icon": "check",
+    "description": "One step: its title and text, and an optional icon and date"
+  },
+  "options": {},
+  "attributes": {
+    "itemId": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string",
+      "required": true
+    },
+    "text": {
+      "type": "text",
+      "required": true
+    },
+    "icon": {
+      "type": "customField",
+      "customField": "plugin::micelio.icon",
+      "required": false
+    },
+    "date": {
+      "type": "date"
+    }
+  }
+}

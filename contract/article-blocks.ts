@@ -2,7 +2,15 @@
 // `shared.*` block goes here, last or where the palette should list it; `contract/blocks.ts` joins them.
 import { z } from 'zod'
 import { presentation, variant } from './block-options'
-import { BLOCK_ID, ITSELF, SPRITE_ENTRY, imageCredit, tableColumn, tableRow } from './block-parts'
+import {
+  BLOCK_ID,
+  ITSELF,
+  SPRITE_ENTRY,
+  imageCredit,
+  step,
+  tableColumn,
+  tableRow,
+} from './block-parts'
 import type { Block } from './block-types'
 import {
   boolean,
@@ -39,7 +47,7 @@ const CODE_LANGUAGES = [
   'markdown',
 ] as const
 
-/** The article blocks, in the catalogue's order; `prose`, `code`, `table`, `callout` are allowed in a page too. */
+/** The article blocks, in the catalogue's order; `prose`, `code`, `table`, `callout`, `steps` are allowed in a page too. */
 export const ARTICLE_BLOCKS: readonly Block[] = [
   {
     id: 'prose',
@@ -201,5 +209,36 @@ export const ARTICLE_BLOCKS: readonly Block[] = [
     // chosen or the default. `docs/blocks.md`, "Callout".
     cost: { css: 1895, js: 610, island: null, icons: SPRITE_ENTRY },
     static: ITSELF,
+  },
+  {
+    // An ordered list of steps, sometimes dated: a procedure (`numbered`) or the history of a
+    // project (`timeline`), one block (micelio-cms#466).
+    id: 'steps',
+    group: 'both',
+    category: 'writing',
+    synonyms: [
+      'timeline',
+      'procedure',
+      'instructions',
+      'history',
+      'pasos',
+      'procedimiento',
+      'cronología',
+      'línea de tiempo',
+    ],
+    schema: part('shared.steps', {
+      blockId: BLOCK_ID,
+      items: component(step, { repeatable: true, required: true, min: 1 }),
+    }),
+    options: {
+      variant: variant('numbered', 'timeline'),
+      ...presentation('steps', 'both', 'iconStyle'),
+    },
+    // Not measured yet (the renderer is the third pull request of micelio-cms#466): the CSS and JS of
+    // `feature-grid` in the row of 2026-12-22 of `docs/performance.md` of `micelio`, whose `numbered`
+    // variant has a counter, and an icon by name, on each item too. The icon of one step.
+    // `docs/blocks.md`, "Steps".
+    cost: { css: 861, js: 1920, island: null, icons: SPRITE_ENTRY },
+    static: 'Itself: an `<ol>` numbered by CSS counters, which needs no JavaScript.',
   },
 ]

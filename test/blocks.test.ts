@@ -48,6 +48,8 @@ const CATALOGUE: [string, string, string[]][] = [
   ['table', 'shared.table', []],
   // micelio-cms#464: a note, a tip or a warning; its variant is stored as `kind`.
   ['callout', 'shared.callout', ['note', 'tip', 'warning', 'danger']],
+  // micelio-cms#466: an ordered list of steps, numbered or as a timeline.
+  ['steps', 'shared.steps', ['numbered', 'timeline']],
   // ADR-0022, section 1: a reference to a reusable block.
   ['reusable', 'section.reusable', []],
 ]
@@ -68,6 +70,7 @@ const PARTS: Record<string, string[]> = {
   'section.stat': ['stats'],
   'section.testimonial': ['testimonials'],
   'shared.slide': ['gallery'],
+  'shared.step': ['steps'],
   'shared.image-credit': ['media', 'gallery'],
 }
 
@@ -134,7 +137,7 @@ const STORED_BEFORE: Record<string, StrapiAttributes> = {
 }
 
 describe('the block catalogue', () => {
-  it('has exactly the 21 blocks of the catalogue (ADR-0018, section 6, less `rich-text` and `slider`, and `reusable` of ADR-0022, `code`, `table` and `callout`), in its order', () => {
+  it('has exactly the 22 blocks of the catalogue (ADR-0018, section 6, less `rich-text` and `slider`, and `reusable` of ADR-0022, `code`, `table`, `callout` and `steps`), in its order', () => {
     expect(BLOCKS.map((block) => [block.id, block.schema.component])).toEqual(
       CATALOGUE.map(([id, component]) => [id, component])
     )
@@ -228,11 +231,11 @@ describe('the block catalogue', () => {
 
   // `section.rich-text` and `shared.slider` are left out with their blocks; they stay components of the
   // host until they are retired.
-  it('accounts for the 44 components of the fixture', () => {
+  it('accounts for the 46 components of the fixture', () => {
     const described = new Set(
       BLOCKS.flatMap((block) => Object.keys(strapiComponents(block).components))
     )
-    expect(Object.keys(components)).toHaveLength(44)
+    expect(Object.keys(components)).toHaveLength(46)
     expect(
       Object.keys(components)
         .filter((uid) => !described.has(uid))
@@ -616,6 +619,8 @@ describe('the cost of a block', () => {
       cta: 2 * 97,
       // Its own, chosen or the default of its kind.
       callout: 97,
+      // Per step.
+      steps: 97,
     })
   })
 
@@ -828,6 +833,52 @@ describe('the callout block', () => {
       // The names that must have a Spanish label.
       expect(DEFAULT_NAMES).toContain(name)
     }
+  })
+})
+
+// micelio-cms#466: an ordered list of steps, sometimes dated: a procedure or a project's history.
+describe('the steps block', () => {
+  const steps = () => blockOf('steps')
+  const accepts = (step: Record<string, unknown>, content: Record<string, unknown> = {}) =>
+    blockContentSchema(steps()).safeParse({
+      variant: 'timeline',
+      items: [{ title: 'Install', text: 'Run it.', ...step }],
+      ...content,
+    }).success
+
+  it('is allowed in both zones and offers numbered and timeline, with iconStyle', () => {
+    expect(steps().group).toBe('both')
+    expect(optionsOf(steps())).toEqual([
+      ['variant', { values: ['numbered', 'timeline'], default: 'numbered' }],
+      ['iconStyle', { values: ['outline', 'filled'], default: 'outline' }],
+    ])
+    expect(iconFieldsOf(steps())).toEqual([
+      { path: 'items[].icon', declaration: { required: false, alone: false } },
+    ])
+  })
+
+  it('asks for at least one step, each with a title and a text', () => {
+    expect(accepts({})).toBe(true)
+    expect(accepts({ icon: null, date: null })).toBe(true)
+    expect(accepts({ title: null })).toBe(false)
+    expect(accepts({ text: null })).toBe(false)
+    expect(accepts({}, { items: [] })).toBe(false)
+    expect(accepts({}, { items: null })).toBe(false)
+  })
+
+  it("takes a step's date as a calendar day, in both variants", () => {
+    for (const variant of ['numbered', 'timeline']) {
+      expect(accepts({ date: '2024-02-29' }, { variant })).toBe(true)
+    }
+    for (const date of ['2023-02-29', '2024-02-29T00:00:00.000Z', '29/02/2024', '', 2024]) {
+      expect(accepts({ date }), String(date)).toBe(false)
+    }
+    const items = nonNull(blockJsonSchema(steps()).properties?.items).items
+    expect(nonNull(items?.properties?.date)).toMatchObject({
+      type: 'string',
+      format: 'date',
+      [STRAPI_KEYWORD]: { type: 'date' },
+    })
   })
 })
 

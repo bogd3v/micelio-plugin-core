@@ -6,7 +6,9 @@ import { ICON_FIELD } from './icons'
 
 /** What JSON Schema does not say about a Strapi attribute: the `x-strapi` keyword of a field. */
 export type StrapiAnnotation =
-  | { type: 'string' | 'text' | 'richtext' | 'integer' | 'boolean' | 'enumeration' | 'json' }
+  | {
+      type: 'string' | 'text' | 'richtext' | 'integer' | 'boolean' | 'enumeration' | 'date' | 'json'
+    }
   | { type: 'media'; multiple: boolean; allowedTypes: readonly MediaType[] }
   | { type: 'relation'; relation: 'oneToOne'; target: string }
   | { type: 'component'; component: string; repeatable: boolean }
@@ -109,6 +111,11 @@ export function boolean(options: Presence & { default?: boolean } = {}): Field {
     z.boolean().meta({ [STRAPI_KEYWORD]: { type: 'boolean' }, ...defaultOf(options.default) }),
     options
   )
+}
+
+/** A calendar day with no time or timezone, `2026-01-31`: Strapi's `date`. */
+export function date(options: Presence = {}): Field {
+  return presence(z.iso.date().meta({ [STRAPI_KEYWORD]: { type: 'date' } }), options)
 }
 
 /**

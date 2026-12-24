@@ -5,7 +5,7 @@
     "derivedFrom": {
       "tag": "v0.4.0",
       "commit": "fea811566909d29e43cfcd1837bd419cdc27e0ad",
-      "change": "the components of that tag with blockId and itemId added as micelio-cms stores them since bogd3v/micelio-cms#477; every other attribute is as at the tag; eyebrow and anchor added to the twelve SectionHead sections as micelio-cms stores them since bogd3v/micelio-cms#485 (merge 6647bf3); consentText, successMessage and placeholder added to section.newsletter as micelio-cms stores them since bogd3v/micelio-cms#506 (merge bee8d40); defaultOpen added to section.faq-item as micelio-cms stores it since bogd3v/micelio-cms#515 (merge 7405cbc); sourceUrl, logo and rating added to section.testimonial as micelio-cms stores them since bogd3v/micelio-cms#516 (merge 17a21f3); section.reusable, the section.group component and the group attribute of the thirteen page sections added as the shape bogd3v/micelio-cms#527 stores (from bogd3v/micelio-plugin-core#201); the variant featured, showExcerpt and sort added to section.post-list as micelio-cms stores them since bogd3v/micelio-cms#528 (merge a80ebd6), and its category and tag relations pointed at plugin::micelio.category and plugin::micelio.tag as micelio-cms 0.5 stores them; icon, iconPosition, external and download added to section.link as micelio-cms stores them since bogd3v/micelio-cms#553 (merge 2c31aab); section.gallery with the variant slider, a required items of shared.slide and images optional, the shape micelio-cms stores after #446's fourth pull request, which retires images; badge and background added to section.hero, and section.hero-badge, as micelio-cms stores them since bogd3v/micelio-cms#578 (merge 54e69dd); link and badges added to section.feature-item, and shared.badge, as micelio-cms stores them since bogd3v/micelio-cms#580 (merge 87d99b8), its icon still the upload micelio-cms stores until #461's fourth pull request; quote, author, role and sourceUrl added to shared.quote as micelio-cms stores them since bogd3v/micelio-cms#632 (merge 890a3c9), next to title and body, which #459's fourth pull request empties and retires and its follow-up deletes; featureItems, prices, currency, priceNote and highlightLabel added to section.plan, and section.plan-feature and section.plan-price, as micelio-cms stores them since bogd3v/micelio-cms#646 (merge 527e3f2), next to features, price and period, which #469's fourth pull request empties and retires and its follow-up deletes; eyebrow and bullets added to section.media-showcase, and section.media-bullet, as micelio-cms stores them since bogd3v/micelio-cms#649 (merge 7336c69); media added to section.cta as micelio-cms stores it since bogd3v/micelio-cms#651 (merge 369da3e); shared.callout added as micelio-cms stores it since bogd3v/micelio-cms#655 (merge 704fa88), without its iconStyle, as every option of the vocabulary"
+      "change": "the components of that tag with blockId and itemId added as micelio-cms stores them since bogd3v/micelio-cms#477; every other attribute is as at the tag; eyebrow and anchor added to the twelve SectionHead sections as micelio-cms stores them since bogd3v/micelio-cms#485 (merge 6647bf3); consentText, successMessage and placeholder added to section.newsletter as micelio-cms stores them since bogd3v/micelio-cms#506 (merge bee8d40); defaultOpen added to section.faq-item as micelio-cms stores it since bogd3v/micelio-cms#515 (merge 7405cbc); sourceUrl, logo and rating added to section.testimonial as micelio-cms stores them since bogd3v/micelio-cms#516 (merge 17a21f3); section.reusable, the section.group component and the group attribute of the thirteen page sections added as the shape bogd3v/micelio-cms#527 stores (from bogd3v/micelio-plugin-core#201); the variant featured, showExcerpt and sort added to section.post-list as micelio-cms stores them since bogd3v/micelio-cms#528 (merge a80ebd6), and its category and tag relations pointed at plugin::micelio.category and plugin::micelio.tag as micelio-cms 0.5 stores them; icon, iconPosition, external and download added to section.link as micelio-cms stores them since bogd3v/micelio-cms#553 (merge 2c31aab); section.gallery with the variant slider, a required items of shared.slide and images optional, the shape micelio-cms stores after #446's fourth pull request, which retires images; badge and background added to section.hero, and section.hero-badge, as micelio-cms stores them since bogd3v/micelio-cms#578 (merge 54e69dd); link and badges added to section.feature-item, and shared.badge, as micelio-cms stores them since bogd3v/micelio-cms#580 (merge 87d99b8), its icon still the upload micelio-cms stores until #461's fourth pull request; quote, author, role and sourceUrl added to shared.quote as micelio-cms stores them since bogd3v/micelio-cms#632 (merge 890a3c9), next to title and body, which #459's fourth pull request empties and retires and its follow-up deletes; featureItems, prices, currency, priceNote and highlightLabel added to section.plan, and section.plan-feature and section.plan-price, as micelio-cms stores them since bogd3v/micelio-cms#646 (merge 527e3f2), next to features, price and period, which #469's fourth pull request empties and retires and its follow-up deletes; eyebrow and bullets added to section.media-showcase, and section.media-bullet, as micelio-cms stores them since bogd3v/micelio-cms#649 (merge 7336c69); media added to section.cta as micelio-cms stores it since bogd3v/micelio-cms#651 (merge 369da3e); shared.callout added as micelio-cms stores it since bogd3v/micelio-cms#655 (merge 704fa88), without its iconStyle, as every option of the vocabulary; shared.steps, without its iconStyle for the same reason, and shared.step added as micelio-cms stores them since bogd3v/micelio-cms#656 (merge 7725581)"
     }
   },
   "components": {
@@ -791,6 +791,47 @@
         },
         "caption": {
           "type": "text"
+        }
+      }
+    },
+    "shared.step": {
+      "collectionName": "components_shared_step_items",
+      "info": {
+        "displayName": "Step",
+        "icon": "check",
+        "description": "One step: its title and text, and an optional icon and date"
+      },
+      "options": {},
+      "attributes": {
+        "itemId": { "type": "string" },
+        "title": { "type": "string", "required": true },
+        "text": { "type": "text", "required": true },
+        "icon": { "type": "customField", "customField": "plugin::micelio.icon", "required": false },
+        "date": { "type": "date" }
+      }
+    },
+    "shared.steps": {
+      "collectionName": "components_shared_steps",
+      "info": {
+        "displayName": "Steps",
+        "icon": "bulletList",
+        "description": "An ordered list of steps, sometimes dated: a procedure or the history of a project"
+      },
+      "options": {},
+      "attributes": {
+        "blockId": { "type": "string" },
+        "variant": {
+          "type": "enumeration",
+          "enum": ["numbered", "timeline"],
+          "default": "numbered",
+          "required": true
+        },
+        "items": {
+          "type": "component",
+          "repeatable": true,
+          "component": "shared.step",
+          "required": true,
+          "min": 1
         }
       }
     },

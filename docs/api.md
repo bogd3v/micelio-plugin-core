@@ -603,7 +603,7 @@ may read; when it may read none, the title is the page's `documentId`. The `used
 
 `GET /micelio/blocks` answers `{ "data": [{ id, group, category, synonyms?, component, schema,
 options, cost, static, module? }] }`:
-one entry per block of the catalogue, in its order. `group` is `section` (a page's), `article` or `both` (`prose`, `gallery`, `code`, `table` and `callout`, allowed in a page and in an article). `options` is keyed by `variant` and the names of the vocabulary; a `variant` stored under another name says it in `storedAs` (`kind` of `callout`). `category` is where the builder's palette lists the block (`structure`, `writing`, `media`, `data`, `conversion` or `people`) and `synonyms` the other words its search matches ([`docs/blocks.md`](blocks.md#categories)). `schema` is the block's JSON Schema, the one
+one entry per block of the catalogue, in its order. `group` is `section` (a page's), `article` or `both` (`prose`, `gallery`, `code`, `table`, `callout` and `steps`, allowed in a page and in an article). `options` is keyed by `variant` and the names of the vocabulary; a `variant` stored under another name says it in `storedAs` (`kind` of `callout`). `category` is where the builder's palette lists the block (`structure`, `writing`, `media`, `data`, `conversion` or `people`) and `synonyms` the other words its search matches ([`docs/blocks.md`](blocks.md#categories)). `schema` is the block's JSON Schema, the one
 under `$defs` in `contract/blocks.schema.json`; [`docs/blocks.md`](blocks.md) describes the fields
 and the reference of every block.
 
