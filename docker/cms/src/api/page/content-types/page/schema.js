@@ -54,6 +54,7 @@ module.exports = withSiteScope(
             'shared.code',
             'shared.table',
             'shared.callout',
+            'shared.steps',
             // An article block with an island of its own, here so the builder shows both kinds.
             'shared.playground',
           ],

@@ -2780,6 +2780,75 @@
       "required": ["body", "kind"],
       "x-strapi": { "type": "component", "component": "shared.callout", "repeatable": false }
     },
+    "steps": {
+      "type": "object",
+      "properties": {
+        "blockId": {
+          "anyOf": [{ "type": "string", "x-strapi": { "type": "string" } }, { "type": "null" }]
+        },
+        "items": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "itemId": {
+                "anyOf": [
+                  { "type": "string", "x-strapi": { "type": "string" } },
+                  { "type": "null" }
+                ]
+              },
+              "title": { "type": "string", "x-strapi": { "type": "string" } },
+              "text": { "type": "string", "x-strapi": { "type": "text" } },
+              "icon": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                    "description": "A name of the icon catalogue (icons.schema.json), drawn in the iconStyle of the block",
+                    "x-strapi": { "type": "customField", "customField": "plugin::micelio.icon" },
+                    "x-micelio-icon": { "required": false, "alone": false }
+                  },
+                  { "type": "null" }
+                ]
+              },
+              "date": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                    "x-strapi": { "type": "date" }
+                  },
+                  { "type": "null" }
+                ]
+              }
+            },
+            "required": ["title", "text"]
+          },
+          "x-strapi": { "type": "component", "component": "shared.step", "repeatable": true }
+        },
+        "variant": {
+          "type": "string",
+          "enum": ["numbered", "timeline"],
+          "x-strapi": { "type": "enumeration" },
+          "default": "numbered"
+        },
+        "iconStyle": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": ["outline", "filled"],
+              "x-strapi": { "type": "enumeration" },
+              "default": "outline"
+            },
+            { "type": "null" }
+          ]
+        }
+      },
+      "required": ["items", "variant"],
+      "x-strapi": { "type": "component", "component": "shared.steps", "repeatable": false }
+    },
     "reusable": {
       "type": "object",
       "properties": {

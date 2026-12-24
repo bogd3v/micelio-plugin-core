@@ -36,7 +36,16 @@ export interface JsonSchema {
 // give it: a member of another shape stops the read instead of reaching a component.
 const strapiAnnotation = z.discriminatedUnion('type', [
   z.object({
-    type: z.enum(['string', 'text', 'richtext', 'integer', 'boolean', 'enumeration', 'json']),
+    type: z.enum([
+      'string',
+      'text',
+      'richtext',
+      'integer',
+      'boolean',
+      'enumeration',
+      'date',
+      'json',
+    ]),
   }),
   z.object({
     type: z.literal('media'),

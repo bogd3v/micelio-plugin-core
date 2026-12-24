@@ -75,8 +75,8 @@ describe('the options vocabulary', () => {
   })
 
   // Through the icon of their links (micelio-cms#462) and of the features (micelio-cms#461); a
-  // callout has its own (micelio-cms#464).
-  it('hero, feature-grid, media-showcase, cta, pricing and callout offer iconStyle, and no other block', () => {
+  // callout and the items of steps have their own (micelio-cms#464, micelio-cms#466).
+  it('hero, feature-grid, media-showcase, cta, pricing, callout and steps offer iconStyle, and no other block', () => {
     expect(BLOCKS.filter((entry) => entry.options.iconStyle).map((entry) => entry.id)).toEqual([
       'hero',
       'feature-grid',
@@ -84,6 +84,7 @@ describe('the options vocabulary', () => {
       'pricing',
       'cta',
       'callout',
+      'steps',
     ])
   })
 

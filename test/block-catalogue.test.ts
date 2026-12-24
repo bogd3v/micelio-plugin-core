@@ -113,7 +113,7 @@ describe('the categories of the block catalogue', () => {
     )
     expect(byCategory).toEqual({
       structure: ['hero', 'feature-grid', 'media-showcase', 'reusable'],
-      writing: ['prose', 'quote', 'code', 'table', 'callout'],
+      writing: ['prose', 'quote', 'code', 'table', 'callout', 'steps'],
       media: ['gallery', 'scene', 'media', 'playground'],
       data: ['stats', 'post-list'],
       conversion: ['logo-cloud', 'pricing', 'faq', 'cta', 'newsletter'],

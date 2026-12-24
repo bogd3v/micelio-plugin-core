@@ -5,6 +5,7 @@ import { z } from 'zod'
 import {
   boolean,
   component,
+  date,
   enumeration,
   iconFields,
   integer,
@@ -52,7 +53,7 @@ export const GROUP = component(
  * icon a block can hold (a link's, the hero badge's, a feature's). The link icons are measured
  * (micelio-cms#462): 95 B each, 95.3 in some builds, under the 97 declared. The hero badge's, the
  * ones of a feature and its badges, the one of a media showcase's bullet, the one of a plan's
- * feature and a callout's are not measured yet.
+ * feature, a callout's and a step's are not measured yet.
  */
 export const SPRITE_ENTRY = 97
 
@@ -214,6 +215,17 @@ export const slide = part('shared.slide', {
   file: media(['images'], { required: true }),
   caption: text(),
   credit: component(imageCredit),
+})
+/**
+ * One step of a `steps` (micelio-cms#466). Its icon is decorative beside the `title`; `date` is
+ * stored in both variants and the frontend renders it only in `timeline`.
+ */
+export const step = part('shared.step', {
+  itemId: ITEM_ID,
+  title: string({ required: true }),
+  text: text({ required: true }),
+  ...iconFields({ required: false }),
+  date: date(),
 })
 // The column and the row of a `table` (micelio-cms#449): a row holds one string per column, in the
 // order of the columns; at save a row with another number of cells is refused (`tableCellsInvalid`).
