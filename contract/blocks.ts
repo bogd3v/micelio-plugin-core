@@ -19,7 +19,7 @@ export type { Block, BlockCategory, BlockOption, SiteModule } from './block-type
 
 /**
  * The block catalogue, read only: the blocks of ADR-0018, section 6 (`rich-text` left it for `prose`,
- * micelio-cms#445, and `slider` for the `slider` variant of `gallery`, micelio-cms#446), `reusable` of ADR-0022, section 1, `code` (micelio-cms#448) and `table` (micelio-cms#449). Every page section may carry a `group` key.
+ * micelio-cms#445, and `slider` for the `slider` variant of `gallery`, micelio-cms#446), `reusable` of ADR-0022, section 1, `code` (micelio-cms#448), `table` (micelio-cms#449) and `callout` (micelio-cms#464). Every page section may carry a `group` key.
  */
 export const BLOCKS: readonly Block[] = [
   ...SECTION_BLOCKS,
@@ -49,12 +49,13 @@ export const BLOCKS: readonly Block[] = [
 
 /**
  * The options of a block as the content API answers them: each one's name with its values and
- * default, `variant` first and then the vocabulary's order.
+ * default, `variant` first (under the name that stores it, `storedAs`) and then the vocabulary's
+ * order.
  */
 export function optionsOf(block: Block): [string, BlockOption][] {
   return (['variant', ...OPTION_NAMES] as const).flatMap((name) => {
     const option = block.options[name]
-    return option ? [[name, option] as [string, BlockOption]] : []
+    return option ? [[option.storedAs ?? name, option] as [string, BlockOption]] : []
   })
 }
 
@@ -67,7 +68,10 @@ export function blockContentSchema(block: Block): z.ZodObject {
       options.map(([name, option]) => [
         name,
         // `variant` is required in Strapi; the vocabulary's options are optional and have a default.
-        enumeration(option.values, { required: name === 'variant', default: option.default }),
+        enumeration(option.values, {
+          required: option === block.options.variant,
+          default: option.default,
+        }),
       ])
     )
   )

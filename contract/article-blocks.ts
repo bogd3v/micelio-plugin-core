@@ -1,13 +1,14 @@
 // The entries of the block catalogue stored in a `shared.*` component (ADR-0018, section 6). A new
 // `shared.*` block goes here, last or where the palette should list it; `contract/blocks.ts` joins them.
 import { z } from 'zod'
-import { presentation } from './block-options'
-import { BLOCK_ID, ITSELF, imageCredit, tableColumn, tableRow } from './block-parts'
+import { presentation, variant } from './block-options'
+import { BLOCK_ID, ITSELF, SPRITE_ENTRY, imageCredit, tableColumn, tableRow } from './block-parts'
 import type { Block } from './block-types'
 import {
   boolean,
   component,
   enumeration,
+  iconFields,
   json,
   media,
   part,
@@ -38,7 +39,7 @@ const CODE_LANGUAGES = [
   'markdown',
 ] as const
 
-/** The article blocks, in the catalogue's order; `prose`, `code`, `table` are allowed in a page too. */
+/** The article blocks, in the catalogue's order; `prose`, `code`, `table`, `callout` are allowed in a page too. */
 export const ARTICLE_BLOCKS: readonly Block[] = [
   {
     id: 'prose',
@@ -168,5 +169,37 @@ export const ARTICLE_BLOCKS: readonly Block[] = [
     static:
       'Itself: a `<table>` with its `<caption>` and `scope` on its header cells, which scrolls ' +
       'inside its own box at phone width and needs no JavaScript.',
+  },
+  {
+    // A note, a tip or a warning that stands out from the text (micelio-cms#464). `kind` is its
+    // variant, stored under that name. At save a heading in `body` is refused
+    // (`calloutHeadingInvalid`).
+    id: 'callout',
+    group: 'both',
+    category: 'writing',
+    synonyms: ['note', 'tip', 'warning', 'danger', 'admonition', 'nota', 'consejo', 'aviso'],
+    schema: part('shared.callout', {
+      blockId: BLOCK_ID,
+      title: string(),
+      body: richtext({ required: true }),
+      ...iconFields({
+        required: false,
+        defaults: {
+          note: 'info-circle',
+          tip: 'bulb',
+          warning: 'alert-triangle',
+          danger: 'alert-octagon',
+        },
+      }),
+    }),
+    options: {
+      variant: { ...variant('note', 'tip', 'warning', 'danger'), storedAs: 'kind' },
+      ...presentation('callout', 'both', 'width', 'iconStyle'),
+    },
+    // Not measured yet (the renderer is the third pull request of micelio-cms#464): the CSS and JS of
+    // `prose`, whose Markdown its `body` is and whose measured CSS holds the callout's. One icon,
+    // chosen or the default. `docs/blocks.md`, "Callout".
+    cost: { css: 1895, js: 610, island: null, icons: SPRITE_ENTRY },
+    static: ITSELF,
   },
 ]

@@ -252,7 +252,7 @@ export function thumbnailOf(blocks: readonly Pick<TemplateBlock, 'block'>[]): Th
 /** The options of a template block, by name, as the cards and the dialog list them. */
 export function optionsSummary(block: TemplateBlock): Record<string, string> {
   const entry = BLOCKS.find((candidate) => candidate.id === block.block)
-  const names = new Set(['variant', ...Object.keys(entry?.options ?? {})])
+  const names = new Set(entry ? optionsOf(entry).map(([name]) => name) : ['variant'])
   return Object.fromEntries(
     Object.entries(block.data).flatMap(([name, value]) =>
       names.has(name) && (typeof value === 'string' || typeof value === 'number')

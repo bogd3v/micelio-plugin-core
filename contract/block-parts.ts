@@ -51,8 +51,8 @@ export const GROUP = component(
  * sprite entry") measures the specimen's: 1 549 bytes for 16 entries, wrapper included. Declared per
  * icon a block can hold (a link's, the hero badge's, a feature's). The link icons are measured
  * (micelio-cms#462): 95 B each, 95.3 in some builds, under the 97 declared. The hero badge's, the
- * ones of a feature and its badges, the one of a media showcase's bullet and the one of a plan's
- * feature are not measured yet.
+ * ones of a feature and its badges, the one of a media showcase's bullet, the one of a plan's
+ * feature and a callout's are not measured yet.
  */
 export const SPRITE_ENTRY = 97
 

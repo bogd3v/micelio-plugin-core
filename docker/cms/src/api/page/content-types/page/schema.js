@@ -53,6 +53,7 @@ module.exports = withSiteScope(
             'shared.rich-text',
             'shared.code',
             'shared.table',
+            'shared.callout',
             // An article block with an island of its own, here so the builder shows both kinds.
             'shared.playground',
           ],

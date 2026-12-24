@@ -62,6 +62,12 @@ export interface IconDeclaration {
    * @defaultValue false
    */
   alone?: boolean
+  /**
+   * The icon the core draws while the field is empty, by value of the block's variant (`callout`, one
+   * per `kind`): names of the catalogue. Never stored: the frontend reads it from here. Absent when an
+   * empty field draws no icon.
+   */
+  defaults?: Readonly<Record<string, string>>
 }
 
 /** The keyword that carries an icon field's {@link IconDeclaration} in the generated JSON Schema. */
@@ -188,7 +194,11 @@ export function icon(declaration: IconDeclaration): Field {
     )
     .meta({
       [STRAPI_KEYWORD]: { type: 'customField', customField: ICON_FIELD },
-      [ICON_KEYWORD]: { required: declaration.required, alone: declaration.alone ?? false },
+      [ICON_KEYWORD]: {
+        required: declaration.required,
+        alone: declaration.alone ?? false,
+        ...(declaration.defaults ? { defaults: declaration.defaults } : {}),
+      },
     })
   return presence(schema, declaration)
 }

@@ -74,14 +74,16 @@ describe('the options vocabulary', () => {
     expect(OPTIONS.treatment.default).toBe('original')
   })
 
-  // Through the icon of their links (micelio-cms#462) and of the features (micelio-cms#461).
-  it('hero, feature-grid, media-showcase, cta and pricing offer iconStyle, and no other block', () => {
+  // Through the icon of their links (micelio-cms#462) and of the features (micelio-cms#461); a
+  // callout has its own (micelio-cms#464).
+  it('hero, feature-grid, media-showcase, cta, pricing and callout offer iconStyle, and no other block', () => {
     expect(BLOCKS.filter((entry) => entry.options.iconStyle).map((entry) => entry.id)).toEqual([
       'hero',
       'feature-grid',
       'media-showcase',
       'pricing',
       'cta',
+      'callout',
     ])
   })
 
@@ -115,7 +117,8 @@ describe('the options of the catalogue', () => {
     '%s exposes only options of the vocabulary, with its default',
     (_, entry) => {
       for (const [name, option] of optionsOf(entry)) {
-        if (name === 'variant') continue
+        // `variant`, or the name that stores it (`kind` of `callout`).
+        if (option === entry.options.variant) continue
         const vocabulary = OPTIONS[name as OptionName]
         expect(vocabulary, `${name} is in the vocabulary`).toBeDefined()
         expect(option.default).toBe(vocabulary.default)
@@ -131,7 +134,7 @@ describe('the options of the catalogue', () => {
   // The artboard's "blocks shown" for each option.
   it.each<[OptionName, string[]]>([
     ['layout', ['hero', 'cta', 'testimonials']],
-    ['width', ['media', 'quote', 'gallery', 'code', 'table']],
+    ['width', ['media', 'quote', 'gallery', 'code', 'table', 'callout']],
     ['columns', ['feature-grid', 'stats', 'pricing', 'logo-cloud', 'testimonials', 'post-list']],
     [
       'density',
@@ -203,6 +206,27 @@ describe('the options of the catalogue', () => {
 })
 
 describe('findBlockOptionViolation', () => {
+  it('checks the kind of a callout as its variant, and refuses a variant on it', () => {
+    const callout = (extra: Record<string, unknown>) => ({
+      __component: 'shared.callout',
+      body: 'Text',
+      ...extra,
+    })
+    for (const extra of [{}, { kind: null }, { kind: 'danger', iconStyle: 'filled' }]) {
+      expect(findBlockOptionViolation([callout(extra)]), JSON.stringify(extra)).toBeNull()
+    }
+    expect(findBlockOptionViolation([callout({ kind: 'info' })])).toEqual({
+      block: 'callout',
+      option: 'kind',
+      value: 'info',
+      allowed: ['note', 'tip', 'warning', 'danger'],
+    })
+    expect(findBlockOptionViolation([callout({ variant: 'note' })])).toMatchObject({
+      option: 'variant',
+      allowed: [],
+    })
+  })
+
   const grid = (extra: Record<string, unknown>) => ({
     __component: 'section.feature-grid',
     ...extra,

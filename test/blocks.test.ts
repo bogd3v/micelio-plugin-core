@@ -15,7 +15,9 @@ import { OPTIONS } from '../contract/options'
 import { strapiComponents, type StrapiAttributes } from '../contract/strapi'
 import { blockJsonSchema, iconFieldsOf, iconIssues, type JsonSchema } from '../contract/strapi'
 import { costBytes } from '../contract/blocks'
+import { resolveIconName } from '../contract/icons'
 import { triggerOf } from '../contract/islands'
+import { DEFAULT_NAMES } from '../packages/icons/labels/core-names'
 import { findMissingAlternatives } from '../server/src/islands/rules'
 import modulesComponent from '../server/src/components/site/modules.json'
 import fixture from './fixtures/micelio-cms-components-with-ids.json'
@@ -44,6 +46,8 @@ const CATALOGUE: [string, string, string[]][] = [
   ['code', 'shared.code', []],
   // micelio-cms#449: a table of data with a caption and header cells.
   ['table', 'shared.table', []],
+  // micelio-cms#464: a note, a tip or a warning; its variant is stored as `kind`.
+  ['callout', 'shared.callout', ['note', 'tip', 'warning', 'danger']],
   // ADR-0022, section 1: a reference to a reusable block.
   ['reusable', 'section.reusable', []],
 ]
@@ -130,7 +134,7 @@ const STORED_BEFORE: Record<string, StrapiAttributes> = {
 }
 
 describe('the block catalogue', () => {
-  it('has exactly the 20 blocks of the catalogue (ADR-0018, section 6, less `rich-text` and `slider`, and `reusable` of ADR-0022, `code` and `table`), in its order', () => {
+  it('has exactly the 21 blocks of the catalogue (ADR-0018, section 6, less `rich-text` and `slider`, and `reusable` of ADR-0022, `code`, `table` and `callout`), in its order', () => {
     expect(BLOCKS.map((block) => [block.id, block.schema.component])).toEqual(
       CATALOGUE.map(([id, component]) => [id, component])
     )
@@ -179,8 +183,8 @@ describe('the block catalogue', () => {
   })
 
   it.each(CATALOGUE)('%s offers the variants of its component in micelio-cms', (id, component) => {
-    const stored = components[component]?.attributes.variant
     const variant = blockOf(id).options.variant
+    const stored = components[component]?.attributes[variant?.storedAs ?? 'variant']
     const before = STORED_BEFORE[component]?.variant
     expect(before?.enum ?? variant?.values).toEqual(stored?.enum)
     expect(variant?.default).toBe(stored?.default)
@@ -224,11 +228,11 @@ describe('the block catalogue', () => {
 
   // `section.rich-text` and `shared.slider` are left out with their blocks; they stay components of the
   // host until they are retired.
-  it('accounts for the 43 components of the fixture', () => {
+  it('accounts for the 44 components of the fixture', () => {
     const described = new Set(
       BLOCKS.flatMap((block) => Object.keys(strapiComponents(block).components))
     )
-    expect(Object.keys(components)).toHaveLength(43)
+    expect(Object.keys(components)).toHaveLength(44)
     expect(
       Object.keys(components)
         .filter((uid) => !described.has(uid))
@@ -610,6 +614,8 @@ describe('the cost of a block', () => {
       // Per plan: its link's and one feature's.
       pricing: 2 * 97,
       cta: 2 * 97,
+      // Its own, chosen or the default of its kind.
+      callout: 97,
     })
   })
 
@@ -780,6 +786,48 @@ describe('the cta block', () => {
       expect(accepts(content), JSON.stringify(content)).toBe(true)
     }
     expect(accepts({ media: [image] })).toBe(false)
+  })
+})
+
+// micelio-cms#464: a note, a tip or a warning that stands out from the text.
+describe('the callout block', () => {
+  const callout = () => blockOf('callout')
+  const accepts = (content: Record<string, unknown>) =>
+    blockContentSchema(callout()).safeParse({ kind: 'note', body: 'Text', ...content }).success
+
+  it('is allowed in both zones and offers kind as its variant, with width and iconStyle', () => {
+    expect(callout().group).toBe('both')
+    expect(optionsOf(callout())).toEqual([
+      ['kind', { values: ['note', 'tip', 'warning', 'danger'], default: 'note', storedAs: 'kind' }],
+      ['width', { values: ['prose', 'wide', 'full'], default: 'prose' }],
+      ['iconStyle', { values: ['outline', 'filled'], default: 'outline' }],
+    ])
+    const { properties, required } = blockJsonSchema(callout())
+    expect(Object.keys(properties ?? {})).not.toContain('variant')
+    expect(required?.toSorted()).toEqual(['body', 'kind'])
+  })
+
+  it('takes an optional title and icon, and requires its kind and body', () => {
+    for (const content of [{}, { title: null, icon: null }, { title: 'Mind', icon: 'map-pin' }]) {
+      expect(accepts(content), JSON.stringify(content)).toBe(true)
+    }
+    for (const content of [{ kind: 'info' }, { kind: null }, { body: null }]) {
+      expect(accepts(content), JSON.stringify(content)).toBe(false)
+    }
+  })
+
+  it('declares a core default icon for each kind, a name of the catalogue', () => {
+    const [field, ...others] = iconFieldsOf(callout())
+    expect(others).toEqual([])
+    expect(field?.path).toBe('icon')
+    expect(field?.declaration).toMatchObject({ required: false, alone: false })
+    const defaults = field?.declaration.defaults ?? {}
+    expect(Object.keys(defaults)).toEqual(callout().options.variant?.values)
+    for (const name of Object.values(defaults)) {
+      expect(resolveIconName(name), name).toBe(name)
+      // The names that must have a Spanish label.
+      expect(DEFAULT_NAMES).toContain(name)
+    }
   })
 })
 

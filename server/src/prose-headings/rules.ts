@@ -57,8 +57,9 @@ const PARAGRAPH = /^ {0,3}[^\s#>*+\-=_`~|\d<]/
  * The headings of a Markdown body, in order, with the ones inside a fenced code block left out.
  *
  * @param markdown - The body as stored.
+ * @param paragraph - What a line over `===` or `---` must match to be the text of a setext heading.
  */
-export function headingsOf(markdown: string): Heading[] {
+export function headingsOf(markdown: string, paragraph: RegExp = PARAGRAPH): Heading[] {
   const headings: Heading[] = []
   const lines = markdown.split(/\r\n|\r|\n/)
   let fence: { char: string; size: number } | null = null
@@ -81,7 +82,7 @@ export function headingsOf(markdown: string): Heading[] {
     }
     const previous = lines[index - 1] ?? ''
     const level = SETEXT_H1.test(line) ? 1 : SETEXT_H2.test(line) ? 2 : 0
-    if (level && PARAGRAPH.test(previous) && !ATX.test(previous)) {
+    if (level && paragraph.test(previous) && !ATX.test(previous)) {
       headings.push({ level, text: previous.trim(), line: index })
     }
   }

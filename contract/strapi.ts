@@ -6,6 +6,9 @@ import { blockContentSchema, type Block } from './blocks'
 import { ICON_KEYWORD, STRAPI_KEYWORD, type IconDeclaration, type StrapiAnnotation } from './fields'
 import { ICON_FIELD } from './icons'
 
+/** An icon's declaration as the generated schema holds it: `defaults` only where the block has one. */
+type DeclaredIcon = Required<Omit<IconDeclaration, 'defaults'>> & Pick<IconDeclaration, 'defaults'>
+
 /** The part of JSON Schema the field builders produce. */
 export interface JsonSchema {
   type?: string
@@ -26,7 +29,7 @@ export interface JsonSchema {
   minItems?: number
   maxItems?: number
   [STRAPI_KEYWORD]?: StrapiAnnotation
-  [ICON_KEYWORD]?: Required<IconDeclaration>
+  [ICON_KEYWORD]?: DeclaredIcon
 }
 
 // What `z.toJSONSchema` writes of a block, read back with the members the builders of `fields.ts`
@@ -63,7 +66,13 @@ const jsonSchema: z.ZodType<JsonSchema> = z.lazy(() =>
     minItems: z.number().exactOptional(),
     maxItems: z.number().exactOptional(),
     [STRAPI_KEYWORD]: strapiAnnotation.exactOptional(),
-    [ICON_KEYWORD]: z.object({ required: z.boolean(), alone: z.boolean() }).exactOptional(),
+    [ICON_KEYWORD]: z
+      .object({
+        required: z.boolean(),
+        alone: z.boolean(),
+        defaults: z.record(z.string(), z.string()).exactOptional(),
+      })
+      .exactOptional(),
   })
 )
 
@@ -114,7 +123,7 @@ export function strapiComponents(block: Block): StrapiComponents {
 export interface IconField {
   /** From the block's root, a part's fields included: `items[].icon`. */
   path: string
-  declaration: Required<IconDeclaration>
+  declaration: DeclaredIcon
 }
 
 /** The icon fields of a block (ADR-0021, section 1), in the order of its schema. */

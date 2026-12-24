@@ -1,4 +1,4 @@
-import { BLOCKS } from '../../../contract/blocks'
+import { BLOCKS, optionsOf } from '../../../contract/blocks'
 import { TEMPLATE_FIXED_ATTRIBUTE } from '../constants/page-settings'
 import type {
   FixedMark,
@@ -43,9 +43,10 @@ const scalar = (value: unknown): string | undefined =>
     ? String(value)
     : undefined
 
-/** The names of the options of a block: `variant` and those its catalogue entry exposes. */
+/** The names a block's options are stored under, those its catalogue entry exposes. */
 function optionNamesOf(block: string): string[] {
-  return ['variant', ...Object.keys(BLOCKS.find((entry) => entry.id === block)?.options ?? {})]
+  const entry = BLOCKS.find((candidate) => candidate.id === block)
+  return entry ? optionsOf(entry).map(([name]) => name) : []
 }
 
 /**
