@@ -53,7 +53,7 @@ export interface ThemeRoutes {
   /** The theme the stub renders now, after switching to the site's pin. */
   active: () => Promise<ThemeIdentity>
   /** Whether a store of the stub holds that version of a theme, as `/_preview` decides `themeNotInstalled`. */
-  isInstalled: (theme: { id: string; version: string }) => boolean
+  isInstalled: (theme: { id: string; version: string }) => Promise<boolean>
 }
 
 /** A stub frontend that answers the theme routes alone. */
@@ -329,8 +329,8 @@ export function themeRoutes(behaviour: ThemeBehaviour = newThemeBehaviour()): Th
   return {
     behaviour,
     active: settle,
-    isInstalled: ({ id, version }) =>
-      behaviour.catalogue.installed.some((theme) => theme.id === id && theme.version === version),
+    isInstalled: async ({ id, version }) =>
+      (await catalogue()).installed.some((theme) => theme.id === id && theme.version === version),
     answer: async (request, response) => {
       const { pathname: path, searchParams } = new URL(request.url ?? '/', 'http://stub')
       const isContents = path === '/api/theme/contents'

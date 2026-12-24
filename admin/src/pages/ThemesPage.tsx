@@ -1,6 +1,6 @@
 import { Box, Button, Flex, Tabs, Typography, VisuallyHidden } from '@strapi/design-system'
 import { Layouts, Page } from '@strapi/strapi/admin'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import styled from 'styled-components'
 
@@ -10,13 +10,14 @@ import { Notice } from '../components/Notice'
 import { ThemeCard } from '../components/ThemeCard'
 import { ThemeChangeNotice } from '../components/ThemeChangeNotice'
 import { useThemeList, type ThemeListChange } from '../hooks/useThemeList'
-import { useThemeChange, type ThemeChange } from '../hooks/useThemeChange'
+import { isChanging, useThemeChange, type ThemeChange } from '../hooks/useThemeChange'
 import { useListPolling, useThemes } from '../hooks/useThemes'
 import { useMessages } from '../messages'
 import { THEMES_MANAGE_PERMISSION } from '../permissions'
 import { PLUGIN_ID } from '../pluginId'
 import {
   isActive,
+  isBuiltIn,
   isPending,
   listedBadge,
   needsRebuild,
@@ -86,9 +87,9 @@ const TAB_KINDS: ThemeCardKind[] = ['installed', 'registry', 'update']
 /**
  * The Themes page (issues #59 and #288): for one site, the themes its frontend holds, those of the
  * registry and the updates, in three tabs, each card with its admission report; the way to the theme
- * preview, where a theme is activated, and to the Customize page; revert. The registry tab also shows
- * the site's installed list: its counter and, on each theme of it, how far the frontend is (issue #419),
- * and adds a theme to it or removes one (issue #292).
+ * preview and to the Customize page; revert. The registry tab also shows the site's installed list: its
+ * counter and, on each theme of it, how far the frontend is (issue #419). It adds a theme to the list or
+ * removes one (issue #292), and activates a theme, installed first when it is not (issue #420).
  *
  * @remarks
  * Everything comes from `GET /micelio/themes`, which reads the frontend on the server: the admin
@@ -112,7 +113,11 @@ function ThemesContent() {
   const chosen = searchParams.get('site')
   const { state, reload, refresh, poll, reread, isUnread, reads } = useThemes(chosen)
   const data = state.kind === 'ready' ? state.data : undefined
-  const { change, revert } = useThemeChange(data?.site.slug ?? chosen ?? '', data?.status, refresh)
+  const { change, activate, installAndActivate, revert } = useThemeChange(
+    data?.site.slug ?? chosen ?? '',
+    { asked: chosen, data, reads, refresh, poll }
+  )
+  const noticeId = useId()
   const list = useThemeList(data?.site.slug ?? chosen ?? '', reread)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const all = themeCards(data?.catalogue ?? null, data?.status ?? null)
@@ -129,7 +134,8 @@ function ThemesContent() {
     cards.registry.some(({ listed }) => listed && isPending(listed.state)),
     reads,
     poll,
-    change.kind === 'waiting'
+    // `useThemeChange` reads the answer itself while it waits.
+    change.kind === 'waiting' || change.kind === 'installing'
   )
 
   if (state.kind === 'loading') {
@@ -157,7 +163,7 @@ function ThemesContent() {
   }
 
   const { site, status, catalogue } = data
-  const isBusy = change.kind === 'sending' || change.kind === 'waiting'
+  const changeNoticeId = isChanging(change) ? noticeId : undefined
   const isRegistryUnread = catalogue !== null && catalogue.registry === null
   const linksOf = (card: ThemeCardModel) => ({
     preview: `/plugins/${PLUGIN_ID}/themes/preview?${new URLSearchParams({
@@ -170,6 +176,10 @@ function ThemesContent() {
   // The pressed button was disabled while the change was sent, and its card may be drawn again or
   // go: the focus moves to the heading above the cards, whatever the server answered.
   const focusHeading = () => headingRef.current?.focus()
+  // An answer that arrives with another site on the page moves nothing there.
+  const changeTo = async (sent: Promise<boolean>) => {
+    if (await sent) focusHeading()
+  }
   const listOf = (card: ThemeCardModel) => {
     const actions = themeActions(card, data)
     return {
@@ -177,10 +187,19 @@ function ThemesContent() {
       isSending: list.change.kind === 'sending' && list.change.theme === themeLabel(card.theme),
       // One change at a time: a second one would replace what the first shows.
       isBusy: list.change.kind === 'sending',
+      listCount: data.installed.length,
+      changeNoticeId,
+      isAwaited:
+        change.kind === 'installing' && themeLabel(change.theme) === themeLabel(card.theme),
       offersPreview: offersPreview(card, catalogue, status),
       saysInstallToPreview: saysInstallToPreview(card, actions, catalogue),
       onInstall: () => void list.add(card.theme).then(focusHeading),
       onRemove: () => void list.remove(card.theme).then(focusHeading),
+      onActivate: () =>
+        void changeTo(
+          isBuiltIn(card.theme, catalogue) ? activate(card.theme) : installAndActivate(card.theme)
+        ),
+      onInstallAndActivate: () => void changeTo(installAndActivate(card.theme)),
     }
   }
   const tabTitle: Record<ThemeCardKind, string> = {
@@ -235,7 +254,7 @@ function ThemesContent() {
             change={change}
             listChange={list.change}
             isUnread={isUnread}
-            isBusy={isBusy}
+            noticeId={noticeId}
             onRevert={() => void revert()}
             onRetry={reload}
           />
@@ -346,7 +365,7 @@ function Notices(props: {
   change: ThemeChange
   listChange: ThemeListChange
   isUnread: boolean
-  isBusy: boolean
+  noticeId: string
   onRevert: () => void
   onRetry: () => void
 }) {
@@ -393,13 +412,26 @@ function Notices(props: {
         />
       ) : null}
       {props.isUnread ? <Notice role="alert" text={t('themes.list.change.unread')} /> : null}
-      <ThemeChangeNotice change={props.change} origin={site.origin} />
-      <RevertBar data={props.data} isBusy={props.isBusy} onRevert={props.onRevert} />
+      <ThemeChangeNotice
+        change={props.change}
+        origin={site.origin}
+        site={site.name}
+        id={props.noticeId}
+      />
+      <RevertBar
+        data={props.data}
+        changeNoticeId={isChanging(props.change) ? props.noticeId : undefined}
+        onRevert={props.onRevert}
+      />
     </Box>
   )
 }
 
-function RevertBar(props: { data: ThemesAnswer; isBusy: boolean; onRevert: () => void }) {
+function RevertBar(props: {
+  data: ThemesAnswer
+  changeNoticeId: string | undefined
+  onRevert: () => void
+}) {
   const { t } = useMessages()
   const { revert, site } = props.data
   if (!revert) return null
@@ -410,7 +442,13 @@ function RevertBar(props: { data: ThemesAnswer; isBusy: boolean; onRevert: () =>
       <Flex gap={3} alignItems="center" wrap="wrap">
         <Typography>{t('themes.revert.text', { theme: name, site: site.name })}</Typography>
         {revert.isInstalled ? (
-          <Button variant="secondary" size="S" disabled={props.isBusy} onClick={props.onRevert}>
+          <Button
+            variant="secondary"
+            size="S"
+            aria-describedby={props.changeNoticeId}
+            disabled={props.changeNoticeId !== undefined}
+            onClick={props.onRevert}
+          >
             {t('themes.revert', { theme: name })}
           </Button>
         ) : (

@@ -815,7 +815,10 @@ describe('the Themes page in the admin', () => {
       ).resolves.toBe(1)
       // A code theme the image was not built with has neither Install nor Preview.
       await expect(namesOf(mosaico)).resolves.toEqual([])
-      await expect(namesOf(card(page, 'starter'))).resolves.toEqual(['Install starter 1.3.0'])
+      await expect(namesOf(card(page, 'starter'))).resolves.toEqual([
+        'Install starter 1.3.0',
+        'Install and activate starter 1.3.0',
+      ])
       const data = card(page, 'sendero')
       await expect(chipsOf(data)).resolves.toEqual([
         'Admitted · AA · budgets pass',
@@ -829,7 +832,10 @@ describe('the Themes page in the admin', () => {
       sendero.runs = true
       await page.reload()
       await page.getByRole('tab', { name: 'Available in the registry (3)' }).click()
-      await expect(namesOf(data)).resolves.toEqual(['Install sendero 2.1.0'])
+      await expect(namesOf(data)).resolves.toEqual([
+        'Install sendero 2.1.0',
+        'Install and activate sendero 2.1.0',
+      ])
       await expect(data.locator('p').allTextContents()).resolves.toEqual([
         'Install it to preview it on your pages.',
       ])

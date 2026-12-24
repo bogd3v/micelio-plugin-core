@@ -7,6 +7,7 @@ import type {
 } from '../server/src/types/themes'
 import {
   offersPreview,
+  previewActivation,
   saysInstallToPreview,
   themeActions,
   themeCards,
@@ -161,7 +162,105 @@ describe('the buttons of a registry card', () => {
     expect(themeActions(installed[0]!, answerOf())).toEqual({
       install: { kind: 'absent' },
       remove: { kind: 'absent' },
+      activate: { kind: 'absent' },
+      installAndActivate: { kind: 'absent' },
     })
+  })
+
+  it('says for each case whether Activate and Install and activate are offered, and why not', () => {
+    const read = (answer: Answer, id = 'sendero', version = '2.1.0') => {
+      const { activate, installAndActivate } = themeActions(cardOf(answer, id, version), answer)
+      return [activate, installAndActivate].map((action) =>
+        action.kind === 'disabled' ? action.reason : action.kind === 'offered' ? '+' : '-'
+      )
+    }
+    const pin = pinOf('sendero', '2.1.0')
+    const down = { status: null }
+
+    // Not on the list: Install's own answer, and the frontend must answer too.
+    expect(read(answerOf())).toEqual(['-', '+'])
+    expect(read(answerOf(down))).toEqual(['-', 'noStatus'])
+    expect(read(answerOf({ installed: others(8) }))).toEqual(['-', 'full'])
+    expect(read(answerOf({ ...down, installed: others(8) }))).toEqual(['-', 'full'])
+    expect(read(answerOf({ status: registry(false, []) }))).toEqual(['-', 'off'])
+    expect(read(answerOf({ status: registry(true, ['verified']) }))).toEqual(['-', 'tier'])
+    expect(read(answerOf(), 'mosaico', '0.9.0')).toEqual(['-', '-'])
+    expect(read(answerOf({ catalogue: withSendero({ runs: false }) }))).toEqual(['-', '-'])
+    expect(read(answerOf({ catalogue: withSendero({ status: 'yanked' }) }))).toEqual(['-', '-'])
+    // A store holds it and the list lacks it: it joins the list, unless the site uses it already.
+    const held = { catalogue: holding('deployment') }
+    expect(read(answerOf(held))).toEqual(['-', '+'])
+    expect(read(answerOf({ ...held, pin }))).toEqual(['-', '-'])
+    expect(buttonsOf(answerOf({ ...held, pin }))).toEqual(['+', '-'])
+
+    // On the list: only an installed one, or one whose frontend does not answer.
+    const listed = { installed: [entry('sendero')] }
+    expect(read(answerOf(listed))).toEqual(['+', '-'])
+    expect(read(answerOf({ ...listed, revert: { pin, isInstalled: true } }))).toEqual(['+', '-'])
+    expect(read(answerOf({ ...listed, pin }))).toEqual(['-', '-'])
+    const unknown = { installed: [entry('sendero', 'unknown')] }
+    expect(read(answerOf({ ...unknown, ...down }))).toEqual(['noStatus', '-'])
+    expect(read(answerOf({ ...unknown, ...down, pin }))).toEqual(['-', '-'])
+    expect(read(answerOf(unknown))).toEqual(['-', '-'])
+    const older = { ...status }
+    delete older.pins
+    expect(read(answerOf({ ...unknown, status: older }))).toEqual(['-', '-'])
+    expect(read(answerOf({ installed: [entry('sendero', 'installing')] }))).toEqual(['-', '-'])
+    expect(read(answerOf({ installed: [entry('sendero', 'failed')] }))).toEqual(['-', '-'])
+    const retrying = { ...entry('sendero', 'failed'), retryable: true }
+    expect(read(answerOf({ installed: [retrying] }))).toEqual(['-', '-'])
+
+    // Built into the image: by the pin's id, or with no pin by what the site renders.
+    const image = { catalogue: holding('built-in') }
+    expect(read(answerOf(image))).toEqual(['+', '-'])
+    expect(read(answerOf({ ...image, ...down }))).toEqual(['noStatus', '-'])
+    const idAlone = { themeId: 'sendero', themeVersion: null, themeDigest: null }
+    expect(read(answerOf({ ...image, pin: idAlone }))).toEqual(['-', '-'])
+    // An id alone names the version of the image, not a newer one of the registry.
+    const starter = { themeId: 'starter', themeVersion: null, themeDigest: null }
+    expect(read(answerOf({ pin: starter }), 'starter', '1.3.0')).toEqual(['-', '+'])
+    const rendered = { ...status, active: { ...status.active, id: 'sendero', version: '2.1.0' } }
+    expect(read(answerOf({ ...image, status: rendered }))).toEqual(['-', '-'])
+    expect(read(answerOf({ ...image, ...listed }))).toEqual(['+', '-'])
+    expect(read(answerOf({ ...image, ...listed, pin: idAlone }))).toEqual(['-', '-'])
+  })
+
+  it('says for each candidate of the preview which route activates it, and why it cannot', () => {
+    const theme = { id: 'sendero', version: '2.1.0' }
+    const read = (answer: Answer, candidate: { id: string; version?: string } = theme) =>
+      previewActivation(candidate, answer)
+    const asked = { route: 'install', isInstall: true, isListed: false, reason: null }
+    const plain = { route: 'activate', isInstall: false, isListed: false, reason: null }
+    const down = { status: null }
+
+    expect(read(answerOf())).toEqual(asked)
+    expect(read(answerOf(down))).toEqual({ ...asked, reason: 'noStatus' })
+    expect(read(answerOf({ installed: others(8) }))).toEqual({ ...asked, reason: 'full' })
+    expect(read(answerOf({ status: registry(false, []) }))).toEqual({ ...asked, reason: 'off' })
+    expect(read(answerOf({ status: registry(true, []) }))).toEqual({ ...asked, reason: 'tier' })
+
+    // Held by a store, on the list or not: no dialog, and it is always on the list after.
+    expect(read(answerOf({ catalogue: holding('deployment') }))).toEqual({
+      ...asked,
+      isInstall: false,
+    })
+    // On the list already: neither the count nor the tier matters.
+    for (const state of ['unknown', 'installing', 'failed'] as const) {
+      const installed = [entry('sendero', state), ...others(7)]
+      expect(read(answerOf({ installed }))).toEqual({ ...asked, isListed: true })
+    }
+    expect(read(answerOf({ installed: [entry('sendero')] }))).toEqual({
+      ...asked,
+      isInstall: false,
+      isListed: true,
+    })
+
+    // Built in by the catalogue or by the status, and a theme nothing names.
+    expect(read(answerOf({ catalogue: holding('built-in') }))).toEqual(plain)
+    const builtIn = [{ id: 'sendero', version: '2.1.0', code: false }]
+    expect(read(answerOf({ status: { ...status, available: { builtIn } } }))).toEqual(plain)
+    expect(read(answerOf(), { id: 'nada', version: '1.0.0' })).toEqual(plain)
+    expect(read(answerOf(down), { id: 'nada' })).toEqual({ ...plain, reason: 'noStatus' })
   })
 
   it('offers the preview of a registry theme only when a store holds it', () => {

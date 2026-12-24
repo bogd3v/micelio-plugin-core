@@ -312,7 +312,7 @@ export async function startPreviewSite(): Promise<PreviewSite> {
         }
       }
       const theme = data.overrides?.theme
-      if (theme && !site.themes.isInstalled(theme)) {
+      if (theme && !(await site.themes.isInstalled(theme))) {
         response
           .writeHead(409, { 'Content-Type': 'application/problem+json' })
           .end(JSON.stringify({ status: 409, code: 'themeNotInstalled', title: 'Conflict' }))

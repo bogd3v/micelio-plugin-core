@@ -87,10 +87,29 @@ type InstallReason = 'off' | 'tier' | 'full'
 /** Why Remove is disabled: the site's active theme, the one a revert goes back to, or a theme of the image. */
 type RemoveReason = 'active' | 'previous' | 'builtIn'
 
-/** The buttons of a registry card that change the site's installed list. */
+/** Why a button that activates is disabled: the frontend gives no status, so the server would refuse it. */
+type ActivateReason = 'noStatus'
+
+/** The buttons of a registry card that change the site's installed list or its theme. */
 export interface ThemeActions {
   install: ThemeAction<InstallReason>
   remove: ThemeAction<RemoveReason>
+  /** Activate, on a theme the frontend holds. */
+  activate: ThemeAction<ActivateReason>
+  /** Install and activate, on a theme that can join the list. */
+  installAndActivate: ThemeAction<InstallReason | ActivateReason>
+}
+
+/** What the button of the theme preview does with the candidate. */
+export interface PreviewActivation {
+  /** The route it calls: `install` puts the theme on the site's list, which a built-in theme does not need. */
+  route: 'activate' | 'install'
+  /** Whether the theme is not installed yet, so the button says Install and activate and asks in a dialog. */
+  isInstall: boolean
+  /** Whether the site's list has the theme already. */
+  isListed: boolean
+  /** Why the button is disabled; `null` when it is not. */
+  reason: InstallReason | ActivateReason | null
 }
 
 /** What a semver change from one version to another is. */
@@ -393,51 +412,151 @@ export function reportOf(
   return digest ? catalogue?.reports.find((report) => report.digest === digest) : undefined
 }
 
+/** What the buttons of a theme are decided from: these fields of the answer of `GET /micelio/themes`. */
+type ActionsAnswer = Pick<ThemesAnswer, 'installed' | 'pin' | 'revert' | 'status' | 'catalogue'>
+
 /**
- * The Install and Remove of a registry card (issue #292), from the answer of `GET /micelio/themes`;
- * both absent on a card of another tab.
+ * The buttons of a registry card (issues #292 and #420), from the answer of `GET /micelio/themes`; all
+ * absent on a card of another tab.
  *
  * @remarks
  * A theme of the list is decided by the list, built into the image or not: it has no action while it
  * installs, and its Remove is disabled for the site's active theme and the one a revert goes back to,
- * as the server refuses them. A frontend that does not say what it installs installs every tier.
+ * as the server refuses them. A frontend that does not say what it installs installs every tier. The
+ * active theme, the one the site's pin names, has neither Activate nor Install and activate.
  */
-export function themeActions(
-  card: ThemeCardModel,
-  answer: Pick<ThemesAnswer, 'installed' | 'pin' | 'revert' | 'status' | 'catalogue'>
-): ThemeActions {
+export function themeActions(card: ThemeCardModel, answer: ActionsAnswer): ThemeActions {
   const absent = { kind: 'absent' } as const
-  const none: ThemeActions = { install: absent, remove: absent }
-  if (card.kind !== 'registry') return none
-  const { id, version = '' } = card.theme
-  const removal = (remove: ThemeActions['remove']): ThemeActions => ({ install: absent, remove })
-  const install = (reason: InstallReason): ThemeActions => ({
-    install: { kind: 'disabled', reason },
+  const none: ThemeActions = {
+    install: absent,
     remove: absent,
-  })
+    activate: absent,
+    installAndActivate: absent,
+  }
+  if (card.kind !== 'registry') return none
+  const { status, catalogue } = answer
+  const { id, version = '' } = card.theme
+  const isInImage = isBuiltIn(card.theme, catalogue)
+  const activate: ThemeActions['activate'] = status
+    ? { kind: 'offered' }
+    : { kind: 'disabled', reason: 'noStatus' }
 
   if (card.listed) {
-    if (card.listed.state === 'installing') return none
-    const pin = { themeId: id, themeVersion: version, themeDigest: card.listed.digest }
-    if (isSamePin(pin, answer.pin)) return removal({ kind: 'disabled', reason: 'active' })
+    const { state, digest } = card.listed
+    if (state === 'installing') return none
+    const pin = { themeId: id, themeVersion: version, themeDigest: digest }
+    const isPinned = isSamePin(pin, answer.pin)
+    const isHeld = isInImage || state === 'installed' || state === 'noAnswer'
+    const isCurrent = isPinned || (isInImage && isPinnedTheme(card.theme, answer))
+    const actions = { ...none, activate: isHeld && !isCurrent ? activate : absent }
+    if (isPinned) return { ...actions, remove: { kind: 'disabled', reason: 'active' } }
     if (answer.revert && isSamePin(pin, answer.revert.pin)) {
-      return removal({ kind: 'disabled', reason: 'previous' })
+      return { ...actions, remove: { kind: 'disabled', reason: 'previous' } }
     }
-    return removal({ kind: 'offered' })
+    return { ...actions, remove: { kind: 'offered' } }
   }
-  const isBuiltIn = answer.catalogue?.installed.some(
-    (theme) => theme.store === 'built-in' && theme.id === id && theme.version === version
-  )
-  if (isBuiltIn) return removal({ kind: 'disabled', reason: 'builtIn' })
-  const published = answer.catalogue?.registry
-    ?.find((theme) => theme.id === id)
-    ?.versions.find((each) => each.version === version)
+  const isCurrent = isPinnedTheme(card.theme, answer)
+  if (isInImage) {
+    return {
+      ...none,
+      remove: { kind: 'disabled', reason: 'builtIn' },
+      activate: isCurrent ? absent : activate,
+    }
+  }
+  const published = registryVersion(card.theme, catalogue)
   if (card.code || !card.runs || published?.status !== 'published') return none
+  const reason = installRefusal(published.tier, answer)
+  const install: ThemeActions['install'] = reason
+    ? { kind: 'disabled', reason }
+    : { kind: 'offered' }
+  if (isCurrent) return { ...none, install }
+  return { ...none, install, installAndActivate: reason ? install : activate }
+}
+
+/**
+ * What activating `theme` from its preview does, and why it cannot (issue #420). It does not say that a
+ * code theme needs a rebuild ({@link needsRebuild}) nor that the theme is active ({@link isActive}).
+ *
+ * @remarks
+ * A theme of the image goes through `activate`, and so does one that no catalogue and no list names,
+ * which the server refuses. Any other joins the site's list, so its button is disabled where Install
+ * would be.
+ */
+export function previewActivation(theme: ThemeRef, answer: ActionsAnswer): PreviewActivation {
+  const { status, catalogue } = answer
+  const noStatus = status ? null : 'noStatus'
+  const isInImage =
+    isBuiltIn(theme, catalogue) ||
+    status?.available.builtIn.some(
+      ({ id, version }) =>
+        id === theme.id && (!version || !theme.version || version === theme.version)
+    )
+  const held = isInstalled(theme, catalogue)
+  const published = registryVersion(theme, catalogue)
+  const listed = answer.installed.find(
+    ({ pin }) => pin.themeId === theme.id && pin.themeVersion === theme.version
+  )
+  if (isInImage || !theme.version || !(held || published || listed)) {
+    return { route: 'activate', isInstall: false, isListed: false, reason: noStatus }
+  }
+  return {
+    route: 'install',
+    isInstall: !held && listed?.state !== 'installed',
+    isListed: listed !== undefined,
+    reason: (listed ? null : installRefusal(published?.tier, answer)) ?? noStatus,
+  }
+}
+
+/** Why a theme of `tier` cannot join the site's list now; `null` when it can. */
+function installRefusal(tier: string | undefined, answer: ActionsAnswer): InstallReason | null {
   const installs = answer.status?.available.registry
-  if (installs && !installs.install) return install('off')
-  if (installs && !installs.tiers.includes(published.tier)) return install('tier')
-  if (answer.installed.length >= MAX_INSTALLED_THEMES) return install('full')
-  return { install: { kind: 'offered' }, remove: absent }
+  if (installs && !installs.install) return 'off'
+  if (installs && tier !== undefined && !installs.tiers.includes(tier)) return 'tier'
+  return answer.installed.length >= MAX_INSTALLED_THEMES ? 'full' : null
+}
+
+/** Whether the frontend's image was built with that version, as its catalogue says: such a theme goes through `activate`. */
+export function isBuiltIn(theme: ThemeRef, catalogue: FrontendThemeCatalogue | null): boolean {
+  return (
+    catalogue?.installed.some(
+      ({ id, version, store }) =>
+        store === 'built-in' && id === theme.id && version === theme.version
+    ) ?? false
+  )
+}
+
+/**
+ * Whether the site's pin names the theme, or it is the instance's default the site renders with no pin.
+ * An id alone names the version of the image, not another one of the registry.
+ */
+function isPinnedTheme(theme: ThemeRef, { pin, status, catalogue }: ActionsAnswer): boolean {
+  if (!pin.themeId) return isActive(theme, status)
+  if (pin.themeId !== theme.id) return false
+  return pin.themeVersion ? pin.themeVersion === theme.version : isBuiltIn(theme, catalogue)
+}
+
+function registryVersion(theme: ThemeRef, catalogue: FrontendThemeCatalogue | null) {
+  return catalogue?.registry
+    ?.find(({ id }) => id === theme.id)
+    ?.versions.find(({ version }) => version === theme.version)
+}
+
+/**
+ * What a read of the site's installed list says of a theme the page waits for, by its whole pin:
+ * `missing` when the list no longer has it, `waiting` while it installs or its state is unknown.
+ */
+export function installOutcome(
+  pin: ThemePin,
+  installed: InstalledTheme[]
+):
+  | { kind: 'waiting' | 'installed' | 'missing' }
+  | { kind: 'failed'; reason: string | null; retryable: boolean } {
+  const entry = installed.find((each) => isSamePin(each.pin, pin))
+  if (!entry) return { kind: 'missing' }
+  if (entry.state === 'failed') {
+    return { kind: 'failed', reason: entry.reason, retryable: entry.retryable }
+  }
+  return { kind: entry.state === 'installed' ? 'installed' : 'waiting' }
 }
 
 /**
