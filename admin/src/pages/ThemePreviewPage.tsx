@@ -3,10 +3,12 @@ import { Page } from '@strapi/strapi/admin'
 import { useId, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
+import { MAX_INSTALLED_THEMES } from '../../../server/src/constants/themes'
 import type { PreviewThemeOverride } from '../../../server/src/types/preview'
 import { ChevronLeftIcon } from '../components/builder/icons'
 import { Shell } from '../components/builder/layout'
 import { Close } from '../components/customize/customizerLayout'
+import { InstallActivateDialog } from '../components/InstallActivateDialog'
 import { Notice } from '../components/Notice'
 import { ThemeChangeNotice } from '../components/ThemeChangeNotice'
 import {
@@ -28,7 +30,7 @@ import { FrameLabel, ThemeFrame } from '../components/themePreview/ThemeFrame'
 import { WhatChanges } from '../components/themePreview/WhatChanges'
 import { useSiteCustomization } from '../hooks/useSiteCustomization'
 import { useSites } from '../hooks/useSites'
-import { useThemeChange } from '../hooks/useThemeChange'
+import { isChanging, useThemeChange } from '../hooks/useThemeChange'
 import { useThemes } from '../hooks/useThemes'
 import { useMessages } from '../messages'
 import { THEMES_MANAGE_PERMISSION } from '../permissions'
@@ -41,6 +43,7 @@ import {
   isActive,
   isInstalled,
   needsRebuild,
+  previewActivation,
   reportOf,
   themeLabel,
   themeName,
@@ -54,7 +57,8 @@ import {
  * of `micelio`, amendment of 2026-11-25), never its URL. Opened from the Themes page with `?site=`,
  * `?theme=` and `?version=`, full screen (`MicelioLayout` renders it without the sub-navigation), laid
  * out as the artboard `ThemePreview.dc.html`: a top bar, the comparison in three views and the side
- * column "What changes".
+ * column "What changes". A data-only theme of the registry that is not installed is installed first, after
+ * a dialog (issue #420).
  */
 export default function ThemePreviewPage() {
   const { t } = useMessages()
@@ -71,13 +75,15 @@ export default function ThemePreviewPage() {
 function ThemePreviewContent() {
   const { t } = useMessages()
   const selectId = useId()
+  const noticeId = useId()
+  const reasonId = useId()
   const [searchParams] = useSearchParams()
   const slug = searchParams.get('site')
   const candidate: ThemeRef = {
     id: searchParams.get('theme') ?? '',
     ...(searchParams.get('version') ? { version: searchParams.get('version') ?? '' } : {}),
   }
-  const { state, reload, refresh } = useThemes(slug)
+  const { state, reload, refresh, poll, reads } = useThemes(slug)
   const data = state.kind === 'ready' ? state.data : undefined
   const siteSlug = data?.site.slug ?? slug ?? ''
   const unapplied = useSiteOverrides(data ? siteSlug : null)
@@ -86,7 +92,13 @@ function ThemePreviewContent() {
   const [view, setView] = useState<PreviewView>('compare')
   // The page and mode the current theme's frame has loaded: the candidate's asks for its token after it.
   const [loadedKey, setLoadedKey] = useState<string | null>(null)
-  const { change, activate } = useThemeChange(siteSlug, data?.status, refresh)
+  const { change, activate, installAndActivate } = useThemeChange(siteSlug, {
+    asked: slug,
+    data,
+    reads,
+    refresh,
+    poll,
+  })
   const siteQuery = slug ? `?site=${encodeURIComponent(slug)}` : ''
   const backPath = `/plugins/${PLUGIN_ID}/themes${siteQuery}`
   const back = (
@@ -140,16 +152,23 @@ function ThemePreviewContent() {
       ?.find(({ id }) => id === candidate.id)
       ?.versions.find(({ version }) => version === candidateVersion)
   const code = listed?.code ?? false
+  const tier =
+    catalogue?.registry
+      ?.find(({ id }) => id === candidate.id)
+      ?.versions.find(({ version }) => version === candidateVersion)?.tier ?? ''
   const report = reportOf(listed?.report, catalogue)
   const rebuild = needsRebuild({ ...candidateRef, code }, status)
-  const isBusy = change.kind === 'sending' || change.kind === 'waiting'
+  const activation = previewActivation(candidateRef, data)
+  const hasButton = !rebuild && !isActive(candidateRef, status)
+  const isDisabled = isChanging(change) || activation.reason !== null
+  const describedBy = isChanging(change) ? noticeId : activation.reason ? reasonId : undefined
   const loadKey = page ? `${keyOf(page)}:${mode}` : ''
   const frameWidth = view === 'phone' ? PHONE_FRAME_PX : DESKTOP_FRAME_PX
   const candidateLabel = t('themePreview.candidate', { theme: themeLabel(candidateRef) })
-  const title = t('themePreview.heading', {
-    theme: [themeName(candidate.id, catalogue), candidateVersion].filter(Boolean).join(' '),
-    site: site.name,
-  })
+  const themeLabelled = [themeName(candidate.id, catalogue), candidateVersion]
+    .filter(Boolean)
+    .join(' ')
+  const title = t('themePreview.heading', { theme: themeLabelled, site: site.name })
 
   return (
     <Shell>
@@ -200,15 +219,32 @@ function ThemePreviewContent() {
             />
             <Typography variant="pi">{t('preview.static')}</Typography>
           </Flex>
-          {rebuild || isActive(candidateRef, status) ? null : (
+          {hasButton && activation.isInstall ? (
+            <InstallActivateDialog
+              name={themeLabelled}
+              site={site.name}
+              count={activation.isListed ? null : data.installed.length + 1}
+              size="L"
+              variant="default"
+              isDisabled={isDisabled}
+              reasonId={describedBy}
+              onConfirm={() => void installAndActivate(candidateRef)}
+            />
+          ) : null}
+          {hasButton && !activation.isInstall ? (
             <Button
               size="L"
-              disabled={isBusy || !status}
-              onClick={() => void activate(candidateRef)}
+              disabled={isDisabled}
+              aria-describedby={describedBy}
+              onClick={() =>
+                void (activation.route === 'install'
+                  ? installAndActivate(candidateRef)
+                  : activate(candidateRef))
+              }
             >
               {t('themePreview.activate', { site: site.name })}
             </Button>
-          )}
+          ) : null}
         </Controls>
       </TopBar>
       <Notices>
@@ -222,7 +258,15 @@ function ThemePreviewContent() {
             text={t('themePreview.rebuild', { theme: themeLabel(candidateRef) })}
           />
         ) : null}
-        <ThemeChangeNotice change={change} origin={site.origin} />
+        {hasButton && activation.reason ? (
+          <Typography tag="p" textColor="neutral600" id={reasonId}>
+            {t(`themes.actions.reason.${activation.reason}`, {
+              max: MAX_INSTALLED_THEMES,
+              tier,
+            })}
+          </Typography>
+        ) : null}
+        <ThemeChangeNotice change={change} origin={site.origin} site={site.name} id={noticeId} />
       </Notices>
       <Body>
         <Band aria-label={t('themePreview.comparison')} $columns={view === 'candidate' ? 1 : 2}>

@@ -5,19 +5,44 @@ import { useMessages } from '../messages'
 import { themeLabel, type ThemeRef } from '../utils/themes'
 import { Notice } from './Notice'
 
+const SENDING = {
+  activate: 'themes.change.sending',
+  revert: 'themes.change.reverting',
+  install: 'themes.install.sending',
+} as const
+
 /**
- * What happened to the activation or revert the page asked for, announced to a screen reader.
+ * What happened to the activation, install and activate or revert the page asked for, announced to a
+ * screen reader.
  *
+ * @param id - The id of the notice, which the buttons it disables name with `aria-describedby`.
+ * @param site - The site's name.
  * @param origin - The site's frontend: while the page waits it links to it, because the frontend reads
  * a new pin only when it renders a page (`server/utils/site.ts` of `micelio`), so a site nobody visits
  * never switches.
  */
-export function ThemeChangeNotice({
+export function ThemeChangeNotice(props: {
+  change: ThemeChange
+  origin: string | null
+  site: string
+  id: string
+}) {
+  if (props.change.kind === 'idle') return null
+  return (
+    <div id={props.id} data-theme-change={props.change.kind}>
+      <ChangeText {...props} />
+    </div>
+  )
+}
+
+function ChangeText({
   change,
   origin,
+  site,
 }: {
   change: ThemeChange
   origin: string | null
+  site: string
 }) {
   const { t } = useMessages()
   const name = (wanted: ThemeRef | null) => (wanted ? themeLabel(wanted) : t('themes.default'))
@@ -32,7 +57,7 @@ export function ThemeChangeNotice({
     case 'sending':
       return (
         <Typography role="status" tag="p">
-          {t(change.action === 'activate' ? 'themes.change.sending' : 'themes.change.reverting')}
+          {t(SENDING[change.action])}
         </Typography>
       )
     case 'refused':
@@ -44,10 +69,38 @@ export function ThemeChangeNotice({
               ? t('themes.change.rebuild')
               : change.code === 'themeChangeLimited'
                 ? t('themes.change.limited')
-                : (change.detail ?? t('themes.change.failed'))
+                : (change.detail ??
+                  t(change.isInstall ? 'themes.install.unanswered' : 'themes.change.failed'))
           }
         />
       )
+    case 'installing':
+      return (
+        <Flex gap={2} alignItems="baseline" wrap="wrap" marginBottom={2}>
+          <Typography role="status" tag="p">
+            {t('themes.install.waiting', { theme: themeLabel(change.theme), site })}
+          </Typography>
+          {openSite}
+        </Flex>
+      )
+    case 'notInstalled': {
+      const values = { theme: themeLabel(change.theme), site }
+      return (
+        <Notice
+          role="alert"
+          text={
+            change.why === 'failed'
+              ? t(change.retryable ? 'themes.install.retrying' : 'themes.install.failed', {
+                  ...values,
+                  reason: change.reason ?? '—',
+                })
+              : t(change.why === 'slow' ? 'themes.install.slow' : 'themes.install.removed', values)
+          }
+        >
+          {change.why === 'slow' ? openSite : null}
+        </Notice>
+      )
+    }
     case 'waiting':
       return (
         <Flex gap={2} alignItems="baseline" wrap="wrap" marginBottom={2}>

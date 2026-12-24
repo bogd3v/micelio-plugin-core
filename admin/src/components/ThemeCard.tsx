@@ -79,10 +79,10 @@ export interface ThemeCardLinks {
 /**
  * One card of the Themes page (issue #288): the theme's name and meta line with its badge, its chips
  * (modes, variants, admission, accessibility, rebuild), the note of a registry code theme the image
- * was not built with or of an update, and its buttons. Nothing activates here: a theme is activated
- * from its preview. A theme of the site's installed list has the badge and the text of its state
+ * was not built with or of an update, and its buttons. A theme of the site's installed list has the badge and the text of its state
  * (issue #419). A registry card adds the theme to that list or removes it, and offers Preview only
- * when a store holds the theme (issue #292).
+ * when a store holds the theme (issue #292); it also activates the theme (issue #420). An installed or
+ * update card does not: there a theme is activated from its preview.
  */
 export function ThemeCard(props: {
   card: ThemeCardModel
@@ -98,6 +98,10 @@ export function ThemeCard(props: {
     actions: ThemeActions
     isSending: boolean
     isBusy: boolean
+    listCount: number
+    changeNoticeId: string | undefined
+    /** Whether the page waits for this theme to install, to switch the site to it. */
+    isAwaited: boolean
     offersPreview: boolean
     saysInstallToPreview: boolean
   }
@@ -158,6 +162,7 @@ export function ThemeCard(props: {
             site={site}
             isActive={isRendered(card.theme, status)}
             origin={origin}
+            isAwaited={list?.isAwaited ?? false}
           />
         ) : null}
         {card.kind === 'registry' && rebuild && !isBuiltIn ? (
@@ -182,8 +187,12 @@ export function ThemeCard(props: {
             site={site}
             isSending={list.isSending}
             isBusy={list.isBusy}
+            listCount={list.listCount}
+            changeNoticeId={list.changeNoticeId}
             onInstall={list.onInstall}
             onRemove={list.onRemove}
+            onActivate={list.onActivate}
+            onInstallAndActivate={list.onInstallAndActivate}
           >
             {list.offersPreview ? <PreviewLink card={card} site={site} to={links.preview} /> : null}
           </ThemeListActions>

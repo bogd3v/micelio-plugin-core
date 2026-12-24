@@ -42,6 +42,7 @@ const Reason = styled.code`
  *
  * @param origin - The site's frontend, which a waiting theme links to: it reads the list when it
  * renders a page.
+ * @param isAwaited - Whether this page waits for the install to switch the site: it must stay open.
  */
 export function ListedTheme(props: {
   listed: ListedPin
@@ -49,9 +50,10 @@ export function ListedTheme(props: {
   site: string
   isActive: boolean
   origin: string | null
+  isAwaited: boolean
 }) {
   const { t } = useMessages()
-  const { listed, theme, site, isActive, origin } = props
+  const { listed, theme, site, isActive, origin, isAwaited } = props
   const { state, reason } = listed
   if (state === 'installed' && isActive) return null
   return (
@@ -72,7 +74,9 @@ export function ListedTheme(props: {
         </Box>
       ) : null}
       <Typography tag="p" variant="pi" textColor="neutral600" data-listed-text>
-        {t(`themes.list.text.${state}`, { site })}
+        {state === 'installing' && isAwaited
+          ? t('themes.list.text.awaited')
+          : t(`themes.list.text.${state}`, { site })}
       </Typography>
       {state === 'waiting' && origin ? (
         <Link href={origin} isExternal>
