@@ -12,13 +12,17 @@ export type ThemesState =
  * Loads `GET /micelio/themes?site=` (the default site when `site` is `null`), and again on `reload()`
  * (the page shows its loading state meanwhile), `refresh()` (the page keeps what it shows until the
  * new answer arrives, as while it waits for the frontend to switch) or `poll()` (as `refresh()`, and
- * a read that fails keeps what is shown too). `reads` counts the answers and failures so far.
+ * a read that fails keeps what is shown too). `reread()` is the `poll()` after a change: until a read
+ * answers, its failure sets `isUnread`, since what the page shows may then be from before the change.
+ * `reads` counts the answers and failures so far.
  */
 export function useThemes(site: string | null): {
   state: ThemesState
   reload: () => void
   refresh: () => void
   poll: () => void
+  reread: () => void
+  isUnread: boolean
   reads: number
 } {
   // The client is rebuilt on every render; the effect must not depend on it.
@@ -30,6 +34,9 @@ export function useThemes(site: string | null): {
   const isQuietRef = useRef(false)
   const isPollRef = useRef(false)
   const [reads, setReads] = useState(0)
+  // Kept until a read answers: a later poll may replace the read a change asked for.
+  const needsReadRef = useRef(false)
+  const [isUnread, setIsUnread] = useState(false)
 
   useEffect(() => {
     let isCurrent = true
@@ -43,10 +50,15 @@ export function useThemes(site: string | null): {
         const response = await clientRef.current.get<{ data: ThemesAnswer }>(
           `/micelio/themes${query}`
         )
-        if (isCurrent) setState({ kind: 'ready', data: response.data.data })
+        if (isCurrent) {
+          setState({ kind: 'ready', data: response.data.data })
+          needsReadRef.current = false
+          setIsUnread(false)
+        }
       } catch {
         // A refusal or no answer: the page offers to try again.
         if (isCurrent && !isPoll) setState({ kind: 'error' })
+        if (isCurrent && needsReadRef.current) setIsUnread(true)
       }
       if (isCurrent) setReads((value) => value + 1)
     })()
@@ -64,7 +76,11 @@ export function useThemes(site: string | null): {
     isPollRef.current = true
     refresh()
   }, [refresh])
-  return { state, reload, refresh, poll, reads }
+  const reread = useCallback(() => {
+    needsReadRef.current = true
+    poll()
+  }, [poll])
+  return { state, reload, refresh, poll, reread, isUnread, reads }
 }
 
 /**

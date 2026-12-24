@@ -239,6 +239,23 @@ describe('the rules of the Themes page', () => {
     expect(mixed.report.declarativeSlots).toStrictEqual([declared])
   })
 
+  it('reads whether the frontend installs from the registry and which tiers', () => {
+    const answered = (registry: unknown) =>
+      parseThemeStatus({ ...statusOf(), available: { builtIn: [], registry } })?.available
+    expect(answered({ install: true, tiers: ['official', 'verified'] })).toEqual({
+      builtIn: [],
+      registry: { install: true, tiers: ['official', 'verified'] },
+    })
+    expect(answered({ install: false, tiers: ['official', 7] })).toEqual({
+      builtIn: [],
+      registry: { install: false, tiers: ['official'] },
+    })
+    // A frontend that does not say, or says it in another shape: the member is left out.
+    for (const registry of [undefined, {}, { install: 'no', tiers: [] }, { install: false }, []]) {
+      expect(answered(registry)).toEqual({ builtIn: [] })
+    }
+  })
+
   it('refuses a code theme, a ninth pin, a version the index does not hold, and the removal of the active or the previous theme', () => {
     const { catalogue } = newThemeBehaviour()
     const index = indexOf(catalogue)

@@ -15,9 +15,11 @@ import {
   themeLabel,
   versionChange,
   type ListedBadge,
+  type ThemeActions,
   type ThemeCardModel,
 } from '../utils/themes'
 import { ListedTheme } from './ListedTheme'
+import { ThemeListActions, type ThemeListHandlers } from './ThemeListActions'
 
 type Tone = 'neutral' | 'success' | 'danger' | 'warning' | 'secondary' | 'alternative'
 
@@ -79,7 +81,8 @@ export interface ThemeCardLinks {
  * (modes, variants, admission, accessibility, rebuild), the note of a registry code theme the image
  * was not built with or of an update, and its buttons. Nothing activates here: a theme is activated
  * from its preview. A theme of the site's installed list has the badge and the text of its state
- * (issue #419).
+ * (issue #419). A registry card adds the theme to that list or removes it, and offers Preview only
+ * when a store holds the theme (issue #292).
  */
 export function ThemeCard(props: {
   card: ThemeCardModel
@@ -90,10 +93,22 @@ export function ThemeCard(props: {
   /** The frontend's status and origin, for a theme of the installed list. */
   status?: FrontendThemeStatus | null
   origin?: string | null
+  /** What a registry card does with the installed list; absent on the other tabs. */
+  list?: ThemeListHandlers & {
+    actions: ThemeActions
+    isSending: boolean
+    isBusy: boolean
+    offersPreview: boolean
+    saysInstallToPreview: boolean
+  }
 }) {
   const { t } = useMessages()
-  const { card, isActive, rebuild, site, links, status = null, origin = null } = props
+  const { card, isActive, rebuild, site, links, status = null, origin = null, list } = props
   const label = themeLabel(card.theme)
+  // Without the frontend's status every code theme reads as one the image lacks; the catalogue
+  // still says which are built in, and those do not get the note that says the opposite.
+  const isBuiltIn =
+    list?.actions.remove.kind === 'disabled' && list.actions.remove.reason === 'builtIn'
   const isUpdate = card.kind === 'update'
   const meta = isUpdate
     ? [
@@ -145,9 +160,14 @@ export function ThemeCard(props: {
             origin={origin}
           />
         ) : null}
-        {card.kind === 'registry' && rebuild ? (
+        {card.kind === 'registry' && rebuild && !isBuiltIn ? (
           <Typography tag="p" variant="pi" textColor="neutral600">
             {t('themes.registry.code')}
+          </Typography>
+        ) : null}
+        {list?.saysInstallToPreview ? (
+          <Typography tag="p" variant="pi" textColor="neutral600">
+            {t('themes.registry.installToPreview')}
           </Typography>
         ) : null}
         {isUpdate ? (
@@ -155,18 +175,32 @@ export function ThemeCard(props: {
             {t('themes.update.body', { from: card.from ?? '', version: card.theme.version ?? '' })}
           </Typography>
         ) : null}
-        <Flex gap={2} wrap="wrap">
-          {isActive ? (
-            <LinkButton tag={NavLink} to={links.customize} variant="tertiary" size="M">
-              {t('themes.customize')}
-            </LinkButton>
-          ) : (
-            <PreviewLink card={card} site={site} to={links.preview} />
-          )}
-          {card.kind === 'installed' && card.report ? (
-            <ReportDialog report={card.report} theme={label} />
-          ) : null}
-        </Flex>
+        {list ? (
+          <ThemeListActions
+            card={card}
+            actions={list.actions}
+            site={site}
+            isSending={list.isSending}
+            isBusy={list.isBusy}
+            onInstall={list.onInstall}
+            onRemove={list.onRemove}
+          >
+            {list.offersPreview ? <PreviewLink card={card} site={site} to={links.preview} /> : null}
+          </ThemeListActions>
+        ) : (
+          <Flex gap={2} wrap="wrap">
+            {isActive ? (
+              <LinkButton tag={NavLink} to={links.customize} variant="tertiary" size="M">
+                {t('themes.customize')}
+              </LinkButton>
+            ) : (
+              <PreviewLink card={card} site={site} to={links.preview} />
+            )}
+            {card.kind === 'installed' && card.report ? (
+              <ReportDialog report={card.report} theme={label} />
+            ) : null}
+          </Flex>
+        )}
       </Flex>
     </CardBox>
   )

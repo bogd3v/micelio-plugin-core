@@ -233,7 +233,9 @@ never`; a CMS-wide one is a row of its owner site with `scope: cms`), the `pageT
   cards, `components/ThemeCard.tsx`, built by `themeCards` of `utils/themes.ts`; the registry tab also shows the site's
   installed list (#419): `withInstalledList` joins it with the registry cards, `components/ListedTheme.tsx` and
   `InstalledCounter.tsx` show the states, and `useListPolling` of `hooks/useThemes.ts` reads the answer again while one
-  can change) and `ThemePreviewPage` at
+  can change; its registry cards install and remove (#292): `themeActions` of `utils/themes.ts` says which buttons a card
+  has, `components/ThemeListActions.tsx` draws them with the Remove dialog and `hooks/useThemeList.ts` sends `add` and
+  `remove`) and `ThemePreviewPage` at
   `themes/preview` (#59: two `PreviewFrame`s, the candidate's token with `theme`; `hooks/useThemes.ts`,
   `hooks/useThemeChange.ts`, `utils/themes.ts`; #289: full screen, `MicelioLayout` renders it without
   the sub-navigation, its top bar, views and side column in `components/themePreview/`), `TemplatesManagePage` at `templates`
