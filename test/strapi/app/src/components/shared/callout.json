@@ -1,0 +1,37 @@
+{
+  "collectionName": "components_shared_callouts",
+  "info": {
+    "displayName": "Callout",
+    "icon": "information",
+    "description": "The `callout` block (both zones), as micelio-cms stores it"
+  },
+  "options": {},
+  "attributes": {
+    "blockId": {
+      "type": "string"
+    },
+    "kind": {
+      "type": "enumeration",
+      "enum": ["note", "tip", "warning", "danger"],
+      "default": "note",
+      "required": true
+    },
+    "title": {
+      "type": "string"
+    },
+    "body": {
+      "type": "richtext",
+      "required": true
+    },
+    "icon": {
+      "type": "customField",
+      "customField": "plugin::micelio.icon",
+      "required": false
+    },
+    "iconStyle": {
+      "type": "enumeration",
+      "enum": ["outline", "filled"],
+      "default": "outline"
+    }
+  }
+}

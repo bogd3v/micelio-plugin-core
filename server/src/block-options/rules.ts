@@ -5,7 +5,7 @@ import { OPTION_NAMES } from '../../../contract/options'
 export interface BlockOptionViolation {
   /** The `id` of the block in the catalogue. */
   block: string
-  /** The option's name: `variant` or a name of the vocabulary. */
+  /** The option's name as it is stored: `variant` (`kind` of `callout`) or a name of the vocabulary. */
   option: string
   /** The value that was sent. */
   value: unknown
@@ -50,7 +50,8 @@ export function findBlockOptionViolation(
     const block = blocks.find((candidate) => candidate.schema.component === content.__component)
     if (!block) continue
     const offered = new Map(optionsOf(block))
-    for (const name of NAMES) {
+    // A variant stored under another name (`kind` of `callout`) is checked under it.
+    for (const name of new Set([...NAMES, ...offered.keys()])) {
       // A field of the block's own schema is content, not an option (`table`'s `columns`).
       if (name in block.schema.fields.shape) continue
       const value = content[name]

@@ -11,6 +11,7 @@ import { ICON_FIELD } from '../../contract/icons'
 import { triggerOf } from '../../contract/islands'
 import {
   blockJsonSchema,
+  iconFieldsOf,
   iconIssues,
   strapiComponents,
   withoutNull,
@@ -100,9 +101,15 @@ function summaryTable(): string {
     const island = block.cost.island
       ? `\`${block.cost.island.id}\` (${block.cost.island.kind})`
       : 'No'
-    const variant = block.options.variant?.values.map((value) => `\`${value}\``).join(', ') ?? ''
+    const own = block.options.variant
+    const variant = [
+      own?.values.map((value) => `\`${value}\``).join(', '),
+      own?.storedAs && `(stored as \`${own.storedAs}\`)`,
+    ]
+      .filter(Boolean)
+      .join(' ')
     const options = optionsOf(block)
-      .filter(([name]) => name !== 'variant')
+      .filter(([, option]) => option !== own)
       .map(([name]) => `\`${name}\``)
       .join(', ')
     return `| \`${block.id}\` | \`${block.schema.component}\` | \`${block.category}\` | ${variant} | ${options} | ${block.cost.css} | ${block.cost.js} | ${island} |`
@@ -120,6 +127,9 @@ function blockSection(block: Block, attributes: Record<string, StrapiAttribute>)
     Object.entries(attributes).filter(([name]) => !options.some(([option]) => option === name))
   )
   const island = block.cost.island
+  const icons = iconFieldsOf(block).flatMap(({ path, declaration }) =>
+    declaration.defaults ? [{ path, defaults: Object.entries(declaration.defaults) }] : []
+  )
   const lines = [
     `- **Component:** \`${block.schema.component}\` (${GROUP_LABEL[block.group]})`,
     `- **Category:** \`${block.category}\`${block.synonyms?.length ? `; the palette's search also finds it by ${block.synonyms.map((word) => `"${word}"`).join(', ')}` : ''}`,
@@ -127,6 +137,10 @@ function blockSection(block: Block, attributes: Record<string, StrapiAttribute>)
     ...options.map(
       ([name, option]) =>
         `  - \`${name}\`: ${option.values.map((value) => `\`${value}\``).join(', ')}; default \`${option.default}\``
+    ),
+    ...icons.map(
+      ({ path, defaults }) =>
+        `- **Default icons:** while \`${path}\` is empty, ${defaults.map(([value, name]) => `\`${name}\` for \`${value}\``).join(', ')}`
     ),
     `- **Cost:** ${block.cost.css} B of CSS and ${block.cost.js} B of JS, gzip${block.cost.icons === undefined ? '' : `; its icons add ${block.cost.icons} B of sprite entries, gzip`}${island ? `; the \`${island.id}\` island (budget \`${island.budget}\`) loads ${island.js} B of JS, gzip, once used` : ''}`,
     ...(island

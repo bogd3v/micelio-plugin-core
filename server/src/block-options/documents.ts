@@ -1,6 +1,8 @@
 import type { Core, Modules } from '@strapi/strapi'
 import { BlockGroupError } from '../block-groups/error'
 import { findGroupViolation } from '../block-groups/rules'
+import { CalloutHeadingError } from '../callout-headings/error'
+import { findCalloutHeadingViolation } from '../callout-headings/rules'
 import { SceneBackgroundLimitError } from '../islands/error'
 import { findBackgroundSceneExcess } from '../islands/rules'
 import { ProseHeadingError } from '../prose-headings/error'
@@ -34,7 +36,8 @@ type Params = Record<string, unknown> & { data?: Record<string, unknown> }
  *
  * It also refuses a zone with more than one `scene` block of `variant: background`, and a section
  * `anchor` that is not a kebab-case slug or that two blocks of the page share (`sectionAnchorInvalid`), and a `prose` block whose Markdown body opens below `h2`, has an `h1` or
- * skips a level (`proseHeadingInvalid`), and a `testimonials` item whose `rating` is not a whole number from 1 to 5
+ * skips a level (`proseHeadingInvalid`), and a `callout` block with a heading in its body
+ * (`calloutHeadingInvalid`), and a `testimonials` item whose `rating` is not a whole number from 1 to 5
  * (`testimonialRatingInvalid`), and a `code` block that highlights a line outside its code
  * (`codeHighlightInvalid`), and a `table` row whose number of cells is not the number of its
  * columns (`tableCellsInvalid`), and a group of blocks (ADR-0022, section 2) split into two runs or
@@ -42,7 +45,7 @@ type Params = Record<string, unknown> & { data?: Record<string, unknown> }
  * `feature-grid` badge whose image is an SVG that breaks an element rule of ADR-0021, section 4 (`logoSvgInvalid`), the one check that reads a file.
  *
  * @throws {@link BlockOptionError} with the block, the option and the values it allows, or
- * `SceneBackgroundLimitError` {@link SectionAnchorError} {@link ProseHeadingError} {@link TestimonialRatingError} {@link CodeHighlightError} {@link TableCellsError} {@link BlockGroupError} or {@link LogoSvgError}.
+ * `SceneBackgroundLimitError` {@link SectionAnchorError} {@link ProseHeadingError} {@link CalloutHeadingError} {@link TestimonialRatingError} {@link CodeHighlightError} {@link TableCellsError} {@link BlockGroupError} or {@link LogoSvgError}.
  */
 export function blockOptionsDocuments(
   strapi: Core.Strapi
@@ -66,6 +69,8 @@ export function blockOptionsDocuments(
       if (anchor) throw new SectionAnchorError(anchor)
       const heading = findProseHeadingViolation(zones)
       if (heading) throw new ProseHeadingError(heading)
+      const calloutHeading = findCalloutHeadingViolation(zones)
+      if (calloutHeading) throw new CalloutHeadingError(calloutHeading)
       const rating = findRatingViolation(zones)
       if (rating) throw new TestimonialRatingError(rating)
       const highlight = findHighlightViolation(zones)

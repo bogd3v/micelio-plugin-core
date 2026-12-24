@@ -6,6 +6,7 @@ import { BlockNotAllowedError } from '../block-settings/error'
 import {
   BLOCK_GROUP_INVALID,
   BLOCK_NOT_ALLOWED,
+  CALLOUT_HEADING_INVALID,
   PROSE_HEADING_INVALID,
   SCENE_BACKGROUND_LIMIT_CODE,
   SECTION_ANCHOR_INVALID,
@@ -18,6 +19,7 @@ import { ICON_INVALID } from '../constants/icons'
 import { SITE_UID } from '../constants/site'
 import { IconInvalidError } from '../icons/error'
 import type { SiteScopeState } from '../site-scope'
+import { CalloutHeadingError } from '../callout-headings/error'
 import { ProseHeadingError } from '../prose-headings/error'
 import { SectionAnchorError } from '../section-anchor/error'
 import { CodeHighlightError } from '../code-highlight/error'
@@ -53,7 +55,7 @@ const siteRows = z.array(
  * answers `blockNotAllowed`, naming the block and why (the module, when the site has off the one the block needs). A zone with more background Scenes than a
  * page may hold answers `sceneBackgroundLimit`, naming the block, the count and the limit, and a section
  * anchor that is not a kebab-case slug or is used twice answers `sectionAnchorInvalid`, naming the position. A `prose` body whose headings open below `h2`, include an `h1` or skip a level
- * answers `proseHeadingInvalid`, naming the position and the heading, and a testimonial whose `rating` is not a whole number from 1 to 5
+ * answers `proseHeadingInvalid`, naming the position and the heading, a heading in the body of a `callout` answers `calloutHeadingInvalid` in the same way, and a testimonial whose `rating` is not a whole number from 1 to 5
  * answers `testimonialRatingInvalid`, naming the block, the item and the rating. A logo or a badge whose SVG image breaks a rule of ADR-0021
  * answers `logoSvgInvalid`, naming the block, the item, the badge and the rule. A group of blocks split into two runs, or whose
  * members set two tones, answers `blockGroupInvalid`, naming the block, the earlier member and, for a split, the block between.
@@ -158,6 +160,17 @@ const siteScope: Core.MiddlewareFactory = (_config, { strapi }) => {
           status: BLOCK_OPTION_STATUS,
           detail: error.message,
           code: PROSE_HEADING_INVALID,
+          ...error.violation,
+        })
+        return
+      }
+      if (error instanceof CalloutHeadingError) {
+        sendProblem(ctx, {
+          type: 'about:blank',
+          title: 'Bad Request',
+          status: BLOCK_OPTION_STATUS,
+          detail: error.message,
+          code: CALLOUT_HEADING_INVALID,
           ...error.violation,
         })
         return

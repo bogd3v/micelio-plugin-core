@@ -9,6 +9,11 @@ export interface BlockOption {
   /** The values an editor may pick, in the order a theme lists them. */
   values: readonly [string, ...string[]]
   default: string
+  /**
+   * Only on a `variant`: the attribute of the component that stores it, when it is not `variant`
+   * (`kind` of `callout`). The content, the save's check and a site's defaults use that name.
+   */
+  storedAs?: string
 }
 
 /** The heavy island a block renders (`app/islands/lib/constants.ts` in `micelio`). */
@@ -95,7 +100,8 @@ export type BlockCategory = (typeof BLOCK_CATEGORIES)[number]
  * A block that offers an icon declares it in its `schema` (or a part's) as an icon field,
  * `icon({ required })` of `contract/fields.ts`, and, where the icon stands alone, with a required
  * `label` beside it (`iconFields({ required, alone: true })`; ADR-0021, section 1). It then offers
- * `iconStyle` and declares `cost.icons` (`iconIssues` in `contract/strapi.ts`).
+ * `iconStyle` and declares `cost.icons` (`iconIssues` in `contract/strapi.ts`). The core's icon for
+ * an empty field, one per value of the variant, is the declaration's `defaults`.
  */
 export interface Block {
   /** Stable and kebab-case: stored content, themes and the visual editor refer to the block by it. */

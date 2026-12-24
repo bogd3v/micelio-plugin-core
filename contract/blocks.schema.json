@@ -2713,6 +2713,73 @@
       },
       "x-strapi": { "type": "component", "component": "shared.table", "repeatable": false }
     },
+    "callout": {
+      "type": "object",
+      "properties": {
+        "blockId": {
+          "anyOf": [{ "type": "string", "x-strapi": { "type": "string" } }, { "type": "null" }]
+        },
+        "title": {
+          "anyOf": [{ "type": "string", "x-strapi": { "type": "string" } }, { "type": "null" }]
+        },
+        "body": {
+          "type": "string",
+          "x-strapi": { "type": "richtext" },
+          "contentMediaType": "text/markdown"
+        },
+        "icon": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "description": "A name of the icon catalogue (icons.schema.json), drawn in the iconStyle of the block",
+              "x-strapi": { "type": "customField", "customField": "plugin::micelio.icon" },
+              "x-micelio-icon": {
+                "required": false,
+                "alone": false,
+                "defaults": {
+                  "note": "info-circle",
+                  "tip": "bulb",
+                  "warning": "alert-triangle",
+                  "danger": "alert-octagon"
+                }
+              }
+            },
+            { "type": "null" }
+          ]
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["note", "tip", "warning", "danger"],
+          "x-strapi": { "type": "enumeration" },
+          "default": "note"
+        },
+        "width": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": ["prose", "wide", "full"],
+              "x-strapi": { "type": "enumeration" },
+              "default": "prose"
+            },
+            { "type": "null" }
+          ]
+        },
+        "iconStyle": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": ["outline", "filled"],
+              "x-strapi": { "type": "enumeration" },
+              "default": "outline"
+            },
+            { "type": "null" }
+          ]
+        }
+      },
+      "required": ["body", "kind"],
+      "x-strapi": { "type": "component", "component": "shared.callout", "repeatable": false }
+    },
     "reusable": {
       "type": "object",
       "properties": {

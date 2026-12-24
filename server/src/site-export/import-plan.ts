@@ -6,6 +6,8 @@ import { BlockGroupError } from '../block-groups/error'
 import { findGroupViolation } from '../block-groups/rules'
 import { findBlockOptionViolation } from '../block-options/rules'
 import { findBackgroundSceneExcess } from '../islands/rules'
+import { CalloutHeadingError } from '../callout-headings/error'
+import { findCalloutHeadingViolation } from '../callout-headings/rules'
 import { ProseHeadingError } from '../prose-headings/error'
 import { findProseHeadingViolation } from '../prose-headings/rules'
 import { SectionAnchorError } from '../section-anchor/error'
@@ -360,6 +362,14 @@ function checkBlockOptions(type: ExportedType, data: Record<string, unknown>, wh
     throw new ExportError(
       'exportDocumentInvalid',
       `${where}: ${new ProseHeadingError(heading).message}`
+    )
+  }
+  // And the body of a `callout`, which takes no heading.
+  const calloutHeading = findCalloutHeadingViolation(zones)
+  if (calloutHeading) {
+    throw new ExportError(
+      'exportDocumentInvalid',
+      `${where}: ${new CalloutHeadingError(calloutHeading).message}`
     )
   }
   // And the rating of a testimonial.

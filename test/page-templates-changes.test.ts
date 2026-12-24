@@ -36,6 +36,12 @@ describe('what changed between two versions of a template', () => {
       { kind: 'removed', block: 'gallery' },
     ])
   })
+
+  it('names the kind of a callout, which is its variant', () => {
+    expect(
+      diffTemplates([block('callout', { kind: 'note' })], [block('callout', { kind: 'warning' })])
+    ).toEqual([{ kind: 'option', block: 'callout', option: 'kind', from: 'note', to: 'warning' }])
+  })
 })
 
 describe('applying an offer', () => {

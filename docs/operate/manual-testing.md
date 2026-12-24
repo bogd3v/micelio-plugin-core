@@ -691,10 +691,10 @@ stack's `page` is site-scoped and holds every block, so it shows what the page d
      -d "{\"data\":{\"title\":\"$1\",\"slug\":\"$1\",\"sections\":[$2]}}"; }
    ```
 
-2. Open the page. The table lists the 20 blocks of the catalogue, all on, and the line above it
-   reads "0 disabled on default · 20 enabled". `PALETTE` lists 20 ids, `hero` among them.
-3. Switch **Hero** off. The row turns grey and the line reads "1 disabled on default · 19
-   enabled". `PALETTE` lists 19 ids and no `hero`. **Disabled only** leaves that one row.
+2. Open the page. The table lists the 21 blocks of the catalogue, all on, and the line above it
+   reads "0 disabled on default · 21 enabled". `PALETTE` lists 21 ids, `hero` among them.
+3. Switch **Hero** off. The row turns grey and the line reads "1 disabled on default · 20
+   enabled". `PALETTE` lists 20 ids and no `hero`. **Disabled only** leaves that one row.
 4. Try to add the disabled block:
 
    ```bash
@@ -746,7 +746,7 @@ stack's `page` is site-scoped and holds every block, so it shows what the page d
 
 ## Try the heading levels of a prose block
 
-`prose` (`shared.rich-text`) is the one Markdown block of the catalogue, in a page's `sections` and in an article's `blocks`. A page already has its `h1`, so its body opens at `h2`, has no `h1` and does not skip a level ([`docs/blocks.md`](../blocks.md#prose)). A body that breaks it is refused with `proseHeadingInvalid`, naming the position and the heading. `section.rich-text` is no block of the catalogue any more: the stack keeps it in the page zone and the plugin does not check it.
+`prose` (`shared.rich-text`) is the one block for running Markdown text of the catalogue, in a page's `sections` and in an article's `blocks`. A page already has its `h1`, so its body opens at `h2`, has no `h1` and does not skip a level ([`docs/blocks.md`](../blocks.md#prose)). A body that breaks it is refused with `proseHeadingInvalid`, naming the position and the heading. `section.rich-text` is no block of the catalogue any more: the stack keeps it in the page zone and the plugin does not check it.
 
 1. Create the first admin and an API token of type **Full access**, as in [Try the block options](#try-the-block-options): `read -rs TOKEN && export TOKEN`.
 2. A body that opens at `h2` and goes down one level at a time is accepted, in a page and in an article:
@@ -910,6 +910,49 @@ stack's `page` is site-scoped and holds every block, so it shows what the page d
    ```
 
 4. In the builder, open "Calls" and select the first **Cta**: the panel shows **Media** with the image and its alternative text. In Spanish the field is **Multimedia**. The second shows **Media** with no file, and the builder saves the page all the same: the image is optional.
+
+## Try a callout
+
+`callout` (`shared.callout`) is a note, a tip or a warning, in a page and in an article ([`docs/blocks.md`](../blocks.md#callout)). A frontend that does not render it yet leaves it out of the page.
+
+1. Create the first admin and an API token of type **Full access**, as in [Try the block options](#try-the-block-options): `read -rs TOKEN && export TOKEN`, and `ADMIN` as in [Try the block catalogue](#try-the-block-catalogue).
+2. The catalogue lists the block with its options, and the core's icon of each `kind`:
+
+   ```bash
+   curl -s 'localhost:1337/micelio/blocks?site=default' -H "Authorization: Bearer $ADMIN" \
+     | jq -c '.data[] | select(.id == "callout") | .group, (.options | map_values(.values)), .schema.properties.icon.anyOf[0]."x-micelio-icon".defaults'
+   # "both"
+   # {"kind":["note","tip","warning","danger"],"width":["prose","wide","full"],"iconStyle":["outline","filled"]}
+   # {"note":"info-circle","tip":"bulb","warning":"alert-triangle","danger":"alert-octagon"}
+   ```
+
+3. A page takes one with a title and an icon, and one with its body alone:
+
+   ```bash
+   curl -s -g -X POST 'localhost:1337/api/pages?status=draft&populate[sections][on][shared.callout]=true' \
+     -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+     -d '{"data":{"title":"Callouts","slug":"callouts","sections":[{"__component":"shared.callout","kind":"warning","title":"Mind","body":"Back up **first**.","icon":"map-pin"},{"__component":"shared.callout","body":"Text"}]}}' \
+     | jq -c '.data.sections[] | [.kind, .title, .icon, .iconStyle]'
+   # ["warning","Mind","map-pin","outline"]
+   # ["note",null,null,"outline"]
+   ```
+
+4. A heading in the body is refused, in a page and in an article, and nothing is created; so is a `kind` the block does not offer:
+
+   ```bash
+   CALLOUT() { curl -s -X POST "localhost:1337/api/$1?status=draft" \
+     -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+     -d "{\"data\":{\"title\":\"No\",\"slug\":\"no-callout\",\"$2\":[{\"__component\":\"shared.callout\",$3}]}}" \
+     | jq -c '[.status, .code, .option // .detail]'; }
+   CALLOUT pages sections '"body":"Text\n\n### Deep"'
+   CALLOUT articles blocks '"body":"## Careful"'
+   CALLOUT pages sections '"kind":"info","body":"Text"'
+   # [400,"calloutHeadingInvalid","The callout block at sections.0 has the h3 \"Deep\" on line 3 of its body; a callout has no headings"]
+   # [400,"calloutHeadingInvalid","The callout block at blocks.0 has the h2 \"Careful\" on line 1 of its body; a callout has no headings"]
+   # [400,"blockOptionInvalid","kind"]
+   ```
+
+5. In the builder, open "Callouts": the palette lists **Callout** under the writing blocks. Select the first one: the panel shows **Kind**, **Width**, **Icon style**, **Title**, **Body** and the icon picker of **Icon**. Type `## Careful` in **Body** and save: the builder says why it is refused.
 
 ## Try the plans of a pricing
 

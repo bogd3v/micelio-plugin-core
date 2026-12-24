@@ -293,6 +293,18 @@ describe('what a template weighs and looks like', () => {
     expect(optionsSummary(hero)).toEqual({ variant: 'split', layout: 'centered' })
   })
 
+  it('lists the kind of a callout, which is its variant', () => {
+    expect(
+      optionsSummary({
+        block: 'callout',
+        component: 'shared.callout',
+        content: 'sample',
+        fixed: false,
+        data: { body: 'Text', kind: 'tip', iconStyle: 'filled' },
+      })
+    ).toEqual({ kind: 'tip', iconStyle: 'filled' })
+  })
+
   it('makes a slug of a title', () => {
     expect(slugOf('Open source, explained!')).toBe('open-source-explained')
     expect(slugOf('Árbol de la vida')).toBe('arbol-de-la-vida')
