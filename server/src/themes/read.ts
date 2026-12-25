@@ -9,6 +9,7 @@ import { readSites } from '../status/read'
 import type {
   FrontendThemeCatalogue,
   FrontendThemeStatus,
+  StaticTheme,
   ThemeContentsAnswer,
   ThemeIndex,
   ThemePin,
@@ -22,6 +23,7 @@ import {
   installedFrom,
   isPinInstalled,
   isSamePin,
+  parseStaticTheme,
   parseThemeCatalogue,
   parseThemeStatus,
   pinFrom,
@@ -30,6 +32,9 @@ import {
 
 // An answer that takes longer counts as none, as the host check's `/_health` (`host-check/facts.ts`).
 const FRONTEND_TIMEOUT_MS = 2000
+
+// The file a static build publishes holds one theme, a few hundred bytes; a larger answer is not it.
+const STATIC_FILE_MAX_BYTES = 64 * 1024
 
 // What is read of a site's rows, of the index a frontend answered last, and of a page's drafts.
 const siteRows = z.array(
@@ -100,7 +105,8 @@ export interface FrontendThemes {
  *
  * @remarks
  * Asks the site's frontend for its theme status and catalogue on every call, at most two seconds
- * each: the admin never calls the frontend (decision D1 of 2026-11-25).
+ * each: the admin never calls the frontend (decision D1 of 2026-11-25). Without a status it then asks for
+ * the file a static build publishes, with the same limit of time.
  * @throws `TypeError` when a site, or a draft of the pages, has a NULL `documentId`, or a site a NULL `slug`: the route answers 500.
  */
 export async function readThemes(
@@ -111,6 +117,8 @@ export async function readThemes(
   const site = await readThemeSite(strapi, slug)
   if (!site) return null
   const { status, catalogue } = await readSiteThemes(strapi, site)
+  // A frontend that answers its status is not a static site: it is never asked for the file.
+  const staticTheme = status ? null : await readStaticTheme(site.origin)
   const pin = pinFrom(site.theme)
   return {
     sites: sites.map(({ slug: each, name, isDefault }) => ({ slug: each, name, isDefault })),
@@ -119,6 +127,7 @@ export async function readThemes(
     installed: withStates(installedFrom(site.theme), status),
     status,
     catalogue,
+    staticTheme,
     revert: await revertOf(strapi, site, pin, status),
     pages: await readPages(strapi, site.id),
   }
@@ -161,6 +170,12 @@ export async function readFrontendThemes(origin: string | null): Promise<Fronten
     readJson(`${origin}/api/theme/catalogue`),
   ])
   return { status: parseThemeStatus(status), catalogue: parseThemeCatalogue(catalogue) }
+}
+
+/** The theme the static site at `origin` was built with, from its `/_micelio.json`; `null` when it answers no such file. */
+async function readStaticTheme(origin: string | null): Promise<StaticTheme | null> {
+  if (!origin) return null
+  return parseStaticTheme(await readJson(`${origin}/_micelio.json`, STATIC_FILE_MAX_BYTES))
 }
 
 /**
@@ -301,18 +316,44 @@ async function readPages(strapi: Core.Strapi, siteId: number): Promise<ThemePrev
     .map(({ updatedAt: _updatedAt, ...page }) => page)
 }
 
-async function readJson(url: string): Promise<unknown> {
+async function readJson(url: string, maxBytes?: number): Promise<unknown> {
   try {
     const response = await fetch(url, {
       headers: { accept: 'application/json' },
       signal: AbortSignal.timeout(FRONTEND_TIMEOUT_MS),
     })
     if (!response.ok) return null
-    return await response.json()
+    if (maxBytes === undefined) return await response.json()
+    return JSON.parse(await textWithin(response, maxBytes))
   } catch {
-    // Refused, timed out, not resolvable or not JSON: the page says the frontend did not answer.
+    // Refused, timed out, not resolvable, too large or not JSON: the page says the frontend did not answer.
     return null
   }
+}
+
+/**
+ * The body of a response as text, read no further than `maxBytes` after decompression.
+ *
+ * @throws `RangeError` for a longer body, `TypeError` for a chunk that is not bytes.
+ */
+async function textWithin(response: Response, maxBytes: number): Promise<string> {
+  if (!response.body) return ''
+  const reader = response.body.getReader()
+  const decoder = new TextDecoder()
+  let text = ''
+  let bytes = 0
+  for (let read = await reader.read(); !read.done; read = await reader.read()) {
+    // Node's types leave a chunk untyped; a fetched body is made of bytes.
+    const chunk: unknown = read.value
+    if (!(chunk instanceof Uint8Array)) throw new TypeError('A chunk of the body is not bytes')
+    bytes += chunk.byteLength
+    if (bytes > maxBytes) {
+      await reader.cancel()
+      throw new RangeError(`The body is longer than ${maxBytes} bytes`)
+    }
+    text += decoder.decode(chunk, { stream: true })
+  }
+  return text + decoder.decode()
 }
 
 function originOf(url: string | null): string | null {

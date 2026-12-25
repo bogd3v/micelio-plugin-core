@@ -23,6 +23,7 @@ import {
   needsRebuild,
   offersPreview,
   saysInstallToPreview,
+  staticThemeLabel,
   themeActions,
   themeCards,
   themeLabel,
@@ -218,15 +219,18 @@ function ThemesContent() {
       <Layouts.Header
         title={t('themes.title')}
         subtitle={
-          <Typography variant="epsilon" textColor="neutral600" tag="p">
-            {status
-              ? rich('themes.subtitle', {
-                  site: site.name,
-                  theme: themeLabel(status.active),
-                  b: (chunks) => <strong>{chunks}</strong>,
-                })
-              : t('themes.subtitle.unknown')}
-          </Typography>
+          // A static site previews and activates nothing, and the notice names its theme.
+          data.staticTheme ? null : (
+            <Typography variant="epsilon" textColor="neutral600" tag="p">
+              {status
+                ? rich('themes.subtitle', {
+                    site: site.name,
+                    theme: themeLabel(status.active),
+                    b: (chunks) => <strong>{chunks}</strong>,
+                  })
+                : t('themes.subtitle.unknown')}
+            </Typography>
+          )
         }
         primaryAction={
           <Flex gap={2} alignItems="center">
@@ -356,8 +360,8 @@ function ListAnnouncer({ cards }: { cards: ThemeCardModel[] }) {
 }
 
 /**
- * What the artboard does not draw, above the tabs: a site that is not the default, a frontend that
- * does not answer or did not switch, a refused change of the installed list or a saved one the page
+ * What the artboard does not draw, above the tabs: a site that is not the default, a static site, a frontend
+ * that does not answer or did not switch, a refused change of the installed list or a saved one the page
  * could not read back, the activation or revert under way, and the revert bar.
  */
 function Notices(props: {
@@ -370,13 +374,27 @@ function Notices(props: {
   onRetry: () => void
 }) {
   const { t } = useMessages()
-  const { site, status } = props.data
+  const { site, status, staticTheme } = props.data
   return (
     <Box>
-      {site.isDefault ? null : (
+      {site.isDefault || staticTheme ? null : (
         <Notice role="status" text={t('themes.notDefault', { site: site.name })} />
       )}
-      {status ? null : (
+      {staticTheme ? (
+        <Notice
+          role="status"
+          tone="info"
+          title={t('themes.static.title', { site: site.name })}
+          text={[
+            t('themes.static.body', { theme: staticThemeLabel(staticTheme) }),
+            // A build reads the pin of the default site alone (bogd3v/micelio#1013).
+            t(site.isDefault ? 'themes.static.change' : 'themes.static.notDefault', {
+              site: site.name,
+            }),
+          ].join(' ')}
+        />
+      ) : null}
+      {status || staticTheme ? null : (
         <Notice
           role="alert"
           title={t('themes.frontend.title')}
@@ -433,8 +451,9 @@ function RevertBar(props: {
   onRevert: () => void
 }) {
   const { t } = useMessages()
-  const { revert, site } = props.data
-  if (!revert) return null
+  const { revert, site, staticTheme } = props.data
+  // Nothing is activated on a static site, and it does not say which themes are installed.
+  if (!revert || staticTheme) return null
   const previous = themeOfPin(revert.pin)
   const name = previous ? themeLabel(previous) : t('themes.default')
   return (

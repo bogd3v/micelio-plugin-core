@@ -263,6 +263,49 @@ describe('the buttons of a registry card', () => {
     expect(read(answerOf(down), { id: 'nada' })).toEqual({ ...plain, reason: 'noStatus' })
   })
 
+  it('offers only Remove on a static site, and says why the pinned and the previous theme stay', () => {
+    const pin = pinOf('sendero', '2.1.0')
+    const built = {
+      status: null,
+      staticTheme: { id: 'bogota', version: null, packageDigest: 'sha256:b' },
+    }
+    const read = (changes: Partial<Answer>, isStatic = true) => {
+      const answer = answerOf({ status: null, ...changes })
+      return themeActions(cardOf(answer, 'sendero'), isStatic ? { ...answer, ...built } : answer)
+    }
+    const absent = { kind: 'absent' }
+    const none = { install: absent, remove: absent, activate: absent, installAndActivate: absent }
+    const listed = { installed: [entry('sendero', 'unknown')], catalogue: null }
+
+    expect(read(listed)).toEqual({ ...none, remove: { kind: 'offered' } })
+    const kept = { ...none, remove: { kind: 'disabled', reason: 'pinned' } }
+    expect(read({ ...listed, pin })).toEqual(kept)
+    expect(read({ ...listed, revert: { pin, isInstalled: false } })).toEqual(kept)
+    // Another digest is another package.
+    const other = { ...pin, themeDigest: 'sha256:other' }
+    expect(read({ ...listed, pin: other })).toEqual({ ...none, remove: { kind: 'offered' } })
+    // A registry card, should a catalogue answer beside the file.
+    expect(read({})).toEqual(none)
+    // The same answers without the file offer more, or give a reason that a static site does not have.
+    expect(read(listed, false).activate).toEqual({ kind: 'disabled', reason: 'noStatus' })
+    expect(read({}, false).install).toEqual({ kind: 'offered' })
+  })
+
+  it("disables the preview's button on a static site, with its own reason", () => {
+    const staticTheme = { id: 'bogota', version: '1.0.0', packageDigest: 'sha256:b' }
+    const theme = { id: 'sendero', version: '2.1.0' }
+    for (const changes of [
+      { catalogue: null },
+      { catalogue: null, installed: [entry('sendero', 'unknown')] },
+      // The list is full: that is not why.
+      { installed: others(8) },
+    ]) {
+      const answer = answerOf({ status: null, ...changes })
+      expect(previewActivation(theme, { ...answer, staticTheme }).reason).toBe('static')
+      expect(previewActivation(theme, { ...answer, staticTheme: null }).reason).not.toBe('static')
+    }
+  })
+
   it('offers the preview of a registry theme only when a store holds it', () => {
     const held = holding('deployment')
     const read = (answer: Answer, id = 'sendero', version = '2.1.0') => {

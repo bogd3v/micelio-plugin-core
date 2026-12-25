@@ -16,6 +16,8 @@ With the permission, the Content Manager still edits the pin (**Content Manager 
 
 The plugin's server asks the site's frontend, at the origin of the site's `url`, for `GET /api/theme/status` and `GET /api/theme/catalogue`, at most two seconds each, every time the page loads. The browser never calls the frontend or the registry. The frontend must be a `micelio` image that serves both routes (bogd3v/micelio#403 and #993) and the preview of a theme (bogd3v/micelio#736); a frontend that does not answer is said so on the page, which then shows only the [installed themes](#installed-themes) of the site, each **Unknown**. From bogd3v/micelio#1018 on, the catalogue also names each installed theme's name, modes and layout variants, and each report's checks and manual accessibility check; an older frontend's cards show the theme's id instead of its name, no modes or variants, and **Admitted** alone.
 
+When the frontend gives no status, the server also asks the site for `/_micelio.json`, with two seconds of its own: the file a static build of `micelio` publishes, with the theme it was built with. A site that has it is a [static site](#static-sites).
+
 The **Site** picker, beside the title, chooses the site; the subtitle names the theme it runs. Three tabs list the themes, **Installed** first:
 
 - **Installed (n)**: the themes of the frontend's stores, the one it renders first, with a 2 px green border and the badge **Active**; the others have **Installed**.
@@ -41,7 +43,7 @@ The column **What changes**, on the right, says:
 
 - **If you activate**: whether it needs a rebuild (**No rebuild** for a data-only theme, which the frontend switches at runtime and the static site picks up on its next publish, and for a code theme the frontend's image is built with; **Needs a rebuild** for a code theme it lacks); and, when the site has accent overrides (**Customize**) for modes the candidate does not have, how many do not apply and which modes, with a link to **Customize**. The frontend applies an override by mode id, so an override of a mode the candidate has still applies. The page reads the overrides from the site's entry through the Content Manager's admin API, as the Customize page does: a role that cannot read the **Site** type, or a frontend whose catalogue does not list the candidate's modes (one before bogd3v/micelio#1018, or a theme in none of its stores), gets no such item.
 - **Checks**: the candidate's admission chips, as on its card. Contrast and axe were proven at admission and do not depend on the site's content.
-- That an activation is recorded and can be reverted from the Themes page.
+- That an activation is recorded and can be reverted from the Themes page; on a [static site](#static-sites), that nothing is activated or reverted there.
 
 ## Activate
 
@@ -74,6 +76,15 @@ An admin user may send `activate` and `revert` 5 times a minute, the two togethe
 ## Revert
 
 After an activation the page shows **Revert to <theme>**: it writes back the pin that activation replaced, while the frontend still holds that theme (built in, or the frontend's active or last good theme). A revert is not reverted, and a pin changed in the Content Manager after the activation is not overwritten: the page then offers no revert.
+
+## Static sites
+
+A static or landing site has no server: it uses the theme it was built with, and its [installed themes](#installed-themes) have no effect on it (ADR-0009 of `micelio`, amendment of 2026-12-01). When the site publishes the file of its build, the page says **<site> is a static site** and names that theme, in place of "The frontend did not answer". Without the file (a build of `micelio` before bogd3v/micelio#315, or a host that does not serve it) the page still says that the frontend did not answer.
+
+- Nothing is installed or activated there: no card has **Install**, **Activate** or **Install and activate**, there is no **Revert**, and the button of the theme preview is disabled, with its reason.
+- To change the theme of the default site, set the pin in **Content Manager → Site → Theme**: the next build uses it, and the published site keeps its theme until then.
+- A build reads the pin of the default site only (bogd3v/micelio#1013), so for any other site the page says that a build does not read its pin yet.
+- **Remove** works, so the list can be emptied. The theme the pin names and the one the last activation replaced stay until the pin is changed, and their cards say so.
 
 ## Installed themes
 
@@ -120,6 +131,7 @@ The list travels with the site in its archive. An import by a user who may not c
 | On the list, installed                                                                     | Offered                                                    | None                       | None                       | Offered                           |
 | On the list, failed, trying again or waiting, or with a frontend older than the list       | None                                                       | None                       | None                       | Offered                           |
 | On the list, and the frontend gives no status                                              | Disabled: says why                                         | None                       | None                       | Offered                           |
+| On the list of a [static site](#static-sites)                                              | None                                                       | None                       | None                       | Offered; disabled when held       |
 | On the list, and the site's active theme                                                   | None                                                       | None                       | None                       | Disabled: says why                |
 | On the list, and the one **Revert** goes back to                                           | As on the list                                             | None                       | None                       | Disabled: says why                |
 | Built into the frontend's image at that version, and not on the list                       | Offered, but for the active theme; disabled with no status | None                       | None                       | Disabled: it comes with the image |
@@ -137,4 +149,4 @@ Each activation and revert, and each theme added to or removed from the installe
 
 ## Sites other than the default one
 
-Today's frontend reads the theme of the default site only (ADR-0017 of `micelio`, Consequences: multi-site in the frontend is a later record). The page works for any site: the pin of another site is written and logged, and the page says that the frontend does not read it yet.
+Today's frontend reads the theme of the default site only (ADR-0017 of `micelio`, Consequences: multi-site in the frontend is a later record). The page works for any site: the pin of another site is written and logged, and the page says that the frontend does not read it yet, or, on a [static site](#static-sites), that a build does not.

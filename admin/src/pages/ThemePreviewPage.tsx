@@ -45,6 +45,7 @@ import {
   needsRebuild,
   previewActivation,
   reportOf,
+  staticThemeLabel,
   themeLabel,
   themeName,
   unappliedOverrides,
@@ -129,7 +130,7 @@ function ThemePreviewContent() {
     )
   }
 
-  const { site, status, catalogue, pages } = data
+  const { site, status, catalogue, staticTheme, pages } = data
   const keyOf = (page: (typeof pages)[number]) =>
     `${page.uid}:${page.documentId}:${page.locale ?? ''}`
   const page = pages.find((each) => keyOf(each) === pageKey) ?? pages[0]
@@ -159,6 +160,12 @@ function ThemePreviewContent() {
   const report = reportOf(listed?.report, catalogue)
   const rebuild = needsRebuild({ ...candidateRef, code }, status)
   const activation = previewActivation(candidateRef, data)
+  // A build reads the pin of the default site alone (bogd3v/micelio#1013): for another site nothing here
+  // says that the next build uses it.
+  const isUnreadStatic = staticTheme !== null && !site.isDefault
+  const reason =
+    activation.reason === 'static' && isUnreadStatic ? 'staticNotDefault' : activation.reason
+  const takes = activationRebuild({ ...candidateRef, code }, status)
   const hasButton = !rebuild && !isActive(candidateRef, status)
   const isDisabled = isChanging(change) || activation.reason !== null
   const describedBy = isChanging(change) ? noticeId : activation.reason ? reasonId : undefined
@@ -249,7 +256,12 @@ function ThemePreviewContent() {
       </TopBar>
       <Notices>
         {site.isDefault ? null : (
-          <Notice role="status" text={t('themes.notDefault', { site: site.name })} />
+          <Notice
+            role="status"
+            text={t(isUnreadStatic ? 'themes.static.notDefault' : 'themes.notDefault', {
+              site: site.name,
+            })}
+          />
         )}
         {rebuild ? (
           <Notice
@@ -258,9 +270,9 @@ function ThemePreviewContent() {
             text={t('themePreview.rebuild', { theme: themeLabel(candidateRef) })}
           />
         ) : null}
-        {hasButton && activation.reason ? (
+        {hasButton && reason ? (
           <Typography tag="p" textColor="neutral600" id={reasonId}>
-            {t(`themes.actions.reason.${activation.reason}`, {
+            {t(`themes.actions.reason.${reason}`, {
               max: MAX_INSTALLED_THEMES,
               tier,
             })}
@@ -274,7 +286,11 @@ function ThemePreviewContent() {
             <>
               <ThemeFrame
                 label={t('themePreview.current', {
-                  theme: status ? themeLabel(status.active) : '—',
+                  theme: status
+                    ? themeLabel(status.active)
+                    : staticTheme
+                      ? staticThemeLabel(staticTheme)
+                      : '—',
                 })}
                 page={page}
                 mode={mode}
@@ -297,7 +313,12 @@ function ThemePreviewContent() {
                   <Notice
                     role="alert"
                     title={t('themePreview.notInstalled.title')}
-                    text={t('themePreview.notInstalled', { theme: themeLabel(candidateRef) })}
+                    text={t(
+                      staticTheme
+                        ? 'themePreview.notInstalled.static'
+                        : 'themePreview.notInstalled',
+                      { theme: themeLabel(candidateRef) }
+                    )}
                   />
                 </NotInstalled>
               )}
@@ -309,12 +330,13 @@ function ThemePreviewContent() {
           )}
         </Band>
         <WhatChanges
-          rebuild={activationRebuild({ ...candidateRef, code }, status)}
+          rebuild={isUnreadStatic && takes === 'none' ? 'notRead' : takes}
           candidate={themeLabel(candidateRef)}
           candidateId={candidate.id}
           unapplied={unapplied(installedTheme(candidateRef, catalogue)?.modes)}
           customizePath={`/plugins/${PLUGIN_ID}/customize${siteQuery}`}
           report={report}
+          isStatic={staticTheme !== null}
         />
       </Body>
     </Shell>

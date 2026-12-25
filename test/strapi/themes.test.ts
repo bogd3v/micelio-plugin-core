@@ -11,7 +11,14 @@ import type {
 } from '../../server/src/types/themes'
 import { closedOrigin } from './frontend'
 import { cleanupStrapi, setupStrapi } from './harness'
-import { newThemeBehaviour, startThemeSite, type ThemeSite } from './theme-site'
+import {
+  buildFileOf,
+  newThemeBehaviour,
+  servingFile,
+  startThemeSite,
+  type ThemeBehaviour,
+  type ThemeSite,
+} from './theme-site'
 import { adminService } from './services'
 
 const PASSWORD = 'Password1234'
@@ -951,6 +958,100 @@ describe('the themes routes', () => {
     })
     expect(shop.status).toBe(502)
     expect(await shop.json()).toMatchObject({ code: 'themeIndexUnavailable' })
+  })
+
+  it('answers the theme of a static site from the file its build publishes, and null for any other answer', async () => {
+    const { behaviour } = frontend.themes
+    const packageDigest = buildFileOf('sendero', '2.1.0').theme.packageDigest
+    try {
+      behaviour.buildFile = servingFile(buildFileOf('sendero', '2.1.0'))
+      // A frontend that answers its status is never asked for the file.
+      const asked = behaviour.buildFileAsked
+      const dynamic = await read()
+      expect(dynamic.status?.active.id).toBe('bogota')
+      expect(dynamic.staticTheme).toBeNull()
+      expect(behaviour.buildFileAsked).toBe(asked)
+
+      behaviour.isDown = true
+      const data = await read()
+      expect([data.status, data.catalogue]).toEqual([null, null])
+      // The fields of the file the page has no use for are not passed on.
+      expect(data.staticTheme).toEqual({ id: 'sendero', version: '2.1.0', packageDigest })
+      expect(behaviour.buildFileAsked).toBe(asked + 1)
+      behaviour.buildFile = servingFile(buildFileOf('bogota', null))
+      expect((await read()).staticTheme).toMatchObject({ id: 'bogota', version: null })
+
+      // Nothing is activated there, and the refused request does not ask for the file.
+      const before = behaviour.buildFileAsked
+      const refused = await call('/micelio/themes/activate', { id: 'bogota' })
+      expect(refused.status).toBe(502)
+      expect(await refused.json()).toMatchObject({ code: 'themesFrontendUnavailable' })
+      expect(await pinOf('default')).toEqual({
+        themeId: null,
+        themeVersion: null,
+        themeDigest: null,
+      })
+      expect(behaviour.buildFileAsked).toBe(before)
+
+      const file = JSON.stringify(buildFileOf('sendero', '2.1.0'))
+      const others: [string, ThemeBehaviour['buildFile']][] = [
+        ['no file', undefined],
+        ['a page of HTML', (response) => response.writeHead(200).end('<!doctype html><p>Hi</p>')],
+        ['the file with a 503', (response) => response.writeHead(503).end(file)],
+        ['cut JSON', (response) => response.writeHead(200).end(file.slice(0, -2))],
+        ['no body', (response) => response.writeHead(200).end()],
+        ['a list', servingFile([buildFileOf('sendero', '2.1.0')])],
+        ['no theme', servingFile({})],
+        ['an id that is markup', servingFile(buildFileOf('<img>', '2.1.0'))],
+        ['a closed connection', (response) => response.destroy()],
+      ]
+      for (const [name, buildFile] of others) {
+        behaviour.buildFile = buildFile
+        const answered = await call('/micelio/themes')
+        expect(answered.status, name).toBe(200)
+        const { data: other } = (await answered.json()) as { data: ThemesAnswer }
+        expect(other.staticTheme, name).toBeNull()
+      }
+      // A site whose origin refuses the connection.
+      const shop = await call('/micelio/themes?site=shop')
+      expect(((await shop.json()) as { data: ThemesAnswer }).data.staticTheme).toBeNull()
+    } finally {
+      behaviour.buildFile = undefined
+    }
+  })
+
+  it('reads no build file that is too large or too slow, and follows a redirect to it', async () => {
+    const { behaviour } = frontend.themes
+    const target = await startThemeSite()
+    const file = buildFileOf('sendero', '2.1.0')
+    const padded = (bytes: number) => {
+      const text = JSON.stringify({ ...file, pad: '' })
+      return { ...file, pad: 'x'.repeat(bytes - text.length) }
+    }
+    let late: NodeJS.Timeout | undefined
+    try {
+      behaviour.isDown = true
+      behaviour.buildFile = servingFile(padded(64 * 1024))
+      expect((await read()).staticTheme?.id).toBe('sendero')
+      behaviour.buildFile = servingFile(padded(64 * 1024 + 1))
+      expect((await read()).staticTheme).toBeNull()
+
+      // The headers in time and the body late: the two seconds are for both.
+      behaviour.buildFile = (response) => {
+        response.writeHead(200).flushHeaders()
+        late = setTimeout(() => response.end(JSON.stringify(file)), 5000)
+      }
+      expect((await read()).staticTheme).toBeNull()
+
+      target.themes.behaviour.buildFile = servingFile(file)
+      behaviour.buildFile = (response) =>
+        response.writeHead(302, { Location: `${target.origin}/_micelio.json` }).end()
+      expect((await read()).staticTheme?.id).toBe('sendero')
+    } finally {
+      clearTimeout(late)
+      behaviour.buildFile = undefined
+      await target.close()
+    }
   })
 
   it('answers the same callers alike on activate, revert, add, remove and install-and-activate', async () => {
