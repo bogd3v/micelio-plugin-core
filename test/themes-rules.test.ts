@@ -6,6 +6,7 @@ import {
   installedFrom,
   isPinInstalled,
   isSamePin,
+  parseStaticTheme,
   parseThemeCatalogue,
   parseThemeStatus,
   pinFrom,
@@ -254,6 +255,51 @@ describe('the rules of the Themes page', () => {
     for (const registry of [undefined, {}, { install: 'no', tiers: [] }, { install: false }, []]) {
       expect(answered(registry)).toEqual({ builtIn: [] })
     }
+  })
+
+  it('reads the theme of a build file, and null for any other shape', () => {
+    const theme = { id: 'sendero', version: '2.1.0', packageDigest: DIGEST }
+    const read = (changes: Record<string, unknown>) =>
+      parseStaticTheme({ theme: { ...theme, digest: 'd', source: 'installed', ...changes } })
+    expect(read({})).toEqual(theme)
+    expect(read({ version: null })).toEqual({ ...theme, version: null })
+    expect(read({ id: '3d-1' })?.id).toBe('3d-1')
+    // The longest id and version `micelio` allows.
+    const longest = { id: 'a'.repeat(64), version: `1.0.0-${'a'.repeat(122)}` }
+    expect(longest.version).toHaveLength(128)
+    expect(read(longest)).toEqual({ ...theme, ...longest })
+
+    for (const changes of [
+      { id: undefined },
+      { id: 7 },
+      { id: 'Sendero' },
+      { id: '../sendero' },
+      { id: '<b>x</b>' },
+      { id: 'a'.repeat(65) },
+      { version: undefined },
+      { version: 2 },
+      { version: '' },
+      { version: `1.0.0-${'a'.repeat(123)}` },
+      { packageDigest: undefined },
+      { packageDigest: 'a'.repeat(64) },
+      { packageDigest: `${DIGEST}0` },
+    ]) {
+      expect(read(changes), JSON.stringify(changes)).toBeNull()
+    }
+    for (const body of [
+      null,
+      undefined,
+      'sendero',
+      7,
+      [],
+      [{ theme }],
+      {},
+      { theme: null },
+      theme,
+    ]) {
+      expect(parseStaticTheme(body), JSON.stringify(body)).toBeNull()
+    }
+    expect(parseStaticTheme({ theme: [theme] })).toBeNull()
   })
 
   it('refuses a code theme, a ninth pin, a version the index does not hold, and the removal of the active or the previous theme', () => {

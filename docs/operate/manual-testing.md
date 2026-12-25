@@ -1137,6 +1137,19 @@ The stack's frontend has a theme store (`MICELIO_THEME_STORE`, on the volume `th
 
 9. Install and activate, with the same kind of theme off the list. On its card, press **Install and activate**: the dialog says that it joins the themes of **Example Site** (**1 of 8**), and that the site switches while the page stays open. Confirm, open the site, and again after a minute: the card goes to **Installed**, the page says that it waits for the frontend to switch, and after another view of the site that the frontend renders the theme. Meanwhile **Activate**, **Install and activate** and **Revert** are disabled on every card, and **Install** and **Remove** are not. `http://localhost:3000` renders in the theme, whose card has no **Activate** and cannot be removed. Press **Revert to the default theme** and open the site after a minute: it is in `bogota` again, and the theme stays on the list with **Activate** and **Remove**. For the preview, take a theme off the list and open it by its address (step 6): its button is **Install and activate**, with the same dialog. Confirm and choose another page of the admin before the theme is installed: the site keeps its theme, and the card offers **Activate** once it is installed. After `docker compose -f compose.dev.yml stop frontend` and a reload, **Activate** on a card of the list is disabled, with the reason beside it.
 
+10. A static site ([themes-page.md](themes-page.md#static-sites)). In **Content Manager → Site**, create a second site, **Landing**, slug `landing`, with the **url** `http://localhost:4210`. A small server inside the `cms` container plays its static host, since `localhost` is that container for the CMS:
+
+    ```bash
+    docker compose -f compose.dev.yml exec -d cms node -e '
+      const theme = { id: "sendero", version: "2.1.0", digest: "f".repeat(64), packageDigest: "sha256:" + "a".repeat(64), source: "installed" }
+      require("http").createServer((request, response) => {
+        const isFile = request.url === "/_micelio.json" && !require("fs").existsSync("/tmp/no-build-file")
+        response.writeHead(isFile ? 200 : 404).end(isFile ? JSON.stringify({ theme }) : "")
+      }).listen(4210, "127.0.0.1")'
+    ```
+
+    On **Themes**, choose **Landing**: the page says **Landing is a static site**, names `sendero 2.1.0` and says that a build does not read the pin of a site that is not the default. No card has **Install** or **Activate**. After `docker compose -f compose.dev.yml exec cms touch /tmp/no-build-file` and a reload, it says that the frontend did not answer. End with `docker compose -f compose.dev.yml exec cms rm /tmp/no-build-file`: the container keeps that file, also after a restart, and the next run of this step would not find the build file. A restart of the container stops the small server.
+
 ## Try the Customize page
 
 **Micelio → Customize** edits what a site owner may change without touching the theme

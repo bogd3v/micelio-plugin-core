@@ -43,6 +43,13 @@ export interface ThemeBehaviour {
   isStatusDown?: boolean
   /** The queries the contents route was asked, as `<id>@<version>`. */
   contentsAsked: string[]
+  /**
+   * Answers `/_micelio.json`, the file a static build publishes, also while `isDown`: with it the stub
+   * plays a static host. None by default, as on a frontend, which answers `404`.
+   */
+  buildFile?: ((response: http.ServerResponse) => void) | undefined
+  /** How many times `/_micelio.json` was asked. */
+  buildFileAsked: number
 }
 
 /** The stub's theme routes, which also say what a preview of a theme would render. */
@@ -222,6 +229,7 @@ export function newThemeBehaviour(): ThemeBehaviour {
       },
     },
     contentsAsked: [],
+    buildFileAsked: 0,
   }
 }
 
@@ -333,6 +341,11 @@ export function themeRoutes(behaviour: ThemeBehaviour = newThemeBehaviour()): Th
       (await catalogue()).installed.some((theme) => theme.id === id && theme.version === version),
     answer: async (request, response) => {
       const { pathname: path, searchParams } = new URL(request.url ?? '/', 'http://stub')
+      if (path === '/_micelio.json') {
+        behaviour.buildFileAsked += 1
+        behaviour.buildFile?.(response)
+        return behaviour.buildFile !== undefined
+      }
       const isContents = path === '/api/theme/contents'
       if (path !== '/api/theme/status' && path !== '/api/theme/catalogue' && !isContents) {
         return false
@@ -373,6 +386,27 @@ export function themeRoutes(behaviour: ThemeBehaviour = newThemeBehaviour()): Th
       return true
     },
   }
+}
+
+/**
+ * What the build of a static site writes for a theme: `auditResolvedTheme` of
+ * `modules/theme/built-in-store.ts` of `micelio`.
+ */
+export function buildFileOf(id: string, version: string | null) {
+  return {
+    theme: {
+      id,
+      version,
+      digest: 'f'.repeat(64),
+      packageDigest: digestOf(id, version ?? ''),
+      source: 'built-in',
+    },
+  }
+}
+
+/** Answers `body` as the file of a static build. */
+export const servingFile = (body: unknown) => (response: http.ServerResponse) => {
+  response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(body))
 }
 
 /** Starts a stub frontend on 127.0.0.1 that answers the theme routes and 404 to anything else. */

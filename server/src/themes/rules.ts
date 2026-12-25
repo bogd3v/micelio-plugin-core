@@ -15,6 +15,7 @@ import type {
   FrontendThemeStatus,
   InstalledTheme,
   RequestedTheme,
+  StaticTheme,
   ThemeIdentity,
   ThemeIndex,
   ThemePin,
@@ -65,6 +66,12 @@ export const isRecord = (value: unknown): value is Record<string, unknown> =>
 export const isString = (value: unknown): value is string => typeof value === 'string'
 
 const optionalString = (value: unknown): string | undefined => (isString(value) ? value : undefined)
+
+// What `micelio` allows in the file of a static build: `THEME_ID` and `VERSION_MAX_LENGTH` of its
+// `modules/theme/constants.ts`, and `THEME_DIGEST` of its `modules/theme/registry/constants.ts`.
+const STATIC_THEME_ID = /^(?=.{1,64}$)[a-z0-9]+(-[a-z0-9]+)*$/
+const PACKAGE_DIGEST = /^sha256:[0-9a-f]{64}$/
+const MAX_VERSION_LENGTH = 128
 
 // The states a frontend's status gives a pin (bogd3v/micelio#1033).
 const PIN_STATES: readonly FrontendInstalledPin['state'][] = ['installed', 'installing', 'failed']
@@ -338,6 +345,21 @@ export function parseThemeStatus(body: unknown): FrontendThemeStatus | null {
     },
     ...(Array.isArray(body.pins) ? { pins: body.pins.flatMap(reportedPinOf) } : {}),
   }
+}
+
+/**
+ * The theme of the file a static build publishes (`/_micelio.json`), or `null` when the body is not one:
+ * a static host may answer anything there.
+ */
+export function parseStaticTheme(body: unknown): StaticTheme | null {
+  if (!isRecord(body) || !isRecord(body.theme)) return null
+  const { id, version, packageDigest } = body.theme
+  if (!isString(id) || !STATIC_THEME_ID.test(id)) return null
+  if (!isString(packageDigest) || !PACKAGE_DIGEST.test(packageDigest)) return null
+  // The build writes `null` for a theme without a version.
+  if (version === null) return { id, version, packageDigest }
+  if (!isString(version) || version === '' || version.length > MAX_VERSION_LENGTH) return null
+  return { id, version, packageDigest }
 }
 
 /**

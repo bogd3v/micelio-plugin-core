@@ -5,6 +5,7 @@ import type {
   FrontendThemeCatalogue,
   FrontendThemeStatus,
   InstalledTheme,
+  StaticTheme,
   ThemePin,
   ThemesAnswer,
 } from '../../../server/src/types/themes'
@@ -84,8 +85,11 @@ type ThemeAction<Reason extends string> =
 /** Why Install is disabled: the frontend installs no theme, not one of this tier, or the list is full. */
 type InstallReason = 'off' | 'tier' | 'full'
 
-/** Why Remove is disabled: the site's active theme, the one a revert goes back to, or a theme of the image. */
-type RemoveReason = 'active' | 'previous' | 'builtIn'
+/**
+ * Why Remove is disabled: the site's active theme, the one a revert goes back to, or a theme of the image;
+ * on a static site, `pinned` for the first two, which only a change of the pin frees.
+ */
+type RemoveReason = 'active' | 'previous' | 'builtIn' | 'pinned'
 
 /** Why a button that activates is disabled: the frontend gives no status, so the server would refuse it. */
 type ActivateReason = 'noStatus'
@@ -108,8 +112,8 @@ export interface PreviewActivation {
   isInstall: boolean
   /** Whether the site's list has the theme already. */
   isListed: boolean
-  /** Why the button is disabled; `null` when it is not. */
-  reason: InstallReason | ActivateReason | null
+  /** Why the button is disabled, `static` on a static site; `null` when it is not. */
+  reason: InstallReason | ActivateReason | 'static' | null
 }
 
 /** What a semver change from one version to another is. */
@@ -413,7 +417,8 @@ export function reportOf(
 }
 
 /** What the buttons of a theme are decided from: these fields of the answer of `GET /micelio/themes`. */
-type ActionsAnswer = Pick<ThemesAnswer, 'installed' | 'pin' | 'revert' | 'status' | 'catalogue'>
+type ActionsAnswer = Pick<ThemesAnswer, 'installed' | 'pin' | 'revert' | 'status' | 'catalogue'> &
+  Partial<Pick<ThemesAnswer, 'staticTheme'>>
 
 /**
  * The buttons of a registry card (issues #292 and #420), from the answer of `GET /micelio/themes`; all
@@ -423,7 +428,8 @@ type ActionsAnswer = Pick<ThemesAnswer, 'installed' | 'pin' | 'revert' | 'status
  * A theme of the list is decided by the list, built into the image or not: it has no action while it
  * installs, and its Remove is disabled for the site's active theme and the one a revert goes back to,
  * as the server refuses them. A frontend that does not say what it installs installs every tier. The
- * active theme, the one the site's pin names, has neither Activate nor Install and activate.
+ * active theme, the one the site's pin names, has neither Activate nor Install and activate. A static site
+ * offers Remove alone: it keeps the theme it was built with.
  */
 export function themeActions(card: ThemeCardModel, answer: ActionsAnswer): ThemeActions {
   const absent = { kind: 'absent' } as const
@@ -434,6 +440,7 @@ export function themeActions(card: ThemeCardModel, answer: ActionsAnswer): Theme
     installAndActivate: absent,
   }
   if (card.kind !== 'registry') return none
+  if (answer.staticTheme) return { ...none, remove: staticRemove(card, answer) }
   const { status, catalogue } = answer
   const { id, version = '' } = card.theme
   const isInImage = isBuiltIn(card.theme, catalogue)
@@ -473,6 +480,17 @@ export function themeActions(card: ThemeCardModel, answer: ActionsAnswer): Theme
   return { ...none, install, installAndActivate: reason ? install : activate }
 }
 
+/** Remove on a static site: disabled for the themes the server keeps, the pinned one and the one a revert goes back to. */
+function staticRemove(
+  { theme, listed }: ThemeCardModel,
+  { pin, revert }: ActionsAnswer
+): ThemeActions['remove'] {
+  if (!listed) return { kind: 'absent' }
+  const own = { themeId: theme.id, themeVersion: theme.version, themeDigest: listed.digest }
+  const isHeld = isSamePin(own, pin) || (revert !== null && isSamePin(own, revert.pin))
+  return isHeld ? { kind: 'disabled', reason: 'pinned' } : { kind: 'offered' }
+}
+
 /**
  * What activating `theme` from its preview does, and why it cannot (issue #420). It does not say that a
  * code theme needs a rebuild ({@link needsRebuild}) nor that the theme is active ({@link isActive}).
@@ -480,11 +498,12 @@ export function themeActions(card: ThemeCardModel, answer: ActionsAnswer): Theme
  * @remarks
  * A theme of the image goes through `activate`, and so does one that no catalogue and no list names,
  * which the server refuses. Any other joins the site's list, so its button is disabled where Install
- * would be.
+ * would be. On a static site it is always disabled.
  */
 export function previewActivation(theme: ThemeRef, answer: ActionsAnswer): PreviewActivation {
   const { status, catalogue } = answer
-  const noStatus = status ? null : 'noStatus'
+  const isStatic = Boolean(answer.staticTheme)
+  const noStatus = isStatic ? 'static' : status ? null : 'noStatus'
   const isInImage =
     isBuiltIn(theme, catalogue) ||
     status?.available.builtIn.some(
@@ -503,7 +522,7 @@ export function previewActivation(theme: ThemeRef, answer: ActionsAnswer): Previ
     route: 'install',
     isInstall: !held && listed?.state !== 'installed',
     isListed: listed !== undefined,
-    reason: (listed ? null : installRefusal(published?.tier, answer)) ?? noStatus,
+    reason: (listed || isStatic ? null : installRefusal(published?.tier, answer)) ?? noStatus,
   }
 }
 
@@ -594,6 +613,11 @@ export function isInstalled(theme: ThemeRef, catalogue: FrontendThemeCatalogue |
 /** `id version`, or the id alone. */
 export function themeLabel(theme: ThemeRef): string {
   return theme.version ? `${theme.id} ${theme.version}` : theme.id
+}
+
+/** {@link themeLabel} of the theme a static site was built with. */
+export function staticThemeLabel({ id, version }: StaticTheme): string {
+  return themeLabel(version === null ? { id } : { id, version })
 }
 
 /** The theme a pin names; `null` for an empty pin, the instance's default. */

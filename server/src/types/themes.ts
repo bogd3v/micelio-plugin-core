@@ -247,6 +247,18 @@ export interface ThemePreviewPage {
   pageType: string
 }
 
+/**
+ * The theme a static or landing site was built with, from the `/_micelio.json` its build publishes
+ * (`auditResolvedTheme` of `modules/theme/built-in-store.ts` of `micelio`; bogd3v/micelio#315).
+ */
+export interface StaticTheme {
+  id: string
+  /** `null` for a theme that has none. */
+  version: string | null
+  /** `sha256:` of the package. */
+  packageDigest: string
+}
+
 /** What `GET /micelio/themes?site=` answers. */
 export interface ThemesAnswer {
   /** The sites the page can switch to, the default one first. */
@@ -261,6 +273,11 @@ export interface ThemesAnswer {
   status: FrontendThemeStatus | null
   /** The frontend's catalogue; `null` when it did not answer within two seconds, or answered something else. */
   catalogue: FrontendThemeCatalogue | null
+  /**
+   * The theme the published site was built with, when the frontend gives no status and the site has the
+   * file a static build publishes; `null` otherwise. A static site installs and activates nothing.
+   */
+  staticTheme: StaticTheme | null
   /**
    * The pin the last activation of the site replaced, which `POST /micelio/themes/revert` writes back;
    * `null` when there is none to revert to. `isInstalled` says whether the frontend still holds it.
