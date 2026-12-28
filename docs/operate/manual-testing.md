@@ -691,10 +691,10 @@ stack's `page` is site-scoped and holds every block, so it shows what the page d
      -d "{\"data\":{\"title\":\"$1\",\"slug\":\"$1\",\"sections\":[$2]}}"; }
    ```
 
-2. Open the page. The table lists the 22 blocks of the catalogue, all on, and the line above it
-   reads "0 disabled on default · 22 enabled". `PALETTE` lists 22 ids, `hero` among them.
-3. Switch **Hero** off. The row turns grey and the line reads "1 disabled on default · 21
-   enabled". `PALETTE` lists 21 ids and no `hero`. **Disabled only** leaves that one row.
+2. Open the page. The table lists the 23 blocks of the catalogue, all on, and the line above it
+   reads "0 disabled on default · 23 enabled". `PALETTE` lists 23 ids, `hero` among them.
+3. Switch **Hero** off. The row turns grey and the line reads "1 disabled on default · 22
+   enabled". `PALETTE` lists 22 ids and no `hero`. **Disabled only** leaves that one row.
 4. Try to add the disabled block:
 
    ```bash
@@ -995,6 +995,51 @@ stack's `page` is site-scoped and holds every block, so it shows what the page d
    ```
 
 5. In the builder, open "Steps": the palette lists **Steps** under the writing blocks, and typing _cronología_ finds it. Select the first one: the panel shows **Variant**, **Icon style** and the two **Items**; an item shows **Title**, **Text** and the icon picker of **Icon**. Its date has no input there: change the title, save, and the Content Manager's form still shows the date.
+
+## Try the tabs
+
+`tabs` (`shared.tabs`) shows one panel per platform or language, in a page and in an article ([`docs/blocks.md`](../blocks.md#tabs)). A frontend that does not render it yet leaves it out of the page.
+
+1. Create the first admin and an API token of type **Full access**, as in [Try the block options](#try-the-block-options): `read -rs TOKEN && export TOKEN`, and `ADMIN` as in [Try the block catalogue](#try-the-block-catalogue).
+2. The catalogue lists the block with its options, the fields of a tab, its island and the bytes its icons add:
+
+   ```bash
+   curl -s 'localhost:1337/micelio/blocks?site=default' -H "Authorization: Bearer $ADMIN" \
+     | jq -c '.data[] | select(.id == "tabs") | .group, (.options | map_values(.values)), (.schema.properties.items.items.properties | keys_unsorted), [.cost.island.id, .cost.island.budget, .cost.island.alternative], .cost.icons'
+   # "both"
+   # {"variant":["tabs","pills"],"iconStyle":["outline","filled"]}
+   # ["itemId","label","body","icon"]
+   # ["tabs","tabs",["items"]]
+   # 97
+   ```
+
+3. A page takes pills with an icon, and a block with no `variant`, which starts as `tabs`:
+
+   ```bash
+   curl -s -g -X POST 'localhost:1337/api/pages?status=draft&populate[sections][on][shared.tabs][populate]=items' \
+     -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+     -d '{"data":{"title":"Tabs","slug":"tabs","sections":[{"__component":"shared.tabs","variant":"pills","items":[{"label":"Linux","body":"Run `npm ci`.","icon":"map-pin"},{"label":"macOS","body":"The **same**."}]},{"__component":"shared.tabs","items":[{"label":"Only","body":"Text"}]}]}}' \
+     | jq -c '.data.sections[] | [.variant, .iconStyle, (.items[] | [.label, .icon, (.itemId | type)])]'
+   # ["pills","outline",["Linux","map-pin","string"],["macOS",null,"string"]]
+   # ["tabs","outline",["Only",null,"string"]]
+   ```
+
+4. A heading in the body of a tab is refused, in a page and in an article, and the answer names the tab; so is a `variant` the block does not offer. Nothing is created:
+
+   ```bash
+   TABS() { curl -s -X POST "localhost:1337/api/$1?status=draft" \
+     -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+     -d "{\"data\":{\"title\":\"No\",\"slug\":\"no-tabs\",\"$2\":[{\"__component\":\"shared.tabs\",$3}]}}" \
+     | jq -c '[.status, .code, .item, .option // .detail]'; }
+   TABS pages sections '"items":[{"label":"A","body":"Text"},{"label":"B","body":"Text\n\n### Deep"}]'
+   TABS articles blocks '"items":[{"label":"A","body":"## Careful"}]'
+   TABS pages sections '"variant":"accordion","items":[{"label":"A","body":"Text"}]'
+   # [400,"tabsHeadingInvalid",1,"The tabs block at sections.0 has the h3 \"Deep\" on line 3 of the body of item 1; the body of a tab has no headings"]
+   # [400,"tabsHeadingInvalid",0,"The tabs block at blocks.0 has the h2 \"Careful\" on line 1 of the body of item 0; the body of a tab has no headings"]
+   # [400,"blockOptionInvalid",null,"variant"]
+   ```
+
+5. In the builder, open "Tabs": the palette lists **Tabs** under the writing blocks with the island badge, and typing _pestañas_ finds it. Select the first one: the panel shows **Variant**, **Icon style** and the two **Items**, and _What this costs the visitor_ says that the static site and feeds get the panels. An item shows **Label**, **Body** and the icon picker of **Icon**. Type `## Careful` in **Body** and save: the builder says why it is refused, and which item to fix, counted from 0 (item 0 is the panel's **Item 1**).
 
 ## Try the plans of a pricing
 

@@ -1,8 +1,7 @@
 import { useTheme } from 'styled-components'
 
 import { useMessages } from '../../messages'
-import { weightText, type IslandInfo } from '../../utils/builder/islands'
-import { alternativeName } from './IslandBadge'
+import { alternativeName, weightText, type IslandInfo } from '../../utils/builder/islands'
 
 /** What the island costs the visitor, and when (the Heavy island artboard): in the design's blue. */
 export function IslandCost(props: { island: IslandInfo; name: string }) {
@@ -27,7 +26,7 @@ export function IslandCost(props: { island: IslandInfo; name: string }) {
       </strong>
       {t(`builder.island.cost.${island.trigger}`, {
         weight: t(`builder.island.${weight.unit}`, { value: weight.value }),
-        alternative: alternativeName(t, island.alternative[0]),
+        alternative: alternativeName(t, island),
       })}
     </section>
   )

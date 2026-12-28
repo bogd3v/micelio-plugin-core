@@ -571,6 +571,7 @@
   "builder.island.alternative.expectedOutput": "salida esperada",
   "builder.island.alternative.items": "imágenes",
   "builder.island.alternative.plans": "planes",
+  "builder.island.alternative.tabs.items": "paneles",
   "builder.toast.added": "{name} añadido",
   "builder.toast.moved": "Bloque movido",
   "builder.toast.duplicated": "Bloque duplicado",

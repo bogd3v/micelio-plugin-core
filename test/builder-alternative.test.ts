@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { BLOCKS } from '../contract/blocks'
-import { alternativeMark, islandOf } from '../admin/src/utils/builder/islands'
+import { alternativeMark, alternativeName, islandOf } from '../admin/src/utils/builder/islands'
 import type { CatalogueEntry } from '../admin/src/utils/builder/palette'
 import en from '../admin/src/translations/en.json'
 import es from '../admin/src/translations/es.json'
@@ -53,5 +53,17 @@ describe("the builder panel and a gallery's static alternative", () => {
   it("names a pricing's plans in English and in Spanish", () => {
     expect((en as Record<string, string>)['builder.island.alternative.plans']).toBe('plans')
     expect((es as Record<string, string>)['builder.island.alternative.plans']).toBe('planes')
+  })
+
+  // The `items` of a gallery are images and those of a `tabs` are panels (micelio-cms#465).
+  it("names a tabs' items panels, and a gallery's images still", () => {
+    const nameIn = (messages: Record<string, string>, id: string) => {
+      const entry = BLOCKS.find((block) => block.id === id) as unknown as CatalogueEntry
+      return alternativeName((key) => messages[key] ?? key, islandOf(entry)!)
+    }
+    expect(nameIn(en, 'tabs')).toBe('panels')
+    expect(nameIn(es, 'tabs')).toBe('paneles')
+    expect(nameIn(en, 'gallery')).toBe('images')
+    expect(nameIn(es, 'pricing')).toBe('planes')
   })
 })

@@ -1,6 +1,6 @@
 import styled from 'styled-components'
 
-import { hasMessage, useMessages, type Messages } from '../../messages'
+import { useMessages, type Messages } from '../../messages'
 import { weightText, type IslandInfo } from '../../utils/builder/islands'
 import { KindIcon } from './icons'
 
@@ -34,13 +34,6 @@ function badgeText(
     return t('builder.island.becomes', { kind, alternative: parts.alternative })
   }
   return badgeParts(t, island, parts).join(' · ')
-}
-
-/** The name of an alternative's field for a sentence: `poster`, `expected output`; the field's own name when the plugin has none. */
-export function alternativeName(t: Messages['t'], field: string | undefined): string {
-  if (field === undefined) return ''
-  const id = `builder.island.alternative.${field}`
-  return hasMessage(id) ? t(id) : field
 }
 
 /** The island's colours: the design's `secondary` token, which is reserved for islands. */

@@ -53,7 +53,7 @@ export const GROUP = component(
  * icon a block can hold (a link's, the hero badge's, a feature's). The link icons are measured
  * (micelio-cms#462): 95 B each, 95.3 in some builds, under the 97 declared. The hero badge's, the
  * ones of a feature and its badges, the one of a media showcase's bullet, the one of a plan's
- * feature, a callout's and a step's are not measured yet.
+ * feature, a callout's, a step's and a tab's are not measured yet.
  */
 export const SPRITE_ENTRY = 97
 
@@ -226,6 +226,17 @@ export const step = part('shared.step', {
   text: text({ required: true }),
   ...iconFields({ required: false }),
   date: date(),
+})
+/**
+ * One tab of a `tabs` (micelio-cms#465): its `label`, a heading in the static alternative, and the
+ * Markdown of its panel. Its icon is decorative beside the `label`. At save a heading in `body` is
+ * refused (`tabsHeadingInvalid`).
+ */
+export const tab = part('shared.tab', {
+  itemId: ITEM_ID,
+  label: string({ required: true }),
+  body: richtext({ required: true }),
+  ...iconFields({ required: false }),
 })
 // The column and the row of a `table` (micelio-cms#449): a row holds one string per column, in the
 // order of the columns; at save a row with another number of cells is refused (`tableCellsInvalid`).
