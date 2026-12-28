@@ -2,7 +2,7 @@
 
 The blocks a page is made of, as a contract ([ADR-0018](https://github.com/bogd3v/micelio/blob/main/docs/adr/0018-blocks-as-a-contract.md)): each block has a stable `id`, the `schema` of the Strapi component that stores its content, its presentation `options`, its `cost`, its `static` alternative and its `category`, and optionally the `module` of `site.modules` it needs and the `synonyms` the palette's search matches ([Categories](#categories)). The catalogue is the builder's palette and the theme creator's reference.
 
-The first catalogue was the 19 blocks of ADR-0018, section 6, read from `micelio-cms` `v0.4.0`; it has 23 now: `rich-text` (`section.rich-text`, the page's Markdown section) left it and `prose` (`shared.rich-text`) is the one block for running Markdown text, allowed in a page and in an article ([Prose](#prose), micelio-cms#445), `slider` (`shared.slider`) left it for the `slider` variant of `gallery`, which takes captions and credits and is allowed in both zones ([Gallery](#gallery), micelio-cms#446), `reusable` (`section.reusable`) references a reusable block ([Reusable](#reusable), ADR-0022), `code` (`shared.code`) shows code with a file name, highlighted lines and a caption ([Code](#code), micelio-cms#448), `table` (`shared.table`) is a table of data with a caption and header cells ([Table](#table), micelio-cms#449), `callout` (`shared.callout`) is a note, a tip or a warning that stands out from the text ([Callout](#callout), micelio-cms#464), `steps` (`shared.steps`) is an ordered list of steps, a procedure or a project's history ([Steps](#steps), micelio-cms#466), and `tabs` (`shared.tabs`) shows one panel per platform or language ([Tabs](#tabs), micelio-cms#465). It changes no block's content: the components stay in `micelio-cms` until the cut-over of release line 0.7. The presentation options of the vocabulary ([below](#presentation-options)) are the one addition.
+The first catalogue was the 19 blocks of ADR-0018, section 6, read from `micelio-cms` `v0.4.0`; it has 24 now: `rich-text` (`section.rich-text`, the page's Markdown section) left it and `prose` (`shared.rich-text`) is the one block for running Markdown text, allowed in a page and in an article ([Prose](#prose), micelio-cms#445), `slider` (`shared.slider`) left it for the `slider` variant of `gallery`, which takes captions and credits and is allowed in both zones ([Gallery](#gallery), micelio-cms#446), `reusable` (`section.reusable`) references a reusable block ([Reusable](#reusable), ADR-0022), `code` (`shared.code`) shows code with a file name, highlighted lines and a caption ([Code](#code), micelio-cms#448), `table` (`shared.table`) is a table of data with a caption and header cells ([Table](#table), micelio-cms#449), `callout` (`shared.callout`) is a note, a tip or a warning that stands out from the text ([Callout](#callout), micelio-cms#464), `steps` (`shared.steps`) is an ordered list of steps, a procedure or a project's history ([Steps](#steps), micelio-cms#466), `tabs` (`shared.tabs`) shows one panel per platform or language ([Tabs](#tabs), micelio-cms#465), and `toc` (`shared.toc`) is a table of contents ([Table of contents](#table-of-contents), micelio-cms#456). It changes no block's content: the components stay in `micelio-cms` until the cut-over of release line 0.7. The presentation options of the vocabulary ([below](#presentation-options)) are the one addition.
 
 ## Where it lives
 
@@ -10,7 +10,7 @@ The first catalogue was the 19 blocks of ADR-0018, section 6, read from `micelio
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `contract/blocks.ts`          | The catalogue, the source of truth: `BLOCKS` joins the entries of the next two files and holds `reusable`, its last one. Everything else imports the catalogue from here |
 | `contract/section-blocks.ts`  | The entries stored in a `section.*` component, `gallery` included                                                                                                        |
-| `contract/article-blocks.ts`  | The entries stored in a `shared.*` component, the ones allowed in both zones (`prose`, `code`, `table`, `callout`, `steps`, `tabs`) included                             |
+| `contract/article-blocks.ts`  | The entries stored in a `shared.*` component, the ones allowed in both zones (`prose`, `code`, `table`, `callout`, `steps`, `tabs`, `toc`) included                      |
 | `contract/block-parts.ts`     | What the entries share: the parts (`section.link`, `shared.image-credit`) and the fields every block or section has (`blockId`, `eyebrow`, `anchor`, `group`)            |
 | `contract/block-options.ts`   | `variant` and `presentation`, with which an entry declares its options                                                                                                   |
 | `contract/block-types.ts`     | The types of an entry, the modules of a site and the categories of the palette ([Categories](#categories))                                                               |
@@ -40,14 +40,14 @@ A change to the catalogue follows ADR-0018, section 2: a new block, option, opti
 
 Every entry has a `category`, where the builder's palette lists it whatever zone it is allowed in (#210): one of `structure`, `writing`, `media`, `data`, `conversion` and `people`, in the order the palette shows them (`BLOCK_CATEGORIES`, `contract/block-types.ts`). `group` stays the zone a block is allowed in. An entry may add `synonyms`: other words for the block, in English and Spanish and in lower case, that the palette's search matches as it matches the name ("carousel" and "carrusel" find `gallery`, "accordion" finds `faq`); the search ignores case and accents. Both are metadata of the entry, not content: neither is in `contract/blocks.schema.json`, which describes what a block stores, nor in the fingerprint `blockCatalogueChanged` compares, so they change no stored block. `GET /micelio/blocks` answers them ([`docs/api.md`](api.md)) and the reference below lists them. Adding them was a MINOR of the contract (ADR-0018, section 2); a new block's entry sets its own `category`.
 
-| Category     | Blocks                                                        |
-| ------------ | ------------------------------------------------------------- |
-| `structure`  | `hero`, `feature-grid`, `media-showcase`, `reusable`          |
-| `writing`    | `prose`, `quote`, `code`, `table`, `callout`, `steps`, `tabs` |
-| `media`      | `media`, `gallery`, `scene`, `playground`                     |
-| `data`       | `stats`, `post-list`                                          |
-| `conversion` | `cta`, `pricing`, `newsletter`, `faq`, `logo-cloud`           |
-| `people`     | `testimonials`                                                |
+| Category     | Blocks                                                               |
+| ------------ | -------------------------------------------------------------------- |
+| `structure`  | `hero`, `feature-grid`, `media-showcase`, `reusable`                 |
+| `writing`    | `prose`, `quote`, `code`, `table`, `callout`, `steps`, `tabs`, `toc` |
+| `media`      | `media`, `gallery`, `scene`, `playground`                            |
+| `data`       | `stats`, `post-list`                                                 |
+| `conversion` | `cta`, `pricing`, `newsletter`, `faq`, `logo-cloud`                  |
+| `people`     | `testimonials`                                                       |
 
 `reusable` has a category because every entry has one, but the palette never lists it under it: a reference is inserted from the site's reusable blocks ([Reusable](#reusable)).
 
@@ -60,7 +60,7 @@ A block's `options` are a closed set of presentation values (ADR-0018, section 1
 | `layout`       | **`centered`**, `split`, `stacked`                | `hero`, `cta`, `testimonials`                                                                                                            |
 | `width`        | **`prose`**, `wide`, `full`                       | `callout`, `code`, `gallery`, `media`, `quote`, `table`                                                                                  |
 | `columns`      | `2`, **`3`**, `4`, `6`                            | `feature-grid`, `stats`, `pricing`, `logo-cloud`, `testimonials`, `post-list`                                                            |
-| `density`      | **`comfortable`**, `compact`                      | `feature-grid`, `gallery`, `logo-cloud`, `testimonials`, `faq`, `post-list`                                                              |
+| `density`      | **`comfortable`**, `compact`                      | `feature-grid`, `gallery`, `logo-cloud`, `testimonials`, `faq`, `post-list`, `table`, `toc`                                              |
 | `align`        | **`start`**, `center` (there is no `end`)         | `quote` and the thirteen page sections other than `reusable`                                                                             |
 | `tone`         | **`default`**, `raised`, `accent`                 | the thirteen page sections other than `reusable`                                                                                         |
 | `ratio`        | **`16:9`**, `4:3`, `1:1`, `auto`                  | `media`, `media-showcase`                                                                                                                |
@@ -182,7 +182,7 @@ The four fields replace `title` and `body`: `body` was the quotation and `title`
 
 ## Groups
 
-Every page section (the blocks whose `group` is `section`, `reusable` included, and `gallery`, a `section.*` component in both zones) has an optional `group` key, the part `section.group` with two required fields: `groupId`, an opaque string unique in the page, and `tone`, a value of the `tone` option (`default`, `raised`, `accent`) with no default (ADR-0022, section 2). Consecutive blocks that share a `groupId` form one band on the surface of its `tone`; the sequence stays one flat list, so a block keeps its `blockId` and position (ADR-0019 is unaffected). Groups are one level: a block has one key, so a member is never a group. The article blocks, `prose`, `code`, `table`, `callout`, `steps` and `tabs` take no key; `gallery` keeps its key in an article too, since it is one component. Adding it is a MINOR of the contract; a block without it renders as before.
+Every page section (the blocks whose `group` is `section`, `reusable` included, and `gallery`, a `section.*` component in both zones) has an optional `group` key, the part `section.group` with two required fields: `groupId`, an opaque string unique in the page, and `tone`, a value of the `tone` option (`default`, `raised`, `accent`) with no default (ADR-0022, section 2). Consecutive blocks that share a `groupId` form one band on the surface of its `tone`; the sequence stays one flat list, so a block keeps its `blockId` and position (ADR-0019 is unaffected). Groups are one level: a block has one key, so a member is never a group. The article blocks, `prose`, `code`, `table`, `callout`, `steps`, `tabs` and `toc` take no key; `gallery` keeps its key in an article too, since it is one component. Adding it is a MINOR of the contract; a block without it renders as before.
 
 **Validation at save.** On `create`, `update` and `clone` the plugin refuses with `blockGroupInvalid` ([`docs/api.md`](api.md#errors)) a save where a `groupId` appears in two separate runs (a block of another group, of none, or a host's own component sits between its members, or it is in two zones) or two members of one `groupId` set different `tone`s; the problem detail names the position of the refused block and the earlier member. A key that is absent, `null` or has an empty `groupId` makes no member. A group of one is valid, so removing a block never makes a save fail. A member's own `tone` option is ignored while it is in the group, not refused: it keeps its value. The dry run and the apply of an import check it too. Stored content is not re-checked.
 
@@ -239,6 +239,17 @@ The plugin fills each tab's `itemId` at save ([Instance ids](#instance-ids)). A 
 It declares the `tabs` island (budget `tabs`, kind `data`), which builds the row of tabs. Its static alternative is `items`: without JavaScript, and until the island loads, the page shows every panel in order, each under its label as a heading. A page whose `tabs` block has no items is refused at send to review, publish and republish with `islandAlternativeMissing` ([Islands](#islands)).
 
 Adding the block is a MINOR of the contract. The renderer and the island are the third pull request of micelio-cms#465, in `micelio`: until it ships, the block is stored and not rendered. Its cost is not measured until then: it declares the CSS and JS of `prose`, whose Markdown each `body` is, and for the island the 1567 B (1.5 kB, so it loads in view) of `lightbox`, as [Pricing](#pricing) does. The update that declares the measured bytes adds `tabs: 'tabs'` to the `ISLAND_BUDGETS` of `scripts/blocks/cost.mjs`, since the entry stops the script on a build of `micelio` without that budget.
+
+## Table of contents
+
+`toc` (`shared.toc`) is the table of contents of a long page or article, allowed in a page's zone and in an article's (its `group` is `both`; micelio-cms#456). It stores no list: the renderer builds it on the server from the headings of the page, so it cannot drift from them. A heading without an anchor is not listed, and nothing follows the scroll. Beside `blockId` it has two fields:
+
+- `title`, an optional heading for the list;
+- `depth`, the deepest heading level to list: `2` or `3`, required, `3` by default. It is a number, as the `count` of a `post-list` is. The builder's panel has no input for it: the Content Manager's form does, and a save in the builder keeps it.
+
+Strapi checks the maximum of `depth` on every save, but its minimum and that it is set only when the page is published, so a draft may hold a `depth` below 2 or `null`: a renderer that shows drafts reads either as `3`. Its presentation option is `density`, which `micelio-cms` does not store yet.
+
+Adding the block is a MINOR of the contract. The renderer is the third pull request of micelio-cms#456, in `micelio`: until it ships, the block is stored and not rendered. Its cost is not measured until then: it declares the CSS and JS of `post-list` (375 B and 790 B, [Measured again since](#measured-again-since)), which is a list of links under a heading too.
 
 ## Pricing
 
@@ -465,6 +476,7 @@ The CSS of 2026-12-03 is the core's rules alone: the theme's own file is no long
 | `callout`        | `shared.callout`         | `writing`    | `note`, `tip`, `warning`, `danger` (stored as `kind`) | `width`, `iconStyle`                               | 1895         | 610         | No                      |
 | `steps`          | `shared.steps`           | `writing`    | `numbered`, `timeline`                                | `iconStyle`                                        | 861          | 1920        | No                      |
 | `tabs`           | `shared.tabs`            | `writing`    | `tabs`, `pills`                                       | `iconStyle`                                        | 1895         | 610         | `tabs` (data)           |
+| `toc`            | `shared.toc`             | `writing`    |                                                       | `density`                                          | 375          | 790         | No                      |
 | `reusable`       | `section.reusable`       | `structure`  |                                                       |                                                    | 814          | 1593        | No                      |
 
 ### `hero`
@@ -936,6 +948,21 @@ The CSS of 2026-12-03 is the core's rules alone: the theme's own file is no long
 | --------- | ------------------------ | -------- | ---------- |
 | `blockId` | string                   | No       |            |
 | `items`   | `shared.tab`, repeatable | Yes      | at least 1 |
+
+### `toc`
+
+- **Component:** `shared.toc` (page sections, and article and About blocks)
+- **Category:** `writing`; the palette's search also finds it by "table of contents", "contents", "index", "outline", "tabla de contenidos", "contenido", "índice"
+- **Options:**
+  - `density`: `comfortable`, `compact`; default `comfortable`
+- **Cost:** 375 B of CSS and 790 B of JS, gzip
+- **Static:** Itself: a list of links to the headings of the page, built on the server, which needs no JavaScript. A heading without an anchor is not listed.
+
+| Field     | Type    | Required | Details                            |
+| --------- | ------- | -------- | ---------------------------------- |
+| `blockId` | string  | No       |                                    |
+| `title`   | string  | No       |                                    |
+| `depth`   | integer | Yes      | at least 2; at most 3; default `3` |
 
 ### `reusable`
 

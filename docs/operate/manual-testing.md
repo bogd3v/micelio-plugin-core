@@ -691,10 +691,10 @@ stack's `page` is site-scoped and holds every block, so it shows what the page d
      -d "{\"data\":{\"title\":\"$1\",\"slug\":\"$1\",\"sections\":[$2]}}"; }
    ```
 
-2. Open the page. The table lists the 23 blocks of the catalogue, all on, and the line above it
-   reads "0 disabled on default · 23 enabled". `PALETTE` lists 23 ids, `hero` among them.
-3. Switch **Hero** off. The row turns grey and the line reads "1 disabled on default · 22
-   enabled". `PALETTE` lists 22 ids and no `hero`. **Disabled only** leaves that one row.
+2. Open the page. The table lists the 24 blocks of the catalogue, all on, and the line above it
+   reads "0 disabled on default · 24 enabled". `PALETTE` lists 24 ids, `hero` among them.
+3. Switch **Hero** off. The row turns grey and the line reads "1 disabled on default · 23
+   enabled". `PALETTE` lists 23 ids and no `hero`. **Disabled only** leaves that one row.
 4. Try to add the disabled block:
 
    ```bash
@@ -1040,6 +1040,48 @@ stack's `page` is site-scoped and holds every block, so it shows what the page d
    ```
 
 5. In the builder, open "Tabs": the palette lists **Tabs** under the writing blocks with the island badge, and typing _pestañas_ finds it. Select the first one: the panel shows **Variant**, **Icon style** and the two **Items**, and _What this costs the visitor_ says that the static site and feeds get the panels. An item shows **Label**, **Body** and the icon picker of **Icon**. Type `## Careful` in **Body** and save: the builder says why it is refused, and which item to fix, counted from 0 (item 0 is the panel's **Item 1**).
+
+## Try the table of contents
+
+`toc` (`shared.toc`) is a table of contents, in a page and in an article ([`docs/blocks.md`](../blocks.md#table-of-contents)). It stores no list. A frontend that does not render it yet leaves it out of the page.
+
+1. Create the first admin and an API token of type **Full access**, as in [Try the block options](#try-the-block-options): `read -rs TOKEN && export TOKEN`, and `ADMIN` as in [Try the block catalogue](#try-the-block-catalogue).
+2. The catalogue lists the block with its option, its fields and its cost, with no island:
+
+   ```bash
+   curl -s 'localhost:1337/micelio/blocks?site=default' -H "Authorization: Bearer $ADMIN" \
+     | jq -c '.data[] | select(.id == "toc") | .group, (.options | map_values(.values)), (.schema.properties | keys_unsorted), [.cost.css, .cost.js, .cost.island]'
+   # "both"
+   # {"density":["comfortable","compact"]}
+   # ["blockId","title","depth","density"]
+   # [375,790,null]
+   ```
+
+3. A page takes one with a title and a depth, and one with neither, which gets depth 3:
+
+   ```bash
+   curl -s -g -X POST 'localhost:1337/api/pages?status=draft&populate[sections][on][shared.toc]=true' \
+     -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+     -d '{"data":{"title":"Contents","slug":"contents","sections":[{"__component":"shared.toc","title":"On this page","depth":2,"density":"compact"},{"__component":"shared.toc"}]}}' \
+     | jq -c '.data.sections[] | [.title, .depth, .density, (.blockId | type)]'
+   # ["On this page",2,"compact","string"]
+   # [null,3,"comfortable","string"]
+   ```
+
+4. A value `density` does not offer is refused, in a page and in an article, and nothing is created:
+
+   ```bash
+   TOC() { curl -s -X POST "localhost:1337/api/$1?status=draft" \
+     -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+     -d "{\"data\":{\"title\":\"No\",\"slug\":\"no-toc\",\"$2\":[{\"__component\":\"shared.toc\",\"density\":\"dense\"}]}}" \
+     | jq -c '[.status, .code, .option]'; }
+   TOC pages sections
+   TOC articles blocks
+   # [400,"blockOptionInvalid","density"]
+   # [400,"blockOptionInvalid","density"]
+   ```
+
+5. In the builder, open "Contents": the palette lists **Toc** under the writing blocks, and typing _índice_ finds it. Select the first one: the panel shows **Density** and **Title**. Its depth has no input there: change the title, save, and the Content Manager's form still shows the depth 2.
 
 ## Try the plans of a pricing
 

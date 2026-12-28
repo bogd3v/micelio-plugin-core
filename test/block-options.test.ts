@@ -141,7 +141,7 @@ describe('the options of the catalogue', () => {
     ['columns', ['feature-grid', 'stats', 'pricing', 'logo-cloud', 'testimonials', 'post-list']],
     [
       'density',
-      ['feature-grid', 'gallery', 'logo-cloud', 'testimonials', 'faq', 'post-list', 'table'],
+      ['feature-grid', 'gallery', 'logo-cloud', 'testimonials', 'faq', 'post-list', 'table', 'toc'],
     ],
     ['align', ['quote', ...PAGE_SECTIONS]],
     ['tone', PAGE_SECTIONS],
