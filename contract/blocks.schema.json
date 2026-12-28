@@ -2849,6 +2849,68 @@
       "required": ["items", "variant"],
       "x-strapi": { "type": "component", "component": "shared.steps", "repeatable": false }
     },
+    "tabs": {
+      "type": "object",
+      "properties": {
+        "blockId": {
+          "anyOf": [{ "type": "string", "x-strapi": { "type": "string" } }, { "type": "null" }]
+        },
+        "items": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "itemId": {
+                "anyOf": [
+                  { "type": "string", "x-strapi": { "type": "string" } },
+                  { "type": "null" }
+                ]
+              },
+              "label": { "type": "string", "x-strapi": { "type": "string" } },
+              "body": {
+                "type": "string",
+                "x-strapi": { "type": "richtext" },
+                "contentMediaType": "text/markdown"
+              },
+              "icon": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                    "description": "A name of the icon catalogue (icons.schema.json), drawn in the iconStyle of the block",
+                    "x-strapi": { "type": "customField", "customField": "plugin::micelio.icon" },
+                    "x-micelio-icon": { "required": false, "alone": false }
+                  },
+                  { "type": "null" }
+                ]
+              }
+            },
+            "required": ["label", "body"]
+          },
+          "x-strapi": { "type": "component", "component": "shared.tab", "repeatable": true }
+        },
+        "variant": {
+          "type": "string",
+          "enum": ["tabs", "pills"],
+          "x-strapi": { "type": "enumeration" },
+          "default": "tabs"
+        },
+        "iconStyle": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": ["outline", "filled"],
+              "x-strapi": { "type": "enumeration" },
+              "default": "outline"
+            },
+            { "type": "null" }
+          ]
+        }
+      },
+      "required": ["items", "variant"],
+      "x-strapi": { "type": "component", "component": "shared.tabs", "repeatable": false }
+    },
     "reusable": {
       "type": "object",
       "properties": {

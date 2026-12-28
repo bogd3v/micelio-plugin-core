@@ -1,0 +1,32 @@
+{
+  "collectionName": "components_shared_tabs",
+  "info": {
+    "displayName": "Tabs",
+    "icon": "apps",
+    "description": "Panels of text behind a row of labels: the same procedure per platform, or the same code per language"
+  },
+  "options": {},
+  "attributes": {
+    "blockId": {
+      "type": "string"
+    },
+    "variant": {
+      "type": "enumeration",
+      "enum": ["tabs", "pills"],
+      "default": "tabs",
+      "required": true
+    },
+    "items": {
+      "type": "component",
+      "repeatable": true,
+      "component": "shared.tab",
+      "required": true,
+      "min": 1
+    },
+    "iconStyle": {
+      "type": "enumeration",
+      "enum": ["outline", "filled"],
+      "default": "outline"
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "collectionName": "components_shared_tab_items",
+  "info": {
+    "displayName": "Tab",
+    "icon": "file",
+    "description": "One tab: its label, the text of its panel in Markdown without headings, and an optional icon"
+  },
+  "options": {},
+  "attributes": {
+    "itemId": {
+      "type": "string"
+    },
+    "label": {
+      "type": "string",
+      "required": true
+    },
+    "body": {
+      "type": "richtext",
+      "required": true
+    },
+    "icon": {
+      "type": "customField",
+      "customField": "plugin::micelio.icon",
+      "required": false
+    }
+  }
+}

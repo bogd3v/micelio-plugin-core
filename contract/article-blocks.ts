@@ -8,6 +8,7 @@ import {
   SPRITE_ENTRY,
   imageCredit,
   step,
+  tab,
   tableColumn,
   tableRow,
 } from './block-parts'
@@ -47,7 +48,7 @@ const CODE_LANGUAGES = [
   'markdown',
 ] as const
 
-/** The article blocks, in the catalogue's order; `prose`, `code`, `table`, `callout`, `steps` are allowed in a page too. */
+/** The article blocks, in the catalogue's order; `prose`, `code`, `table`, `callout`, `steps`, `tabs` are allowed in a page too. */
 export const ARTICLE_BLOCKS: readonly Block[] = [
   {
     id: 'prose',
@@ -240,5 +241,41 @@ export const ARTICLE_BLOCKS: readonly Block[] = [
     // `docs/blocks.md`, "Steps".
     cost: { css: 861, js: 1920, island: null, icons: SPRITE_ENTRY },
     static: 'Itself: an `<ol>` numbered by CSS counters, which needs no JavaScript.',
+  },
+  {
+    // The same content for several cases, one panel each: a procedure per platform, or the same code
+    // per language (micelio-cms#465). At save a heading in a tab's `body` is refused
+    // (`tabsHeadingInvalid`): its `label` is the heading of its panel.
+    id: 'tabs',
+    group: 'both',
+    category: 'writing',
+    synonyms: ['pills', 'panels', 'platforms', 'pestañas', 'paneles', 'plataformas'],
+    schema: part('shared.tabs', {
+      blockId: BLOCK_ID,
+      items: component(tab, { repeatable: true, required: true, min: 1 }),
+    }),
+    options: {
+      variant: variant('tabs', 'pills'),
+      ...presentation('tabs', 'both', 'iconStyle'),
+    },
+    // Not measured yet (the renderer and the island are the third pull request of micelio-cms#465):
+    // the CSS and JS of `prose`, whose Markdown each `body` is, and the bytes of `lightbox`, as
+    // `pricing-toggle` declares. The icon of one tab. `docs/blocks.md`, "Tabs".
+    cost: {
+      css: 1895,
+      js: 610,
+      island: {
+        id: 'tabs',
+        budget: 'tabs',
+        js: 1567,
+        kind: 'data',
+        loadKb: 1.5,
+        alternative: ['items'],
+      },
+      icons: SPRITE_ENTRY,
+    },
+    static:
+      'Every panel in order, each under its label as a heading. The row of tabs appears once the ' +
+      'island loads.',
   },
 ]

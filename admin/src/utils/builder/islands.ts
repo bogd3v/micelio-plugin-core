@@ -4,10 +4,13 @@ import {
   type IslandKind,
   type IslandTrigger,
 } from '../../../../contract/islands'
+import { hasMessage } from '../../messages'
 import type { CatalogueEntry } from './palette'
 
 /** What the badge and the panel say of a block's island. */
 export interface IslandInfo {
+  /** The catalogue id of the block that renders it. */
+  block: string
   kind: IslandKind
   /** What it loads once used, in kB. */
   loadKb: number
@@ -21,6 +24,7 @@ export function islandOf(entry: CatalogueEntry | undefined): IslandInfo | undefi
   const island = entry?.cost.island
   return island
     ? {
+        block: entry.id,
         kind: island.kind,
         loadKb: island.loadKb,
         trigger: triggerOf(island.loadKb),
@@ -58,6 +62,23 @@ export function alternativeMark(
 }
 
 /** The fields of an island's static alternative that the block's values leave empty. */
-export function missingAlternative(island: IslandInfo, values: Record<string, unknown>): string[] {
+export function missingAlternative(
+  island: Pick<IslandInfo, 'alternative'>,
+  values: Record<string, unknown>
+): string[] {
   return island.alternative.filter((field) => !isFilled(values[field]))
+}
+
+/**
+ * The name of an island's static alternative for a sentence: `poster`, `expected output`. The block's
+ * own name for the field goes first (`panels`, the `items` of `tabs`), then the field's, then the
+ * field itself when the plugin has neither.
+ */
+export function alternativeName(t: (id: string) => string, island: IslandInfo): string {
+  const [field] = island.alternative
+  if (field === undefined) return ''
+  const id = [`${island.block}.${field}`, field]
+    .map((name) => `builder.island.alternative.${name}`)
+    .find(hasMessage)
+  return id ? t(id) : field
 }

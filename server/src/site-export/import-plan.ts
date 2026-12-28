@@ -17,6 +17,8 @@ import { findLogoSvgViolation, stagedSvgRule } from '../logo-svg/check'
 import { LogoSvgError } from '../logo-svg/error'
 import { TableCellsError } from '../table-cells/error'
 import { findCellsViolation } from '../table-cells/rules'
+import { TabsHeadingError } from '../tabs-headings/error'
+import { findTabsHeadingViolation } from '../tabs-headings/rules'
 import { TestimonialRatingError } from '../testimonial-rating/error'
 import { findRatingViolation } from '../testimonial-rating/rules'
 import { findAnchorViolation } from '../section-anchor/rules'
@@ -370,6 +372,14 @@ function checkBlockOptions(type: ExportedType, data: Record<string, unknown>, wh
     throw new ExportError(
       'exportDocumentInvalid',
       `${where}: ${new CalloutHeadingError(calloutHeading).message}`
+    )
+  }
+  // And the body of each tab of a `tabs`, which takes none either.
+  const tabsHeading = findTabsHeadingViolation(zones)
+  if (tabsHeading) {
+    throw new ExportError(
+      'exportDocumentInvalid',
+      `${where}: ${new TabsHeadingError(tabsHeading).message}`
     )
   }
   // And the rating of a testimonial.

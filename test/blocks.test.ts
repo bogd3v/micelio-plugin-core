@@ -50,6 +50,8 @@ const CATALOGUE: [string, string, string[]][] = [
   ['callout', 'shared.callout', ['note', 'tip', 'warning', 'danger']],
   // micelio-cms#466: an ordered list of steps, numbered or as a timeline.
   ['steps', 'shared.steps', ['numbered', 'timeline']],
+  // micelio-cms#465: one panel per platform or language, behind a row of tabs or pills.
+  ['tabs', 'shared.tabs', ['tabs', 'pills']],
   // ADR-0022, section 1: a reference to a reusable block.
   ['reusable', 'section.reusable', []],
 ]
@@ -71,6 +73,7 @@ const PARTS: Record<string, string[]> = {
   'section.testimonial': ['testimonials'],
   'shared.slide': ['gallery'],
   'shared.step': ['steps'],
+  'shared.tab': ['tabs'],
   'shared.image-credit': ['media', 'gallery'],
 }
 
@@ -82,6 +85,7 @@ const ISLANDS: Record<string, { id: string; budget: string }> = {
   gallery: { id: 'lightbox', budget: 'lightbox' },
   scene: { id: 'scene', budget: 'scene' },
   playground: { id: 'playground', budget: 'playground' },
+  tabs: { id: 'tabs', budget: 'tabs' },
 }
 
 const KEBAB_CASE = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/
@@ -137,7 +141,7 @@ const STORED_BEFORE: Record<string, StrapiAttributes> = {
 }
 
 describe('the block catalogue', () => {
-  it('has exactly the 22 blocks of the catalogue (ADR-0018, section 6, less `rich-text` and `slider`, and `reusable` of ADR-0022, `code`, `table`, `callout` and `steps`), in its order', () => {
+  it('has exactly the 23 blocks of the catalogue (ADR-0018, section 6, less `rich-text` and `slider`, and `reusable` of ADR-0022, `code`, `table`, `callout`, `steps` and `tabs`), in its order', () => {
     expect(BLOCKS.map((block) => [block.id, block.schema.component])).toEqual(
       CATALOGUE.map(([id, component]) => [id, component])
     )
@@ -231,11 +235,11 @@ describe('the block catalogue', () => {
 
   // `section.rich-text` and `shared.slider` are left out with their blocks; they stay components of the
   // host until they are retired.
-  it('accounts for the 46 components of the fixture', () => {
+  it('accounts for the 48 components of the fixture', () => {
     const described = new Set(
       BLOCKS.flatMap((block) => Object.keys(strapiComponents(block).components))
     )
-    expect(Object.keys(components)).toHaveLength(46)
+    expect(Object.keys(components)).toHaveLength(48)
     expect(
       Object.keys(components)
         .filter((uid) => !described.has(uid))
@@ -308,7 +312,7 @@ describe('the block catalogue', () => {
     })
   })
 
-  it('declares an island for pricing, gallery, scene and playground only, with their registry id and budget', () => {
+  it('declares an island for pricing, gallery, scene, playground and tabs only, with their registry id and budget', () => {
     const islands = BLOCKS.filter((block) => block.cost.island)
     expect(Object.fromEntries(islands.map((block) => [block.id, pick(block)]))).toEqual(ISLANDS)
   })
@@ -329,6 +333,7 @@ describe('the block catalogue', () => {
       gallery: { kind: 'media', loadKb: 1.5, alternative: ['items'] },
       scene: { kind: '3d', loadKb: 151.3, alternative: ['poster', 'alt'] },
       playground: { kind: 'runtime', loadKb: 406.7, alternative: ['expectedOutput'] },
+      tabs: { kind: 'data', loadKb: 1.5, alternative: ['items'] },
     })
     for (const { block, island } of islands) {
       expect(ISLAND_KINDS).toContain(island.kind)
@@ -621,6 +626,8 @@ describe('the cost of a block', () => {
       callout: 97,
       // Per step.
       steps: 97,
+      // Per tab.
+      tabs: 97,
     })
   })
 
@@ -879,6 +886,43 @@ describe('the steps block', () => {
       format: 'date',
       [STRAPI_KEYWORD]: { type: 'date' },
     })
+  })
+})
+
+// micelio-cms#465: one panel per platform or language, with an island for the row of tabs.
+describe('the tabs block', () => {
+  const tabs = () => blockOf('tabs')
+  const accepts = (tab: Record<string, unknown>, content: Record<string, unknown> = {}) =>
+    blockContentSchema(tabs()).safeParse({
+      variant: 'pills',
+      items: [{ label: 'Linux', body: 'Run `npm ci`.', ...tab }],
+      ...content,
+    }).success
+
+  it('is allowed in both zones and offers tabs and pills, with iconStyle', () => {
+    expect(tabs().group).toBe('both')
+    expect(optionsOf(tabs())).toEqual([
+      ['variant', { values: ['tabs', 'pills'], default: 'tabs' }],
+      ['iconStyle', { values: ['outline', 'filled'], default: 'outline' }],
+    ])
+    expect(iconFieldsOf(tabs())).toEqual([
+      { path: 'items[].icon', declaration: { required: false, alone: false } },
+    ])
+  })
+
+  it('asks for at least one tab, each with a label and a body', () => {
+    expect(accepts({})).toBe(true)
+    expect(accepts({ icon: 'map-pin' })).toBe(true)
+    expect(accepts({ icon: null })).toBe(true)
+    expect(accepts({ label: null })).toBe(false)
+    expect(accepts({ body: null })).toBe(false)
+    expect(accepts({}, { items: [] })).toBe(false)
+    expect(accepts({}, { items: null })).toBe(false)
+  })
+
+  it('declares the tabs island with its budget key and the panels as its alternative', () => {
+    expect(tabs().cost.island).toMatchObject({ id: 'tabs', budget: 'tabs', alternative: ['items'] })
+    expect(triggerOf(tabs().cost.island?.loadKb ?? 0)).toBe('view')
   })
 })
 

@@ -13,6 +13,7 @@ import {
   CODE_HIGHLIGHT_INVALID,
   LOGO_SVG_INVALID,
   TABLE_CELLS_INVALID,
+  TABS_HEADING_INVALID,
   TESTIMONIAL_RATING_INVALID,
 } from '../constants/blocks'
 import { ICON_INVALID } from '../constants/icons'
@@ -25,6 +26,7 @@ import { SectionAnchorError } from '../section-anchor/error'
 import { CodeHighlightError } from '../code-highlight/error'
 import { LogoSvgError } from '../logo-svg/error'
 import { TableCellsError } from '../table-cells/error'
+import { TabsHeadingError } from '../tabs-headings/error'
 import { TestimonialRatingError } from '../testimonial-rating/error'
 import { SceneBackgroundLimitError } from '../islands/error'
 import { TEMPLATE_CODES } from '../constants/page-templates'
@@ -55,7 +57,7 @@ const siteRows = z.array(
  * answers `blockNotAllowed`, naming the block and why (the module, when the site has off the one the block needs). A zone with more background Scenes than a
  * page may hold answers `sceneBackgroundLimit`, naming the block, the count and the limit, and a section
  * anchor that is not a kebab-case slug or is used twice answers `sectionAnchorInvalid`, naming the position. A `prose` body whose headings open below `h2`, include an `h1` or skip a level
- * answers `proseHeadingInvalid`, naming the position and the heading, a heading in the body of a `callout` answers `calloutHeadingInvalid` in the same way, and a testimonial whose `rating` is not a whole number from 1 to 5
+ * answers `proseHeadingInvalid`, naming the position and the heading, a heading in the body of a `callout` answers `calloutHeadingInvalid` in the same way, one in the body of a tab of a `tabs` answers `tabsHeadingInvalid`, naming the tab too, and a testimonial whose `rating` is not a whole number from 1 to 5
  * answers `testimonialRatingInvalid`, naming the block, the item and the rating. A logo or a badge whose SVG image breaks a rule of ADR-0021
  * answers `logoSvgInvalid`, naming the block, the item, the badge and the rule. A group of blocks split into two runs, or whose
  * members set two tones, answers `blockGroupInvalid`, naming the block, the earlier member and, for a split, the block between.
@@ -171,6 +173,17 @@ const siteScope: Core.MiddlewareFactory = (_config, { strapi }) => {
           status: BLOCK_OPTION_STATUS,
           detail: error.message,
           code: CALLOUT_HEADING_INVALID,
+          ...error.violation,
+        })
+        return
+      }
+      if (error instanceof TabsHeadingError) {
+        sendProblem(ctx, {
+          type: 'about:blank',
+          title: 'Bad Request',
+          status: BLOCK_OPTION_STATUS,
+          detail: error.message,
+          code: TABS_HEADING_INVALID,
           ...error.violation,
         })
         return

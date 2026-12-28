@@ -37,6 +37,9 @@ export const PROSE_HEADING_INVALID = 'proseHeadingInvalid'
 /** The `code` of the problem detail a save with a heading in the body of a `callout` block answers. */
 export const CALLOUT_HEADING_INVALID = 'calloutHeadingInvalid'
 
+/** The `code` of the problem detail a save with a heading in the body of a tab of a `tabs` block answers. */
+export const TABS_HEADING_INVALID = 'tabsHeadingInvalid'
+
 /** The `code` of the problem detail a save with a testimonial rating outside 1 to 5 answers. */
 export const TESTIMONIAL_RATING_INVALID = 'testimonialRatingInvalid'
 

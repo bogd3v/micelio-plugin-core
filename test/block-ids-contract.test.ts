@@ -35,6 +35,7 @@ describe('the instance ids in the catalogue', () => {
       'section.testimonial',
       'shared.slide',
       'shared.step',
+      'shared.tab',
       'shared.table-column',
       'shared.table-row',
     ])
