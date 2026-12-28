@@ -1,4 +1,4 @@
-// A fixture type for the `code`, `table`, `callout`, `steps` and `tabs` block suites: a site-scoped page
+// A fixture type for the `code`, `table`, `callout`, `steps`, `tabs` and `toc` block suites: a site-scoped page
 // whose zone holds the component of each. Like the other fixtures it adds nothing of the distribution, and
 // it is left out of the archive (`export: never`); the import suite of each block turns that off for
 // its own run.
@@ -14,7 +14,14 @@ module.exports = withSiteScope({
     title: { type: 'string', required: true },
     blocks: {
       type: 'dynamiczone',
-      components: ['shared.code', 'shared.table', 'shared.callout', 'shared.steps', 'shared.tabs'],
+      components: [
+        'shared.code',
+        'shared.table',
+        'shared.callout',
+        'shared.steps',
+        'shared.tabs',
+        'shared.toc',
+      ],
     },
   },
 })

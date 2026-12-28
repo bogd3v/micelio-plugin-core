@@ -57,6 +57,8 @@ The address is `/admin/plugins/micelio/builder/<content type>/<documentId>`.
   (_Feature grid › Item 2_), and `Esc` goes up one level.
   The panel has no input for the date of a step (the Steps block): set it in the Content Manager's
   form. A save in the builder keeps it.
+  Nor has it one for the depth of a table of contents (the Toc block), which starts at 3: `2` lists
+  the `##` headings of the page, `3` the `###` ones too.
   A related entry (the category and the tag of a Post list) is chosen in a select of the entries
   of the page's site in the page's language, each with its state when its type has one
   (_draft_, _published_, _modified_), and **None** to clear it.

@@ -18,6 +18,7 @@ import {
   component,
   enumeration,
   iconFields,
+  integer,
   json,
   media,
   part,
@@ -48,7 +49,7 @@ const CODE_LANGUAGES = [
   'markdown',
 ] as const
 
-/** The article blocks, in the catalogue's order; `prose`, `code`, `table`, `callout`, `steps`, `tabs` are allowed in a page too. */
+/** The article blocks, in the catalogue's order; `prose`, `code`, `table`, `callout`, `steps`, `tabs`, `toc` are allowed in a page too. */
 export const ARTICLE_BLOCKS: readonly Block[] = [
   {
     id: 'prose',
@@ -277,5 +278,34 @@ export const ARTICLE_BLOCKS: readonly Block[] = [
     static:
       'Every panel in order, each under its label as a heading. The row of tabs appears once the ' +
       'island loads.',
+  },
+  {
+    // The table of contents of a long page or article (micelio-cms#456). It stores no list: the
+    // renderer builds it from the headings of the page, down to `depth`. The builder's panel has no
+    // input for an integer, so `depth` is set in the Content Manager.
+    id: 'toc',
+    group: 'both',
+    category: 'writing',
+    synonyms: [
+      'table of contents',
+      'contents',
+      'index',
+      'outline',
+      'tabla de contenidos',
+      'contenido',
+      'índice',
+    ],
+    schema: part('shared.toc', {
+      blockId: BLOCK_ID,
+      title: string(),
+      depth: integer({ required: true, min: 2, max: 3, default: 3 }),
+    }),
+    options: { ...presentation('toc', 'both', 'density') },
+    // Not measured yet (the renderer is the third pull request of micelio-cms#456): the CSS and JS of
+    // `post-list`, a list of links under a heading too. `docs/blocks.md`, "Table of contents".
+    cost: { css: 375, js: 790, island: null },
+    static:
+      'Itself: a list of links to the headings of the page, built on the server, which needs no ' +
+      'JavaScript. A heading without an anchor is not listed.',
   },
 ]

@@ -1,0 +1,29 @@
+{
+  "collectionName": "components_shared_tocs",
+  "info": {
+    "displayName": "Table of contents",
+    "icon": "bulletList",
+    "description": "Links to the headings of the page, down to a depth. The list is built when the page renders, never stored"
+  },
+  "options": {},
+  "attributes": {
+    "blockId": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "depth": {
+      "type": "integer",
+      "min": 2,
+      "max": 3,
+      "default": 3,
+      "required": true
+    },
+    "density": {
+      "type": "enumeration",
+      "enum": ["comfortable", "compact"],
+      "default": "comfortable"
+    }
+  }
+}

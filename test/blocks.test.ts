@@ -52,6 +52,8 @@ const CATALOGUE: [string, string, string[]][] = [
   ['steps', 'shared.steps', ['numbered', 'timeline']],
   // micelio-cms#465: one panel per platform or language, behind a row of tabs or pills.
   ['tabs', 'shared.tabs', ['tabs', 'pills']],
+  // micelio-cms#456: a table of contents, built from the headings when the page renders.
+  ['toc', 'shared.toc', []],
   // ADR-0022, section 1: a reference to a reusable block.
   ['reusable', 'section.reusable', []],
 ]
@@ -141,7 +143,7 @@ const STORED_BEFORE: Record<string, StrapiAttributes> = {
 }
 
 describe('the block catalogue', () => {
-  it('has exactly the 23 blocks of the catalogue (ADR-0018, section 6, less `rich-text` and `slider`, and `reusable` of ADR-0022, `code`, `table`, `callout`, `steps` and `tabs`), in its order', () => {
+  it('has exactly the 24 blocks of the catalogue (ADR-0018, section 6, less `rich-text` and `slider`, and `reusable` of ADR-0022, `code`, `table`, `callout`, `steps`, `tabs` and `toc`), in its order', () => {
     expect(BLOCKS.map((block) => [block.id, block.schema.component])).toEqual(
       CATALOGUE.map(([id, component]) => [id, component])
     )
@@ -235,11 +237,11 @@ describe('the block catalogue', () => {
 
   // `section.rich-text` and `shared.slider` are left out with their blocks; they stay components of the
   // host until they are retired.
-  it('accounts for the 48 components of the fixture', () => {
+  it('accounts for the 49 components of the fixture', () => {
     const described = new Set(
       BLOCKS.flatMap((block) => Object.keys(strapiComponents(block).components))
     )
-    expect(Object.keys(components)).toHaveLength(48)
+    expect(Object.keys(components)).toHaveLength(49)
     expect(
       Object.keys(components)
         .filter((uid) => !described.has(uid))
@@ -923,6 +925,36 @@ describe('the tabs block', () => {
   it('declares the tabs island with its budget key and the panels as its alternative', () => {
     expect(tabs().cost.island).toMatchObject({ id: 'tabs', budget: 'tabs', alternative: ['items'] })
     expect(triggerOf(tabs().cost.island?.loadKb ?? 0)).toBe('view')
+  })
+})
+
+// micelio-cms#456: a table of contents that stores no list.
+describe('the toc block', () => {
+  const toc = () => blockOf('toc')
+  const accepts = (content: Record<string, unknown>) =>
+    blockContentSchema(toc()).safeParse(content).success
+
+  it('is allowed in both zones and offers density alone, with no island', () => {
+    expect(toc().group).toBe('both')
+    expect(optionsOf(toc())).toEqual([
+      ['density', { values: ['comfortable', 'compact'], default: 'comfortable' }],
+    ])
+    expect(toc().cost.island).toBeNull()
+  })
+
+  it('stores an optional title and a depth of 2 or 3, 3 by default, and no list', () => {
+    expect(strapiComponents(toc()).components).toEqual({
+      'shared.toc': {
+        blockId: { type: 'string' },
+        title: { type: 'string' },
+        depth: { type: 'integer', min: 2, max: 3, default: 3, required: true },
+        density: { type: 'enumeration', enum: ['comfortable', 'compact'], default: 'comfortable' },
+      },
+    })
+    expect(accepts({ depth: 2 })).toBe(true)
+    expect(accepts({ depth: 3, title: null, density: 'compact' })).toBe(true)
+    for (const depth of [1, 4, 2.5, '2', null])
+      expect(accepts({ depth }), String(depth)).toBe(false)
   })
 })
 

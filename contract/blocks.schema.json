@@ -2911,6 +2911,37 @@
       "required": ["items", "variant"],
       "x-strapi": { "type": "component", "component": "shared.tabs", "repeatable": false }
     },
+    "toc": {
+      "type": "object",
+      "properties": {
+        "blockId": {
+          "anyOf": [{ "type": "string", "x-strapi": { "type": "string" } }, { "type": "null" }]
+        },
+        "title": {
+          "anyOf": [{ "type": "string", "x-strapi": { "type": "string" } }, { "type": "null" }]
+        },
+        "depth": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 3,
+          "x-strapi": { "type": "integer" },
+          "default": 3
+        },
+        "density": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": ["comfortable", "compact"],
+              "x-strapi": { "type": "enumeration" },
+              "default": "comfortable"
+            },
+            { "type": "null" }
+          ]
+        }
+      },
+      "required": ["depth"],
+      "x-strapi": { "type": "component", "component": "shared.toc", "repeatable": false }
+    },
     "reusable": {
       "type": "object",
       "properties": {
