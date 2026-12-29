@@ -221,7 +221,9 @@ describe('Install and Remove on the Themes page', () => {
     await eventually(() => badgeOf(page, label).textContent()).toBe('Install failed')
     await expect(card(page, label).getByRole('button').count()).resolves.toBe(1)
     await expect(remove(page, label).isEnabled()).resolves.toBe(true)
-    await expect(card(page, label).getByRole('link').count()).resolves.toBe(0)
+    await expect(card(page, label).getByRole('link').allTextContents()).resolves.toEqual([
+      'What it ships',
+    ])
     await expect(installToPreview(page, label).count()).resolves.toBe(0)
   })
 

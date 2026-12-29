@@ -27,6 +27,7 @@ import StatusPage from './StatusPage'
 import TemplateBuilderPage from './TemplateBuilderPage'
 import TemplatesGalleryPage from './TemplatesGalleryPage'
 import TemplatesManagePage from './TemplatesManagePage'
+import ThemeContentsPage from './ThemeContentsPage'
 import ThemePreviewPage from './ThemePreviewPage'
 import ThemesPage from './ThemesPage'
 import TransferPage from './TransferPage'
@@ -82,6 +83,7 @@ const FullWidth = styled.div`
  * The gallery of templates (`new/:uid`), the template editor (`templates/:id/edit`) and the preview page (`preview/:uid/:documentId`) have no item: the entry's edit view
  * opens it, and its own permission protects it. The theme preview (`themes/preview`) has none either: the Themes page opens it,
  * and it is the one page shown full screen, without the sub-navigation (issue #289); Strapi's main navigation stays.
+ * What a theme ships (`themes/contents`, issue #293) has no item either: a card of the Themes page opens it.
  */
 export default function MicelioLayout() {
   const { t } = useMessages()
@@ -207,6 +209,7 @@ export default function MicelioLayout() {
         <Route path="sites" element={<SitesPage />} />
         <Route path="themes" element={<ThemesPage />} />
         <Route path="themes/preview" element={<ThemePreviewPage />} />
+        <Route path="themes/contents" element={<ThemeContentsPage />} />
         <Route path="customize" element={<CustomizePage />} />
         <Route path="customize/live" element={<CustomizerPage />} />
         <Route path="_export-import" element={<TransferPage />} />

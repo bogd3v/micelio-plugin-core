@@ -237,6 +237,7 @@ describe('the Themes page in the admin', () => {
     ).resolves.toBe(1)
     await expect(chipsOf(sendero)).resolves.toEqual([
       'Admitted · AA · budgets pass',
+      'data-only · 1 slot',
       'Activates without a rebuild',
     ])
     const mosaico = registry.locator('article[data-theme-card="mosaico"]')
@@ -655,6 +656,7 @@ describe('the Themes page in the admin', () => {
       'light · dark',
       'centered · index · list · centered · minimal',
       'Admitted · AA · budgets pass',
+      'data-only · 1 slot',
       'Activates without a rebuild',
     ])
     const colours = (chip: string) =>
@@ -685,10 +687,15 @@ describe('the Themes page in the admin', () => {
     const { installed, reports } = catalogue
     // A frontend that predates bogd3v/micelio#1018.
     catalogue.installed = installed.map(
-      ({ name: _name, modes: _modes, layout: _layout, ...rest }) => rest
+      ({ name: _name, modes: _modes, layout: _layout, slots: _slots, ...rest }) => rest
     )
     catalogue.reports = reports.map(
-      ({ checks: _checks, accessibility: _accessibility, ...rest }) => rest
+      ({
+        checks: _checks,
+        accessibility: _accessibility,
+        declarativeSlots: _declarativeSlots,
+        ...rest
+      }) => rest
     )
     try {
       const page = await open('themes')
@@ -745,9 +752,14 @@ describe('the Themes page in the admin', () => {
     const page = await open('themes')
     const bogota = card(page, 'bogota')
     await bogota.waitFor()
-    await expect(namesOf(bogota)).resolves.toEqual(['Customize', 'Admission report: bogota 1.0.0'])
+    await expect(namesOf(bogota)).resolves.toEqual([
+      'Customize',
+      'What it ships: bogota 1.0.0',
+      'Admission report: bogota 1.0.0',
+    ])
     await expect(namesOf(card(page, 'starter'))).resolves.toEqual([
       `Preview on ${siteName}: starter 1.2.0`,
+      'What it ships: starter 1.2.0',
       'Admission report: starter 1.2.0',
     ])
     // The installed card's Preview is the primary button.
@@ -814,25 +826,28 @@ describe('the Themes page in the admin', () => {
           .count()
       ).resolves.toBe(1)
       // A code theme the image was not built with has neither Install nor Preview.
-      await expect(namesOf(mosaico)).resolves.toEqual([])
+      await expect(namesOf(mosaico)).resolves.toEqual(['What it ships: mosaico 0.9.0'])
       await expect(namesOf(card(page, 'starter'))).resolves.toEqual([
+        'What it ships: starter 1.3.0',
         'Install starter 1.3.0',
         'Install and activate starter 1.3.0',
       ])
       const data = card(page, 'sendero')
       await expect(chipsOf(data)).resolves.toEqual([
         'Admitted · AA · budgets pass',
+        'data-only · 1 slot',
         'Activates without a rebuild',
         'Does not run on this core',
       ])
       // The note is for a code theme only, and a theme that does not run here cannot be installed.
       await expect(data.locator('p').count()).resolves.toBe(0)
-      await expect(namesOf(data)).resolves.toEqual([])
+      await expect(namesOf(data)).resolves.toEqual(['What it ships: sendero 2.1.0'])
 
       sendero.runs = true
       await page.reload()
       await page.getByRole('tab', { name: 'Available in the registry (3)' }).click()
       await expect(namesOf(data)).resolves.toEqual([
+        'What it ships: sendero 2.1.0',
         'Install sendero 2.1.0',
         'Install and activate sendero 2.1.0',
       ])

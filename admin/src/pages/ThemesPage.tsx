@@ -173,6 +173,11 @@ function ThemesContent() {
       ...(card.theme.version ? { version: card.theme.version } : {}),
     })}`,
     customize: `/plugins/${PLUGIN_ID}/customize?${new URLSearchParams({ site: site.slug })}`,
+    contents: `/plugins/${PLUGIN_ID}/themes/contents?${new URLSearchParams({
+      site: site.slug,
+      theme: card.theme.id,
+      version: card.theme.version ?? '',
+    })}`,
   })
   // The pressed button was disabled while the change was sent, and its card may be drawn again or
   // go: the focus moves to the heading above the cards, whatever the server answered.

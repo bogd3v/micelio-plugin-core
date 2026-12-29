@@ -23,7 +23,8 @@ import { ThemeListActions, type ThemeListHandlers } from './ThemeListActions'
 
 type Tone = 'neutral' | 'success' | 'danger' | 'warning' | 'secondary' | 'alternative'
 
-type Chip = { key: string; tone: Tone; text: string }
+/** One chip of a card, or of the header of "What it ships". */
+export type Chip = { key: string; tone: Tone; text: string }
 
 // The active theme's card has a border in the success colour; the others keep the same space.
 const CardBox = styled(Box)<{ $isActive: boolean }>`
@@ -74,6 +75,8 @@ export interface ThemeCardLinks {
   preview: string
   /** The Customize page of the site. */
   customize: string
+  /** The page "What it ships" of the version. */
+  contents: string
 }
 
 /**
@@ -195,6 +198,7 @@ export function ThemeCard(props: {
             onInstallAndActivate={list.onInstallAndActivate}
           >
             {list.offersPreview ? <PreviewLink card={card} site={site} to={links.preview} /> : null}
+            <ContentsLink card={card} to={links.contents} />
           </ThemeListActions>
         ) : (
           <Flex gap={2} wrap="wrap">
@@ -205,6 +209,7 @@ export function ThemeCard(props: {
             ) : (
               <PreviewLink card={card} site={site} to={links.preview} />
             )}
+            <ContentsLink card={card} to={links.contents} />
             {card.kind === 'installed' && card.report ? (
               <ReportDialog report={card.report} theme={label} />
             ) : null}
@@ -273,6 +278,13 @@ function Chips({ card, rebuild }: { card: ThemeCardModel; rebuild: boolean }) {
     chips.push({ key: 'layout', tone: 'neutral', text: layoutVariants(card.layout).join(' · ') })
   }
   chips.push(...admissionChipsOf(card.report, t))
+  if (card.slots) {
+    chips.push({
+      key: 'slots',
+      tone: 'neutral',
+      text: t('themes.slots.chip', { count: card.slots }),
+    })
+  }
   if (!card.code) chips.push({ key: 'rebuild', tone: 'secondary', text: t('themes.noRebuild') })
   else if (rebuild) chips.push({ key: 'rebuild', tone: 'warning', text: t('themes.needsImage') })
   if (!card.runs) chips.push({ key: 'runs', tone: 'neutral', text: t('themes.runs.not') })
@@ -289,7 +301,8 @@ export function AdmissionChips({ report }: { report: CatalogueReport | undefined
   return <ChipRow chips={admissionChipsOf(report, t)} />
 }
 
-function ChipRow({ chips }: { chips: Chip[] }) {
+/** A row of chips, in the Design System's colours. */
+export function ChipRow({ chips }: { chips: Chip[] }) {
   return (
     <Flex gap="0.6rem" wrap="wrap">
       {chips.map(({ key, tone, text }) => (
@@ -301,7 +314,8 @@ function ChipRow({ chips }: { chips: Chip[] }) {
   )
 }
 
-function admissionChipsOf(
+/** The chips of an admission report: its result and its manual accessibility check. */
+export function admissionChipsOf(
   report: CatalogueReport | undefined,
   t: (id: string, values?: Record<string, string | number>) => string
 ): Chip[] {
@@ -348,6 +362,28 @@ function PreviewLink(props: { card: ThemeCardModel; site: string; to: string }) 
       }
     >
       {isUpdate ? t('themes.preview.update') : t('themes.preview', { site })}
+    </LinkButton>
+  )
+}
+
+/**
+ * "What it ships" (issue #293), on an installed or registry card of a version a catalogue names: the
+ * route refuses any other.
+ */
+function ContentsLink({ card, to }: { card: ThemeCardModel; to: string }) {
+  const { t } = useMessages()
+  if (card.kind === 'update' || !card.theme.version || card.listed?.isDescribed === false) {
+    return null
+  }
+  return (
+    <LinkButton
+      tag={NavLink}
+      to={to}
+      variant="tertiary"
+      size="M"
+      aria-label={t('themes.contents.link.label', { theme: themeLabel(card.theme) })}
+    >
+      {t('themes.contents.link')}
     </LinkButton>
   )
 }

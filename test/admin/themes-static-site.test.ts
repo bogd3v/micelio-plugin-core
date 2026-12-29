@@ -243,6 +243,13 @@ describe('the Themes page of a static site', () => {
     await expect(said.count()).resolves.toBe(1)
   })
 
+  it('has no What it ships on a card of a static site, whose version no catalogue names', async () => {
+    await setTheme(documentId, [pin('lienzo')])
+    const page = await openRegistry()
+    await card(page, 'lienzo 1.0.0').waitFor()
+    await expect(page.getByRole('link', { name: /What it ships/ }).count()).resolves.toBe(0)
+  })
+
   it('still says the frontend did not answer when it publishes no build file', async () => {
     await setTheme(documentId, [pin('lienzo')])
     site.themes.behaviour.buildFile = undefined
