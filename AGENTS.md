@@ -196,7 +196,7 @@ never`; a CMS-wide one is a row of its owner site with `scope: cms`), the `pageT
     `status.ts`: the status permission; `preview.ts`: the permission, the credential type,
     the lifetimes and rate limits; `budget.ts`: the default budgets and the retry bounds;
     `blocks.ts`: the block setting's UID, its two permissions and the problem codes; `themes.ts`:
-    the themes permission and the UID of the activation log).
+    the themes permission, the UID of the activation log and `THEME_SLOTS`, the seven slots of a theme).
     With `types/<domain>.ts` (`host-check.ts`: the report the status page renders; `status.ts`:
     what `GET /micelio/status` answers; `preview.ts`:
     what a preview credential is bound to and what the routes answer; `hooks.ts`:
@@ -246,7 +246,11 @@ never`; a CMS-wide one is a row of its owner site with `scope: cms`), the `pageT
   has, `components/ThemeListActions.tsx` draws them with the Remove dialog and `hooks/useThemeList.ts` sends `add` and
   `remove`; they also activate, and install and activate (#420): `components/InstallActivateDialog.tsx` asks first, on a
   card and in the preview, and `hooks/useThemeChange.ts` sends `install-and-activate`, reads the list until the theme is
-  installed and sends it again to switch, while the page stays on that site) and `ThemePreviewPage` at
+  installed and sends it again to switch, while the page stays on that site), `ThemeContentsPage` at
+  `themes/contents?site=&theme=&version=` (#293, no item, opened by "What it ships" on a card: what one theme ships, from
+  `GET /micelio/themes/contents` by `hooks/useThemeContents.ts`; the pure part, the form of a report's files among it, is
+  `utils/themeContents.ts`, its cards are in `components/themeContents/`, and a drawing is only ever the `data:` image of an
+  `<img>`) and `ThemePreviewPage` at
   `themes/preview` (#59: two `PreviewFrame`s, the candidate's token with `theme`; `hooks/useThemes.ts`,
   `hooks/useThemeChange.ts`, `utils/themes.ts`, whose `previewActivation` says what its button does; #289: full screen, `MicelioLayout` renders it without
   the sub-navigation, its top bar, views and side column in `components/themePreview/`), `TemplatesManagePage` at `templates`

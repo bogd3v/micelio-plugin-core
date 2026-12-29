@@ -2,6 +2,7 @@ import type {
   CatalogueLayout,
   CatalogueMode,
   CatalogueReport,
+  CatalogueSlot,
   FrontendThemeCatalogue,
   FrontendThemeStatus,
   InstalledTheme,
@@ -12,6 +13,7 @@ import type {
 import { MAX_INSTALLED_THEMES } from '../../../server/src/constants/themes'
 import { isSamePin } from '../../../server/src/themes/rules'
 import { withoutUndefined } from '../../../server/src/utils/without-undefined'
+import { declarativeSlotCount } from './themeContents'
 
 /** A theme the pages name: an id and, but for a built-in theme pinned by id alone, a version. */
 export interface ThemeRef {
@@ -42,6 +44,8 @@ export interface ThemeCardModel {
   report?: CatalogueReport
   /** Whether this core runs the version; `false` only for a registry version that says so. */
   runs: boolean
+  /** How many slots a data-only theme fills without a component; absent with none or unknown. */
+  slots?: number
   /** The pin of the site's installed list the card shows; absent for a theme that is not on it. */
   listed?: ListedPin
 }
@@ -144,30 +148,38 @@ export function themeCards(
   }
   const installed = [...(catalogue?.installed ?? [])]
     .sort((a, b) => Number(isActive(b, status)) - Number(isActive(a, status)))
-    .map((theme): ThemeCardModel => ({
-      kind: 'installed',
-      theme: { id: theme.id, version: theme.version },
-      ...looks(theme.id, theme.version),
-      code: theme.code,
-      contract: theme.contract,
-      ...withoutUndefined({ report: reportOf(theme.report, catalogue) }),
-      runs: true,
-    }))
+    .map((theme) =>
+      withSlots(
+        {
+          kind: 'installed',
+          theme: { id: theme.id, version: theme.version },
+          ...looks(theme.id, theme.version),
+          code: theme.code,
+          contract: theme.contract,
+          ...withoutUndefined({ report: reportOf(theme.report, catalogue) }),
+          runs: true,
+        },
+        theme.slots
+      )
+    )
   const registry = (catalogue?.registry ?? []).flatMap(({ id, versions }): ThemeCardModel[] => {
     const newest = versions.find(({ status: state }) => state === 'published') ?? versions[0]
     if (!newest) return []
     return [
-      {
-        kind: 'registry',
-        theme: { id, version: newest.version },
-        ...looks(id, newest.version),
-        code: newest.code,
-        contract: newest.contract,
-        license: newest.license,
-        tier: newest.tier,
-        ...withoutUndefined({ report: reportOf(newest.report, catalogue) }),
-        runs: newest.runs,
-      },
+      withSlots(
+        {
+          kind: 'registry',
+          theme: { id, version: newest.version },
+          ...looks(id, newest.version),
+          code: newest.code,
+          contract: newest.contract,
+          license: newest.license,
+          tier: newest.tier,
+          ...withoutUndefined({ report: reportOf(newest.report, catalogue) }),
+          runs: newest.runs,
+        },
+        installedTheme({ id, version: newest.version }, catalogue)?.slots
+      ),
     ]
   })
   const updates = (catalogue?.updates ?? []).map((update): ThemeCardModel => {
@@ -190,6 +202,15 @@ export function themeCards(
     }
   })
   return { installed, registry, update: updates }
+}
+
+/**
+ * The card with the count of its chip: from the installed theme's `slots` or, without them, its
+ * report. A theme with code, and one with no slot filled or said, gets none.
+ */
+function withSlots(card: ThemeCardModel, slots: CatalogueSlot[] | undefined): ThemeCardModel {
+  const count = card.code ? 0 : declarativeSlotCount(slots, card.report?.declarativeSlots)
+  return count ? { ...card, slots: count } : card
 }
 
 /** The state of one pin of the installed list, from the server's entry and the frontend's status. */
@@ -243,7 +264,7 @@ export function withInstalledList(
       cards[at] = { ...card, listed }
       continue
     }
-    own.push({
+    const ownCard: ThemeCardModel = {
       kind: 'registry',
       theme: { id, version },
       name: themeName(id, catalogue),
@@ -259,7 +280,8 @@ export function withInstalledList(
       }),
       runs: published?.runs ?? true,
       listed,
-    })
+    }
+    own.push(withSlots(ownCard, held?.slots))
   }
   return [...cards, ...own]
 }
