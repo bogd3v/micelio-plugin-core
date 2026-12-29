@@ -1,0 +1,39 @@
+{
+  "collectionName": "components_shared_comparisons",
+  "info": {
+    "displayName": "Comparison",
+    "icon": "grid",
+    "description": "Options side by side: one column per option, one row per feature"
+  },
+  "options": {},
+  "attributes": {
+    "blockId": {
+      "type": "string"
+    },
+    "variant": {
+      "type": "enumeration",
+      "enum": ["table", "cards"],
+      "default": "table",
+      "required": true
+    },
+    "columns": {
+      "type": "component",
+      "repeatable": true,
+      "component": "shared.comparison-column",
+      "required": true,
+      "min": 1
+    },
+    "rows": {
+      "type": "component",
+      "repeatable": true,
+      "component": "shared.comparison-row",
+      "required": true,
+      "min": 1
+    },
+    "width": {
+      "type": "enumeration",
+      "enum": ["prose", "wide", "full"],
+      "default": "prose"
+    }
+  }
+}

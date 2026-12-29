@@ -17,6 +17,8 @@ import { findLogoSvgViolation, stagedSvgRule } from '../logo-svg/check'
 import { LogoSvgError } from '../logo-svg/error'
 import { TableCellsError } from '../table-cells/error'
 import { findCellsViolation } from '../table-cells/rules'
+import { ComparisonCellsError } from '../comparison-cells/error'
+import { findComparisonViolation } from '../comparison-cells/rules'
 import { TabsHeadingError } from '../tabs-headings/error'
 import { findTabsHeadingViolation } from '../tabs-headings/rules'
 import { TestimonialRatingError } from '../testimonial-rating/error'
@@ -404,6 +406,14 @@ function checkBlockOptions(type: ExportedType, data: Record<string, unknown>, wh
     throw new ExportError(
       'exportDocumentInvalid',
       `${where}: ${new TableCellsError(cells).message}`
+    )
+  }
+  // And the cells of each row of a `comparison` block, with the text of a `text` one.
+  const comparison = findComparisonViolation(zones)
+  if (comparison) {
+    throw new ExportError(
+      'exportDocumentInvalid',
+      `${where}: ${new ComparisonCellsError(comparison).message}`
     )
   }
   // And the groups of ADR-0022: one run each, with one tone.

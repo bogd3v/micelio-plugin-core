@@ -137,7 +137,7 @@ describe('the options of the catalogue', () => {
   // The artboard's "blocks shown" for each option.
   it.each<[OptionName, string[]]>([
     ['layout', ['hero', 'cta', 'testimonials']],
-    ['width', ['media', 'quote', 'gallery', 'code', 'table', 'callout']],
+    ['width', ['media', 'quote', 'gallery', 'code', 'table', 'callout', 'comparison']],
     ['columns', ['feature-grid', 'stats', 'pricing', 'logo-cloud', 'testimonials', 'post-list']],
     [
       'density',

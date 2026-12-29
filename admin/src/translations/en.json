@@ -596,6 +596,8 @@
   "builder.field.bullets": "Points",
   "builder.field.variant": "Variant",
   "builder.field.columns": "Columns",
+  "builder.field.rows": "Rows",
+  "builder.field.feature": "Feature",
   "builder.field.density": "Density",
   "builder.field.layout": "Layout",
   "builder.field.width": "Width",

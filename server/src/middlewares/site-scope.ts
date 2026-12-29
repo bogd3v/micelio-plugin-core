@@ -11,6 +11,7 @@ import {
   SCENE_BACKGROUND_LIMIT_CODE,
   SECTION_ANCHOR_INVALID,
   CODE_HIGHLIGHT_INVALID,
+  COMPARISON_CELLS_INVALID,
   LOGO_SVG_INVALID,
   TABLE_CELLS_INVALID,
   TABS_HEADING_INVALID,
@@ -24,6 +25,7 @@ import { CalloutHeadingError } from '../callout-headings/error'
 import { ProseHeadingError } from '../prose-headings/error'
 import { SectionAnchorError } from '../section-anchor/error'
 import { CodeHighlightError } from '../code-highlight/error'
+import { ComparisonCellsError } from '../comparison-cells/error'
 import { LogoSvgError } from '../logo-svg/error'
 import { TableCellsError } from '../table-cells/error'
 import { TabsHeadingError } from '../tabs-headings/error'
@@ -58,7 +60,7 @@ const siteRows = z.array(
  * page may hold answers `sceneBackgroundLimit`, naming the block, the count and the limit, and a section
  * anchor that is not a kebab-case slug or is used twice answers `sectionAnchorInvalid`, naming the position. A `prose` body whose headings open below `h2`, include an `h1` or skip a level
  * answers `proseHeadingInvalid`, naming the position and the heading, a heading in the body of a `callout` answers `calloutHeadingInvalid` in the same way, one in the body of a tab of a `tabs` answers `tabsHeadingInvalid`, naming the tab too, and a testimonial whose `rating` is not a whole number from 1 to 5
- * answers `testimonialRatingInvalid`, naming the block, the item and the rating. A logo or a badge whose SVG image breaks a rule of ADR-0021
+ * answers `testimonialRatingInvalid`, naming the block, the item and the rating. A row of a `comparison` whose cells are not its columns, or with a `text` cell without text, answers `comparisonCellsInvalid`, naming the row. A logo or a badge whose SVG image breaks a rule of ADR-0021
  * answers `logoSvgInvalid`, naming the block, the item, the badge and the rule. A group of blocks split into two runs, or whose
  * members set two tones, answers `blockGroupInvalid`, naming the block, the earlier member and, for a split, the block between.
  */
@@ -217,6 +219,17 @@ const siteScope: Core.MiddlewareFactory = (_config, { strapi }) => {
           status: BLOCK_OPTION_STATUS,
           detail: error.message,
           code: TABLE_CELLS_INVALID,
+          ...error.violation,
+        })
+        return
+      }
+      if (error instanceof ComparisonCellsError) {
+        sendProblem(ctx, {
+          type: 'about:blank',
+          title: 'Bad Request',
+          status: BLOCK_OPTION_STATUS,
+          detail: error.message,
+          code: COMPARISON_CELLS_INVALID,
           ...error.violation,
         })
         return

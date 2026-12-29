@@ -33,6 +33,7 @@ module.exports = withSiteScope(
             'section.pricing',
             'shared.media',
             'shared.rich-text',
+            'shared.comparison',
           ],
           pluginOptions: localized,
         },

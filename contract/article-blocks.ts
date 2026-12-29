@@ -6,6 +6,8 @@ import {
   BLOCK_ID,
   ITSELF,
   SPRITE_ENTRY,
+  comparisonColumn,
+  comparisonRow,
   imageCredit,
   step,
   tab,
@@ -49,7 +51,7 @@ const CODE_LANGUAGES = [
   'markdown',
 ] as const
 
-/** The article blocks, in the catalogue's order; `prose`, `code`, `table`, `callout`, `steps`, `tabs`, `toc` are allowed in a page too. */
+/** The article blocks, in the catalogue's order; `prose`, `code`, `table`, `callout`, `steps`, `tabs`, `toc`, `comparison` are allowed in a page too. */
 export const ARTICLE_BLOCKS: readonly Block[] = [
   {
     id: 'prose',
@@ -307,5 +309,29 @@ export const ARTICLE_BLOCKS: readonly Block[] = [
     static:
       'Itself: a list of links to the headings of the page, built on the server, which needs no ' +
       'JavaScript. A heading without an anchor is not listed.',
+  },
+  {
+    // Options side by side: one column per option, one row per feature (micelio-cms#457). At save each
+    // row has one cell per column and a `text` cell has its text (`comparisonCellsInvalid`).
+    id: 'comparison',
+    group: 'both',
+    category: 'writing',
+    synonyms: ['compare', 'versus', 'matrix', 'comparación', 'comparativa', 'comparar'],
+    schema: part('shared.comparison', {
+      blockId: BLOCK_ID,
+      columns: component(comparisonColumn, { repeatable: true, required: true, min: 1 }),
+      rows: component(comparisonRow, { repeatable: true, required: true, min: 1 }),
+    }),
+    options: {
+      variant: variant('table', 'cards'),
+      ...presentation('comparison', 'both', 'width'),
+    },
+    // Not measured yet (the renderer is the third pull request of micelio-cms#457): the CSS and JS
+    // `table` declares, a `<table>` too. The icons beside `yes`, `no` and `partial` are the core's, not
+    // a field, so `cost.icons` is absent. `docs/blocks.md`, "Comparison".
+    cost: { css: 805, js: 1186, island: null },
+    static:
+      'Itself: a `<table>` whose cells are text, with a decorative icon beside yes, no and partial. ' +
+      'In `cards` the same table reflows by CSS at phone width. It needs no JavaScript.',
   },
 ]

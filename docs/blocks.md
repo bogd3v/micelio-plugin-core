@@ -2,7 +2,7 @@
 
 The blocks a page is made of, as a contract ([ADR-0018](https://github.com/bogd3v/micelio/blob/main/docs/adr/0018-blocks-as-a-contract.md)): each block has a stable `id`, the `schema` of the Strapi component that stores its content, its presentation `options`, its `cost`, its `static` alternative and its `category`, and optionally the `module` of `site.modules` it needs and the `synonyms` the palette's search matches ([Categories](#categories)). The catalogue is the builder's palette and the theme creator's reference.
 
-The first catalogue was the 19 blocks of ADR-0018, section 6, read from `micelio-cms` `v0.4.0`; it has 24 now: `rich-text` (`section.rich-text`, the page's Markdown section) left it and `prose` (`shared.rich-text`) is the one block for running Markdown text, allowed in a page and in an article ([Prose](#prose), micelio-cms#445), `slider` (`shared.slider`) left it for the `slider` variant of `gallery`, which takes captions and credits and is allowed in both zones ([Gallery](#gallery), micelio-cms#446), `reusable` (`section.reusable`) references a reusable block ([Reusable](#reusable), ADR-0022), `code` (`shared.code`) shows code with a file name, highlighted lines and a caption ([Code](#code), micelio-cms#448), `table` (`shared.table`) is a table of data with a caption and header cells ([Table](#table), micelio-cms#449), `callout` (`shared.callout`) is a note, a tip or a warning that stands out from the text ([Callout](#callout), micelio-cms#464), `steps` (`shared.steps`) is an ordered list of steps, a procedure or a project's history ([Steps](#steps), micelio-cms#466), `tabs` (`shared.tabs`) shows one panel per platform or language ([Tabs](#tabs), micelio-cms#465), and `toc` (`shared.toc`) is a table of contents ([Table of contents](#table-of-contents), micelio-cms#456). It changes no block's content: the components stay in `micelio-cms` until the cut-over of release line 0.7. The presentation options of the vocabulary ([below](#presentation-options)) are the one addition.
+The first catalogue was the 19 blocks of ADR-0018, section 6, read from `micelio-cms` `v0.4.0`; it has 25 now: `rich-text` (`section.rich-text`, the page's Markdown section) left it and `prose` (`shared.rich-text`) is the one block for running Markdown text, allowed in a page and in an article ([Prose](#prose), micelio-cms#445), `slider` (`shared.slider`) left it for the `slider` variant of `gallery`, which takes captions and credits and is allowed in both zones ([Gallery](#gallery), micelio-cms#446), `reusable` (`section.reusable`) references a reusable block ([Reusable](#reusable), ADR-0022), `code` (`shared.code`) shows code with a file name, highlighted lines and a caption ([Code](#code), micelio-cms#448), `table` (`shared.table`) is a table of data with a caption and header cells ([Table](#table), micelio-cms#449), `callout` (`shared.callout`) is a note, a tip or a warning that stands out from the text ([Callout](#callout), micelio-cms#464), `steps` (`shared.steps`) is an ordered list of steps, a procedure or a project's history ([Steps](#steps), micelio-cms#466), `tabs` (`shared.tabs`) shows one panel per platform or language ([Tabs](#tabs), micelio-cms#465), `toc` (`shared.toc`) is a table of contents ([Table of contents](#table-of-contents), micelio-cms#456), and `comparison` (`shared.comparison`) shows options side by side ([Comparison](#comparison), micelio-cms#457). It changes no block's content: the components stay in `micelio-cms` until the cut-over of release line 0.7. The presentation options of the vocabulary ([below](#presentation-options)) are the one addition.
 
 ## Where it lives
 
@@ -10,7 +10,7 @@ The first catalogue was the 19 blocks of ADR-0018, section 6, read from `micelio
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `contract/blocks.ts`          | The catalogue, the source of truth: `BLOCKS` joins the entries of the next two files and holds `reusable`, its last one. Everything else imports the catalogue from here |
 | `contract/section-blocks.ts`  | The entries stored in a `section.*` component, `gallery` included                                                                                                        |
-| `contract/article-blocks.ts`  | The entries stored in a `shared.*` component, the ones allowed in both zones (`prose`, `code`, `table`, `callout`, `steps`, `tabs`, `toc`) included                      |
+| `contract/article-blocks.ts`  | The entries stored in a `shared.*` component, the ones allowed in both zones (`prose`, `code`, `table`, `callout`, `steps`, `tabs`, `toc`, `comparison`) included        |
 | `contract/block-parts.ts`     | What the entries share: the parts (`section.link`, `shared.image-credit`) and the fields every block or section has (`blockId`, `eyebrow`, `anchor`, `group`)            |
 | `contract/block-options.ts`   | `variant` and `presentation`, with which an entry declares its options                                                                                                   |
 | `contract/block-types.ts`     | The types of an entry, the modules of a site and the categories of the palette ([Categories](#categories))                                                               |
@@ -40,14 +40,14 @@ A change to the catalogue follows ADR-0018, section 2: a new block, option, opti
 
 Every entry has a `category`, where the builder's palette lists it whatever zone it is allowed in (#210): one of `structure`, `writing`, `media`, `data`, `conversion` and `people`, in the order the palette shows them (`BLOCK_CATEGORIES`, `contract/block-types.ts`). `group` stays the zone a block is allowed in. An entry may add `synonyms`: other words for the block, in English and Spanish and in lower case, that the palette's search matches as it matches the name ("carousel" and "carrusel" find `gallery`, "accordion" finds `faq`); the search ignores case and accents. Both are metadata of the entry, not content: neither is in `contract/blocks.schema.json`, which describes what a block stores, nor in the fingerprint `blockCatalogueChanged` compares, so they change no stored block. `GET /micelio/blocks` answers them ([`docs/api.md`](api.md)) and the reference below lists them. Adding them was a MINOR of the contract (ADR-0018, section 2); a new block's entry sets its own `category`.
 
-| Category     | Blocks                                                               |
-| ------------ | -------------------------------------------------------------------- |
-| `structure`  | `hero`, `feature-grid`, `media-showcase`, `reusable`                 |
-| `writing`    | `prose`, `quote`, `code`, `table`, `callout`, `steps`, `tabs`, `toc` |
-| `media`      | `media`, `gallery`, `scene`, `playground`                            |
-| `data`       | `stats`, `post-list`                                                 |
-| `conversion` | `cta`, `pricing`, `newsletter`, `faq`, `logo-cloud`                  |
-| `people`     | `testimonials`                                                       |
+| Category     | Blocks                                                                             |
+| ------------ | ---------------------------------------------------------------------------------- |
+| `structure`  | `hero`, `feature-grid`, `media-showcase`, `reusable`                               |
+| `writing`    | `prose`, `quote`, `code`, `table`, `callout`, `steps`, `tabs`, `toc`, `comparison` |
+| `media`      | `media`, `gallery`, `scene`, `playground`                                          |
+| `data`       | `stats`, `post-list`                                                               |
+| `conversion` | `cta`, `pricing`, `newsletter`, `faq`, `logo-cloud`                                |
+| `people`     | `testimonials`                                                                     |
 
 `reusable` has a category because every entry has one, but the palette never lists it under it: a reference is inserted from the site's reusable blocks ([Reusable](#reusable)).
 
@@ -58,7 +58,7 @@ A block's `options` are a closed set of presentation values (ADR-0018, section 1
 | Option         | Values, in the artboard's order (default in bold) | Exposed by                                                                                                                               |
 | -------------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | `layout`       | **`centered`**, `split`, `stacked`                | `hero`, `cta`, `testimonials`                                                                                                            |
-| `width`        | **`prose`**, `wide`, `full`                       | `callout`, `code`, `gallery`, `media`, `quote`, `table`                                                                                  |
+| `width`        | **`prose`**, `wide`, `full`                       | `callout`, `code`, `comparison`, `gallery`, `media`, `quote`, `table`                                                                    |
 | `columns`      | `2`, **`3`**, `4`, `6`                            | `feature-grid`, `stats`, `pricing`, `logo-cloud`, `testimonials`, `post-list`                                                            |
 | `density`      | **`comfortable`**, `compact`                      | `feature-grid`, `gallery`, `logo-cloud`, `testimonials`, `faq`, `post-list`, `table`, `toc`                                              |
 | `align`        | **`start`**, `center` (there is no `end`)         | `quote` and the thirteen page sections other than `reusable`                                                                             |
@@ -90,7 +90,7 @@ Adding an option to a block, or a value to an option, changes the block's finger
 
 ## Instance ids
 
-Every block has a `blockId` and every repeatable item an `itemId`, less the badges of a feature ([Feature grid](#feature-grid)) and the prices of a plan ([Pricing](#pricing)) (ADR-0018, section 1; the catalogue `id` names a kind of block, these name one instance of it). `id` is reserved by Strapi, hence the names. Both are opaque strings (a UUID when the plugin makes one) and optional in the schema, so content saved before them stays valid; `micelio-cms` fills the stored content in a boot migration.
+Every block has a `blockId` and every repeatable item an `itemId`, less the badges of a feature ([Feature grid](#feature-grid)), the prices of a plan ([Pricing](#pricing)) and the cells of a comparison ([Comparison](#comparison)) (ADR-0018, section 1; the catalogue `id` names a kind of block, these name one instance of it). `id` is reserved by Strapi, hence the names. Both are opaque strings (a UUID when the plugin makes one) and optional in the schema, so content saved before them stays valid; `micelio-cms` fills the stored content in a boot migration.
 
 **Generation at save.** On `create`, `update` and `clone` of any type with a dynamic zone, the plugin gives a block of the data that has no `blockId` one that is unique in its zone, and an item directly under a block that has no `itemId` one that is unique in its parent block; the ids of a list inside an item (the features of a plan) are not filled in. On `update` the ids stored in the draft win over what the save writes: an edit that sends another id at a block's or item's place keeps the stored one, a save that omits them keeps them, and a reorder moves each id with its block. An id that no stored entry holds is kept only when it is unique, so an import or a duplicate restores the ids it carries. A component that does not declare the field is left alone. A page template keeps neither id, so a page made from one gets its own. The builder hides both fields: editors never see them, its duplicate of a block carries neither id, and it takes in the ids a save answers, so a block added in a session keeps its id when it is moved and saved again.
 
@@ -182,7 +182,7 @@ The four fields replace `title` and `body`: `body` was the quotation and `title`
 
 ## Groups
 
-Every page section (the blocks whose `group` is `section`, `reusable` included, and `gallery`, a `section.*` component in both zones) has an optional `group` key, the part `section.group` with two required fields: `groupId`, an opaque string unique in the page, and `tone`, a value of the `tone` option (`default`, `raised`, `accent`) with no default (ADR-0022, section 2). Consecutive blocks that share a `groupId` form one band on the surface of its `tone`; the sequence stays one flat list, so a block keeps its `blockId` and position (ADR-0019 is unaffected). Groups are one level: a block has one key, so a member is never a group. The article blocks, `prose`, `code`, `table`, `callout`, `steps`, `tabs` and `toc` take no key; `gallery` keeps its key in an article too, since it is one component. Adding it is a MINOR of the contract; a block without it renders as before.
+Every page section (the blocks whose `group` is `section`, `reusable` included, and `gallery`, a `section.*` component in both zones) has an optional `group` key, the part `section.group` with two required fields: `groupId`, an opaque string unique in the page, and `tone`, a value of the `tone` option (`default`, `raised`, `accent`) with no default (ADR-0022, section 2). Consecutive blocks that share a `groupId` form one band on the surface of its `tone`; the sequence stays one flat list, so a block keeps its `blockId` and position (ADR-0019 is unaffected). Groups are one level: a block has one key, so a member is never a group. The article blocks, `prose`, `code`, `table`, `callout`, `steps`, `tabs`, `toc` and `comparison` take no key; `gallery` keeps its key in an article too, since it is one component. Adding it is a MINOR of the contract; a block without it renders as before.
 
 **Validation at save.** On `create`, `update` and `clone` the plugin refuses with `blockGroupInvalid` ([`docs/api.md`](api.md#errors)) a save where a `groupId` appears in two separate runs (a block of another group, of none, or a host's own component sits between its members, or it is in two zones) or two members of one `groupId` set different `tone`s; the problem detail names the position of the refused block and the earlier member. A key that is absent, `null` or has an empty `groupId` makes no member. A group of one is valid, so removing a block never makes a save fail. A member's own `tone` option is ignored while it is in the group, not refused: it keeps its value. The dry run and the apply of an import check it too. Stored content is not re-checked.
 
@@ -250,6 +250,21 @@ Adding the block is a MINOR of the contract. The renderer and the island are the
 Strapi checks the maximum of `depth` on every save, but its minimum and that it is set only when the page is published, so a draft may hold a `depth` below 2 or `null`: a renderer that shows drafts reads either as `3`. Its presentation option is `density`, which `micelio-cms` does not store yet.
 
 Adding the block is a MINOR of the contract. The renderer is the third pull request of micelio-cms#456, in `micelio`: until it ships, the block is stored and not rendered. Its cost is not measured until then: it declares the CSS and JS of `post-list` (375 B and 790 B, [Measured again since](#measured-again-since)), which is a list of links under a heading too.
+
+## Comparison
+
+`comparison` (`shared.comparison`) shows options side by side, one column per option and one row per feature, allowed in a page's zone and in an article's (its `group` is `both`; micelio-cms#457). `variant` is `table` (the default) or `cards`, the same table that reflows at phone width; its other option is `width`, which `micelio-cms` does not store yet. Beside `blockId` it has two lists, each with at least one entry:
+
+- `columns`, a list of `shared.comparison-column`: the `label` of the option (required) and `highlighted` (`false` by default), an option that stands out;
+- `rows`, a list of `shared.comparison-row`: the `feature` (required) and its `cells`, one per column, in the order of the columns.
+
+A cell (`shared.comparison-cell`) has a required `value`: `yes`, `no`, `partial` or `text`, and with `text` the short text to show in its `text` field. The page shows each as text, so the meaning never rests on an icon or a colour. The `text` of a cell with another value is stored and not shown. Its `columns` field is content, not the vocabulary's `columns` option, as in a [table](#table). Strapi checks the required fields and the minimums when the page is published, not when a draft is saved, so a draft may hold a cell with no `value`.
+
+**Cells at save.** On `create`, `update` and `clone`, and in the dry run and the apply of an import, the plugin refuses with `comparisonCellsInvalid` ([`docs/api.md`](api.md#errors)) a row whose number of cells is not the number of the block's columns, and a cell whose `value` is `text` and whose `text` is absent, `null` or blank, naming the row and, for a text, the cell. A `cells` that is `null`, absent or not a list is a row of no cells, and a block with no `columns` has none. A block with no rows is accepted. Stored content is not re-checked.
+
+The plugin fills the `itemId` of a column and of a row at save ([Instance ids](#instance-ids)); a cell has none. A page template that clears the block keeps its columns, its rows and its cells: a `yes`, `no` or `partial` keeps its `value`, and a `text` cell loses it with its text, since a save would refuse the one without the other. The builder's panel edits the `label` of a column and the `feature` of a row but neither `highlighted` nor the `cells`, a list inside an item: they are edited in the Content Manager, and a save of the builder keeps them.
+
+Adding the block is a MINOR of the contract. The renderer is the third pull request of micelio-cms#457, in `micelio`: until it ships, the block is stored and not rendered. Its cost is not measured until then: it declares the CSS and JS of [Table](#table) (805 B and 1186 B), which renders a `<table>` too. It has no icon field, so it declares no `cost.icons`: the icons beside `yes`, `no` and `partial` are the core's.
 
 ## Pricing
 
@@ -477,6 +492,7 @@ The CSS of 2026-12-03 is the core's rules alone: the theme's own file is no long
 | `steps`          | `shared.steps`           | `writing`    | `numbered`, `timeline`                                | `iconStyle`                                        | 861          | 1920        | No                      |
 | `tabs`           | `shared.tabs`            | `writing`    | `tabs`, `pills`                                       | `iconStyle`                                        | 1895         | 610         | `tabs` (data)           |
 | `toc`            | `shared.toc`             | `writing`    |                                                       | `density`                                          | 375          | 790         | No                      |
+| `comparison`     | `shared.comparison`      | `writing`    | `table`, `cards`                                      | `width`                                            | 805          | 1186        | No                      |
 | `reusable`       | `section.reusable`       | `structure`  |                                                       |                                                    | 814          | 1593        | No                      |
 
 ### `hero`
@@ -964,6 +980,22 @@ The CSS of 2026-12-03 is the core's rules alone: the theme's own file is no long
 | `title`   | string  | No       |                                    |
 | `depth`   | integer | Yes      | at least 2; at most 3; default `3` |
 
+### `comparison`
+
+- **Component:** `shared.comparison` (page sections, and article and About blocks)
+- **Category:** `writing`; the palette's search also finds it by "compare", "versus", "matrix", "comparación", "comparativa", "comparar"
+- **Options:**
+  - `variant`: `table`, `cards`; default `table`
+  - `width`: `prose`, `wide`, `full`; default `prose`
+- **Cost:** 805 B of CSS and 1186 B of JS, gzip
+- **Static:** Itself: a `<table>` whose cells are text, with a decorative icon beside yes, no and partial. In `cards` the same table reflows by CSS at phone width. It needs no JavaScript.
+
+| Field     | Type                                   | Required | Details    |
+| --------- | -------------------------------------- | -------- | ---------- |
+| `blockId` | string                                 | No       |            |
+| `columns` | `shared.comparison-column`, repeatable | Yes      | at least 1 |
+| `rows`    | `shared.comparison-row`, repeatable    | Yes      | at least 1 |
+
 ### `reusable`
 
 - **Component:** `section.reusable` (page sections)
@@ -1129,6 +1161,35 @@ Nested in `feature-grid`.
 | `icon`       | icon (`micelio.icon`) | No       | a name of the icon catalogue, drawn in the block's `iconStyle` |
 | `customIcon` | media (images)        | No       |                                                                |
 | `url`        | string                | No       | matches `^(https?:\/\/\S+\|mailto:\S+\|\/\S*)$`                |
+
+### `shared.comparison-cell`
+
+Nested in `comparison`.
+
+| Field   | Type        | Required | Details                        |
+| ------- | ----------- | -------- | ------------------------------ |
+| `value` | enumeration | Yes      | `yes`, `no`, `partial`, `text` |
+| `text`  | string      | No       |                                |
+
+### `shared.comparison-column`
+
+Nested in `comparison`.
+
+| Field         | Type    | Required | Details         |
+| ------------- | ------- | -------- | --------------- |
+| `itemId`      | string  | No       |                 |
+| `label`       | string  | Yes      |                 |
+| `highlighted` | boolean | No       | default `false` |
+
+### `shared.comparison-row`
+
+Nested in `comparison`.
+
+| Field     | Type                                 | Required | Details    |
+| --------- | ------------------------------------ | -------- | ---------- |
+| `itemId`  | string                               | No       |            |
+| `feature` | string                               | Yes      |            |
+| `cells`   | `shared.comparison-cell`, repeatable | Yes      | at least 1 |
 
 ### `shared.image-credit`
 

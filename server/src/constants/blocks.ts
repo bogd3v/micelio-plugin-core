@@ -52,6 +52,9 @@ export const CODE_HIGHLIGHT_INVALID = 'codeHighlightInvalid'
 /** The `code` of the problem detail a save with a row of a `table` block whose cells are not its columns answers. */
 export const TABLE_CELLS_INVALID = 'tableCellsInvalid'
 
+/** The `code` of the problem detail a save with a row of a `comparison` block whose cells are not its columns, or with a `text` cell without text, answers. */
+export const COMPARISON_CELLS_INVALID = 'comparisonCellsInvalid'
+
 /** The `code` of the problem detail a save with a logo or a badge whose SVG image breaks a rule of ADR-0021, section 4, answers. */
 export const LOGO_SVG_INVALID = 'logoSvgInvalid'
 

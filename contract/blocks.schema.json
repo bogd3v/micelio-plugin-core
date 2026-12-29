@@ -2942,6 +2942,109 @@
       "required": ["depth"],
       "x-strapi": { "type": "component", "component": "shared.toc", "repeatable": false }
     },
+    "comparison": {
+      "type": "object",
+      "properties": {
+        "blockId": {
+          "anyOf": [{ "type": "string", "x-strapi": { "type": "string" } }, { "type": "null" }]
+        },
+        "columns": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "itemId": {
+                "anyOf": [
+                  { "type": "string", "x-strapi": { "type": "string" } },
+                  { "type": "null" }
+                ]
+              },
+              "label": { "type": "string", "x-strapi": { "type": "string" } },
+              "highlighted": {
+                "anyOf": [
+                  { "type": "boolean", "x-strapi": { "type": "boolean" }, "default": false },
+                  { "type": "null" }
+                ]
+              }
+            },
+            "required": ["label"]
+          },
+          "x-strapi": {
+            "type": "component",
+            "component": "shared.comparison-column",
+            "repeatable": true
+          }
+        },
+        "rows": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "itemId": {
+                "anyOf": [
+                  { "type": "string", "x-strapi": { "type": "string" } },
+                  { "type": "null" }
+                ]
+              },
+              "feature": { "type": "string", "x-strapi": { "type": "string" } },
+              "cells": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "value": {
+                      "type": "string",
+                      "enum": ["yes", "no", "partial", "text"],
+                      "x-strapi": { "type": "enumeration" }
+                    },
+                    "text": {
+                      "anyOf": [
+                        { "type": "string", "x-strapi": { "type": "string" } },
+                        { "type": "null" }
+                      ]
+                    }
+                  },
+                  "required": ["value"]
+                },
+                "x-strapi": {
+                  "type": "component",
+                  "component": "shared.comparison-cell",
+                  "repeatable": true
+                }
+              }
+            },
+            "required": ["feature", "cells"]
+          },
+          "x-strapi": {
+            "type": "component",
+            "component": "shared.comparison-row",
+            "repeatable": true
+          }
+        },
+        "variant": {
+          "type": "string",
+          "enum": ["table", "cards"],
+          "x-strapi": { "type": "enumeration" },
+          "default": "table"
+        },
+        "width": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": ["prose", "wide", "full"],
+              "x-strapi": { "type": "enumeration" },
+              "default": "prose"
+            },
+            { "type": "null" }
+          ]
+        }
+      },
+      "required": ["columns", "rows", "variant"],
+      "x-strapi": { "type": "component", "component": "shared.comparison", "repeatable": false }
+    },
     "reusable": {
       "type": "object",
       "properties": {

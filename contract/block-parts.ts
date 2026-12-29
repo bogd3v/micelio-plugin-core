@@ -251,3 +251,26 @@ export const tableRow = part('shared.table-row', {
   itemId: ITEM_ID,
   cells: json(z.array(z.string())),
 })
+// The column, the row and the cell of a `comparison` (micelio-cms#457): a row holds one cell per
+// column, in the order of the columns; at save a row with another number of cells, or with a `text`
+// cell that has no text, is refused (`comparisonCellsInvalid`).
+/** One column of a `comparison`: an option, by its name, and whether it stands out. */
+export const comparisonColumn = part('shared.comparison-column', {
+  itemId: ITEM_ID,
+  label: string({ required: true }),
+  highlighted: boolean({ default: false }),
+})
+/**
+ * One cell of a row: `yes`, `no`, `partial`, or the short text written in `text`. The page shows each
+ * as text, never as an icon or a colour alone. It has no `itemId`: `micelio-cms` stores none.
+ */
+const comparisonCell = part('shared.comparison-cell', {
+  value: enumeration(['yes', 'no', 'partial', 'text'], { required: true }),
+  text: string(),
+})
+/** One row of a `comparison`: a feature, with a cell per column. */
+export const comparisonRow = part('shared.comparison-row', {
+  itemId: ITEM_ID,
+  feature: string({ required: true }),
+  cells: component(comparisonCell, { repeatable: true, required: true, min: 1 }),
+})

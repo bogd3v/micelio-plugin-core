@@ -294,6 +294,43 @@ describe('page templates', () => {
     expect(elementAt(page.sections, 1).title).toBe('Heading')
   })
 
+  // A save refuses a `text` cell with no text (micelio-cms#457): a cleared one waits for its value.
+  it('makes a page from a template that clears a comparison with a text cell', async () => {
+    const source = await pageWith([
+      {
+        __component: 'shared.comparison',
+        columns: [{ label: 'Cloud' }, { label: 'Your server' }],
+        rows: [
+          { feature: 'Users', cells: [{ value: 'yes' }, { value: 'text', text: 'Up to 10' }] },
+        ],
+      },
+    ])
+    const response = await saveAs(source, { blocks: [{ content: 'clear', fixed: false }] })
+    expect(response.status).toBe(201)
+    const template = ((await response.json()) as { data: Summary }).data
+    const page = await guides().findOne({
+      documentId: await created(template.id),
+      locale: 'en',
+      populate: {
+        sections: { on: { 'shared.comparison': { populate: { rows: { populate: '*' } } } } },
+      },
+    } as never)
+    expect(page).toMatchObject({
+      sections: [
+        {
+          rows: [
+            {
+              cells: [
+                { value: 'yes', text: null },
+                { value: null, text: null },
+              ],
+            },
+          ],
+        },
+      ],
+    })
+  })
+
   it('editing the template afterwards does not change the page', async () => {
     const template = await saved()
     const documentId = await created(template.id)
