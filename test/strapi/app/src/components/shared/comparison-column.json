@@ -1,0 +1,22 @@
+{
+  "collectionName": "components_shared_comparison_columns",
+  "info": {
+    "displayName": "Comparison column",
+    "icon": "grid",
+    "description": "An option of a comparison: its name, and whether it stands out"
+  },
+  "options": {},
+  "attributes": {
+    "itemId": {
+      "type": "string"
+    },
+    "label": {
+      "type": "string",
+      "required": true
+    },
+    "highlighted": {
+      "type": "boolean",
+      "default": false
+    }
+  }
+}

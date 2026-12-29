@@ -44,6 +44,17 @@ const COMPONENTS: Record<string, Record<string, object>> = {
   },
   'shared.table-column': { label: { type: 'string' } },
   'shared.table-row': { cells: { type: 'json' } },
+  'shared.comparison': {
+    variant: { type: 'enumeration' },
+    columns: { type: 'component', component: 'shared.comparison-column', repeatable: true },
+    rows: { type: 'component', component: 'shared.comparison-row', repeatable: true },
+  },
+  'shared.comparison-column': { label: { type: 'string' }, highlighted: { type: 'boolean' } },
+  'shared.comparison-row': {
+    feature: { type: 'string' },
+    cells: { type: 'component', component: 'shared.comparison-cell', repeatable: true },
+  },
+  'shared.comparison-cell': { value: { type: 'enumeration' }, text: { type: 'string' } },
   'shared.steps': {
     variant: { type: 'enumeration' },
     items: { type: 'component', component: 'shared.step', repeatable: true },
@@ -117,6 +128,23 @@ describe('what a template keeps of a block', () => {
       width: 'wide',
       columns: [{}],
       rows: [{ cells: [''] }],
+    })
+  })
+
+  // A save refuses a `text` cell without text, so a cleared one waits for its value too.
+  it('keeps the cells of a comparison, and no value for a text cell it clears', () => {
+    const comparison = {
+      variant: 'cards',
+      columns: [{ label: 'Cloud', highlighted: true }, { label: 'Your server' }],
+      rows: [{ feature: 'Users', cells: [{ value: 'yes' }, { value: 'text', text: 'Up to 10' }] }],
+    }
+    expect(shapeContent(attributesOf, 'shared.comparison', comparison, 'sample')).toEqual(
+      comparison
+    )
+    expect(shapeContent(attributesOf, 'shared.comparison', comparison, 'clear')).toEqual({
+      variant: 'cards',
+      columns: [{ highlighted: true }, {}],
+      rows: [{ cells: [{ value: 'yes' }, {}] }],
     })
   })
 

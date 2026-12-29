@@ -596,6 +596,8 @@
   "builder.field.bullets": "Puntos",
   "builder.field.variant": "Variante",
   "builder.field.columns": "Columnas",
+  "builder.field.rows": "Filas",
+  "builder.field.feature": "Característica",
   "builder.field.density": "Densidad",
   "builder.field.layout": "Disposición",
   "builder.field.width": "Ancho",

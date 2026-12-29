@@ -1,0 +1,25 @@
+{
+  "collectionName": "components_shared_comparison_rows",
+  "info": {
+    "displayName": "Comparison row",
+    "icon": "grid",
+    "description": "A feature of a comparison, with one cell per column, in the order of the columns"
+  },
+  "options": {},
+  "attributes": {
+    "itemId": {
+      "type": "string"
+    },
+    "feature": {
+      "type": "string",
+      "required": true
+    },
+    "cells": {
+      "type": "component",
+      "repeatable": true,
+      "component": "shared.comparison-cell",
+      "required": true,
+      "min": 1
+    }
+  }
+}

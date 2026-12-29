@@ -54,6 +54,8 @@ const CATALOGUE: [string, string, string[]][] = [
   ['tabs', 'shared.tabs', ['tabs', 'pills']],
   // micelio-cms#456: a table of contents, built from the headings when the page renders.
   ['toc', 'shared.toc', []],
+  // micelio-cms#457: options side by side, as a table or as cards at phone width.
+  ['comparison', 'shared.comparison', ['table', 'cards']],
   // ADR-0022, section 1: a reference to a reusable block.
   ['reusable', 'section.reusable', []],
 ]
@@ -76,6 +78,9 @@ const PARTS: Record<string, string[]> = {
   'shared.slide': ['gallery'],
   'shared.step': ['steps'],
   'shared.tab': ['tabs'],
+  'shared.comparison-column': ['comparison'],
+  'shared.comparison-row': ['comparison'],
+  'shared.comparison-cell': ['comparison'],
   'shared.image-credit': ['media', 'gallery'],
 }
 
@@ -143,7 +148,7 @@ const STORED_BEFORE: Record<string, StrapiAttributes> = {
 }
 
 describe('the block catalogue', () => {
-  it('has exactly the 24 blocks of the catalogue (ADR-0018, section 6, less `rich-text` and `slider`, and `reusable` of ADR-0022, `code`, `table`, `callout`, `steps`, `tabs` and `toc`), in its order', () => {
+  it('has exactly the 25 blocks of the catalogue (ADR-0018, section 6, less `rich-text` and `slider`, and `reusable` of ADR-0022, `code`, `table`, `callout`, `steps`, `tabs`, `toc` and `comparison`), in its order', () => {
     expect(BLOCKS.map((block) => [block.id, block.schema.component])).toEqual(
       CATALOGUE.map(([id, component]) => [id, component])
     )
@@ -237,11 +242,11 @@ describe('the block catalogue', () => {
 
   // `section.rich-text` and `shared.slider` are left out with their blocks; they stay components of the
   // host until they are retired.
-  it('accounts for the 49 components of the fixture', () => {
+  it('accounts for the 53 components of the fixture', () => {
     const described = new Set(
       BLOCKS.flatMap((block) => Object.keys(strapiComponents(block).components))
     )
-    expect(Object.keys(components)).toHaveLength(49)
+    expect(Object.keys(components)).toHaveLength(53)
     expect(
       Object.keys(components)
         .filter((uid) => !described.has(uid))
@@ -955,6 +960,45 @@ describe('the toc block', () => {
     expect(accepts({ depth: 3, title: null, density: 'compact' })).toBe(true)
     for (const depth of [1, 4, 2.5, '2', null])
       expect(accepts({ depth }), String(depth)).toBe(false)
+  })
+})
+
+// micelio-cms#457: options side by side, the meaning of each cell in text.
+describe('the comparison block', () => {
+  const comparison = () => blockOf('comparison')
+  const accepts = (cell: Record<string, unknown>, content: Record<string, unknown> = {}) =>
+    blockContentSchema(comparison()).safeParse({
+      variant: 'cards',
+      columns: [{ label: 'Self-hosted', highlighted: true }],
+      rows: [{ feature: 'Backups', cells: [cell] }],
+      ...content,
+    }).success
+
+  it('is allowed in both zones and offers table and cards, with width and no island', () => {
+    expect(comparison().group).toBe('both')
+    expect(optionsOf(comparison())).toEqual([
+      ['variant', { values: ['table', 'cards'], default: 'table' }],
+      ['width', { values: ['prose', 'wide', 'full'], default: 'prose' }],
+    ])
+    expect(comparison().cost.island).toBeNull()
+    expect(iconFieldsOf(comparison())).toEqual([])
+  })
+
+  it('asks for a column and a row, each with its name, and for the value of each cell', () => {
+    for (const value of ['yes', 'no', 'partial']) expect(accepts({ value }), value).toBe(true)
+    expect(accepts({ value: 'text', text: 'From 10 users' })).toBe(true)
+    for (const value of ['maybe', true, null]) expect(accepts({ value }), String(value)).toBe(false)
+    const row = { feature: 'Backups', cells: [{ value: 'yes' }] }
+    expect(accepts({}, { rows: [row] })).toBe(true)
+    for (const content of [
+      { columns: [] },
+      { columns: [{ label: null }] },
+      { rows: [] },
+      { rows: [{ ...row, feature: null }] },
+      { rows: [{ ...row, cells: [] }] },
+    ]) {
+      expect(accepts({ value: 'yes' }, content), JSON.stringify(content)).toBe(false)
+    }
   })
 })
 

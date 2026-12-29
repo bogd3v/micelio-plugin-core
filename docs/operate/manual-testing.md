@@ -691,10 +691,10 @@ stack's `page` is site-scoped and holds every block, so it shows what the page d
      -d "{\"data\":{\"title\":\"$1\",\"slug\":\"$1\",\"sections\":[$2]}}"; }
    ```
 
-2. Open the page. The table lists the 24 blocks of the catalogue, all on, and the line above it
-   reads "0 disabled on default · 24 enabled". `PALETTE` lists 24 ids, `hero` among them.
-3. Switch **Hero** off. The row turns grey and the line reads "1 disabled on default · 23
-   enabled". `PALETTE` lists 23 ids and no `hero`. **Disabled only** leaves that one row.
+2. Open the page. The table lists the 25 blocks of the catalogue, all on, and the line above it
+   reads "0 disabled on default · 25 enabled". `PALETTE` lists 25 ids, `hero` among them.
+3. Switch **Hero** off. The row turns grey and the line reads "1 disabled on default · 24
+   enabled". `PALETTE` lists 24 ids and no `hero`. **Disabled only** leaves that one row.
 4. Try to add the disabled block:
 
    ```bash
@@ -1082,6 +1082,53 @@ stack's `page` is site-scoped and holds every block, so it shows what the page d
    ```
 
 5. In the builder, open "Contents": the palette lists **Toc** under the writing blocks, and typing _índice_ finds it. Select the first one: the panel shows **Density** and **Title**. Its depth has no input there: change the title, save, and the Content Manager's form still shows the depth 2.
+
+## Try the comparison
+
+`comparison` (`shared.comparison`) shows options side by side, in a page and in an article ([`docs/blocks.md`](../blocks.md#comparison)). A frontend that does not render it yet leaves it out of the page.
+
+1. Create the first admin and an API token of type **Full access**, as in [Try the block options](#try-the-block-options): `read -rs TOKEN && export TOKEN`, and `ADMIN` as in [Try the block catalogue](#try-the-block-catalogue).
+2. The catalogue lists the block with its options, the fields of a row and its cost, with no island:
+
+   ```bash
+   curl -s 'localhost:1337/micelio/blocks?site=default' -H "Authorization: Bearer $ADMIN" \
+     | jq -c '.data[] | select(.id == "comparison") | .group, (.options | map_values(.values)), (.schema.properties.rows.items.properties | keys_unsorted), [.cost.css, .cost.js, .cost.island]'
+   # "both"
+   # {"variant":["table","cards"],"width":["prose","wide","full"]}
+   # ["itemId","feature","cells"]
+   # [805,1186,null]
+   ```
+
+3. A page takes one with a cell of each value:
+
+   ```bash
+   curl -s -g -X POST 'localhost:1337/api/pages?status=draft&populate[sections][on][shared.comparison][populate][rows][populate]=cells' \
+     -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+     -d '{"data":{"title":"Comparison","slug":"comparison","sections":[{"__component":"shared.comparison","variant":"cards","columns":[{"label":"Cloud","highlighted":true},{"label":"Your server"}],"rows":[{"feature":"Backups","cells":[{"value":"yes"},{"value":"partial"}]},{"feature":"Users","cells":[{"value":"text","text":"Up to 10"},{"value":"no"}]}]}]}}' \
+     | jq -c '.data.sections[] | .variant, (.rows[] | [.feature, (.cells[] | [.value, .text])])'
+   # "cards"
+   # ["Backups",["yes",null],["partial",null]]
+   # ["Users",["text","Up to 10"],["no",null]]
+   ```
+
+4. A row with another number of cells than the block has columns is refused, in a page and in an article, and so is a `text` cell with no text. Nothing is created:
+
+   ```bash
+   COMPARISON() { curl -s -X POST "localhost:1337/api/$1?status=draft" \
+     -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+     -d "{\"data\":{\"title\":\"No\",\"slug\":\"no-comparison\",\"$2\":[{\"__component\":\"shared.comparison\",\"columns\":[{\"label\":\"A\"},{\"label\":\"B\"}],\"rows\":[{\"feature\":\"F\",\"cells\":$3}]}]}}" \
+     | jq -c '[.status, .code, .reason, .detail]'; }
+   COMPARISON pages sections '[{"value":"yes"}]'
+   COMPARISON articles blocks '[{"value":"yes"},{"value":"no"},{"value":"no"}]'
+   COMPARISON pages sections '[{"value":"yes"},{"value":"text","text":""}]'
+   COMPARISON articles blocks '[{"value":"text"},{"value":"no"}]'
+   # [400,"comparisonCellsInvalid","count","The comparison block at sections.0 has 1 cells in row 0, which is not its 2 columns"]
+   # [400,"comparisonCellsInvalid","count","The comparison block at blocks.0 has 3 cells in row 0, which is not its 2 columns"]
+   # [400,"comparisonCellsInvalid","text","The comparison block at sections.0 has no text in cell 1 of row 0, whose value is text"]
+   # [400,"comparisonCellsInvalid","text","The comparison block at blocks.0 has no text in cell 0 of row 0, whose value is text"]
+   ```
+
+5. In the builder, open "Comparison": the palette lists **Comparison** under the writing blocks, and typing _comparativa_ finds it. Select the block: the panel shows **Variant**, **Width**, the two **Columns** and the two **Rows**; a column shows **Label** and a row **Feature**. Change the feature of a row and save: the Content Manager's form still shows its cells. Add a column, give it a label and save: the builder says why it is refused.
 
 ## Try the plans of a pricing
 

@@ -13,6 +13,7 @@ describe('the instance ids in the catalogue', () => {
   })
 
   // `shared.badge` is a list inside an item and has none: micelio-cms stores none (micelio-cms#461).
+  // Nor has `shared.comparison-cell` (micelio-cms#457).
   it('gives every repeatable item an itemId, and nothing else', () => {
     const items = new Set<string>()
     const others = new Set<string>()
@@ -33,6 +34,8 @@ describe('the instance ids in the catalogue', () => {
       'section.plan-feature',
       'section.stat',
       'section.testimonial',
+      'shared.comparison-column',
+      'shared.comparison-row',
       'shared.slide',
       'shared.step',
       'shared.tab',

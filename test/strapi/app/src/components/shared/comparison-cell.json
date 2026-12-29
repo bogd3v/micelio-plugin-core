@@ -1,0 +1,19 @@
+{
+  "collectionName": "components_shared_comparison_cells",
+  "info": {
+    "displayName": "Comparison cell",
+    "icon": "check",
+    "description": "What an option has of a feature: yes, no, partial, or the short text written in text"
+  },
+  "options": {},
+  "attributes": {
+    "value": {
+      "type": "enumeration",
+      "enum": ["yes", "no", "partial", "text"],
+      "required": true
+    },
+    "text": {
+      "type": "string"
+    }
+  }
+}

@@ -1,6 +1,7 @@
 import { BLOCKS, costBytes, optionsOf, type Block } from '../../../contract/blocks'
 import { OPTION_NAMES } from '../../../contract/options'
 import { isInstanceId } from '../block-ids/rules'
+import { withoutEmptyTextCell } from '../comparison-cells/rules'
 import { isCode } from '../utils/is-code'
 import type {
   TemplateBlock,
@@ -71,7 +72,8 @@ function unexposedOptions(component: string): ReadonlySet<string> {
  * among them), and the text when `content` is `sample`; the items stay (empty when `clear`), a file
  * or a link never does. A `json` list of texts (the `cells` of a table's row) is text that keeps its
  * length: as it is when `sample`, one empty text per entry when `clear`, so the row still has a cell
- * for each column.
+ * for each column. A `text` cell of a comparison whose text is not kept loses its `value` too: a save
+ * refuses one without text (`comparisonCellsInvalid`).
  *
  * @remarks
  * It reads the component's attributes, so what is not an attribute of the component is dropped, and
@@ -117,7 +119,7 @@ export function shapeContent(
       }
     }
   }
-  return kept
+  return withoutEmptyTextCell(component, kept)
 }
 
 /**
