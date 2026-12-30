@@ -119,7 +119,7 @@ function ThemesContent() {
     { asked: chosen, data, reads, refresh, poll }
   )
   const noticeId = useId()
-  const list = useThemeList(data?.site.slug ?? chosen ?? '', reread)
+  const list = useThemeList(data?.site.slug ?? chosen ?? '', { asked: chosen, reread })
   const headingRef = useRef<HTMLHeadingElement>(null)
   const all = themeCards(data?.catalogue ?? null, data?.status ?? null)
   const cards = {
@@ -199,8 +199,8 @@ function ThemesContent() {
         change.kind === 'installing' && themeLabel(change.theme) === themeLabel(card.theme),
       offersPreview: offersPreview(card, catalogue, status),
       saysInstallToPreview: saysInstallToPreview(card, actions, catalogue),
-      onInstall: () => void list.add(card.theme).then(focusHeading),
-      onRemove: () => void list.remove(card.theme).then(focusHeading),
+      onInstall: () => void changeTo(list.add(card.theme)),
+      onRemove: () => void changeTo(list.remove(card.theme)),
       onActivate: () =>
         void changeTo(
           isBuiltIn(card.theme, catalogue) ? activate(card.theme) : installAndActivate(card.theme)
