@@ -2,7 +2,7 @@
 
 `@micelio/strapi-plugin-core` is Micelio's core as a Strapi 5 plugin. It will hold what a Micelio site needs from its CMS: several sites per CMS, the block catalogue, the editorial workflow, the hooks other Micelio plugins build on, and a host check that refuses to start in production when the host is missing what Micelio needs ([ADR-0017](https://github.com/bogd3v/micelio/blob/main/docs/adr/0017-distribution-plugins-multisite-editorial.md)).
 
-It is at `0.7.0` and alpha: it holds the `site` type (one row per site,
+It is at `0.8.0` and alpha: it holds the `site` type (one row per site,
 with a default site created on an empty instance), site scoping for content types,
 the editorial workflow,
 the block catalogue ([docs/blocks.md](docs/blocks.md)) and its per-site management
@@ -37,7 +37,14 @@ variant, which replaces the slider block ([docs/blocks.md](docs/blocks.md)); the
 background, and the social image of a `full-bleed` hero taken from its background
 ([docs/guide/seo.md](docs/guide/seo.md)); the customizer with the live preview
 ([docs/guide/customize.md](docs/guide/customize.md)); and the installed themes of a site
-([docs/operate/themes-page.md](docs/operate/themes-page.md)). The other capabilities arrive with the issues of the first milestone.
+([docs/operate/themes-page.md](docs/operate/themes-page.md)). `0.8.0` brings the callout, steps,
+tabs, table of contents and comparison blocks; a feature grid with icons by name, links, badges and the `numbered` variant; plans with a
+feature list, prices per period and a currency; a quote with its role and source; the image of a call
+to action, the eyebrow and bullets of a media showcase and the `treatment` of a logo cloud
+([docs/blocks.md](docs/blocks.md)); the builder's palette by category, with relation, rich-text and
+link fields and a question before leaving with unsaved changes
+([docs/guide/builder.md](docs/guide/builder.md)); and, on the Themes page, the install of a
+registry theme and a page of what a theme ships ([docs/operate/themes-page.md](docs/operate/themes-page.md)). The other capabilities arrive with the issues of the first milestone.
 Until then, install nothing from it on a site.
 
 This repository is an npm workspace: it also holds `@micelio/icons` (`packages/icons/`), the Tabler
@@ -48,7 +55,7 @@ icon set the block contract pins, normalised, with its index and Spanish labels
 
 [`micelio-cms`](https://github.com/bogd3v/micelio-cms) is the **reference distribution**: a Strapi project with the plugins installed and the configuration a plugin cannot set for its host (security middlewares, CSP, uploads provider, database, image and Compose files). It is what hosting runs and what "Micelio 0.6" means. Use it to run a Micelio site. The plugin is for a developer who already runs Strapi and wants Micelio in it.
 
-`micelio` in `package.json` names the release line of Micelio this version supports (`0.11`).
+`micelio` in `package.json` names the release line of Micelio this version supports (`0.12`).
 
 ## Getting started
 
@@ -107,7 +114,7 @@ The first release is `v0.1.0`, the `version` in `package.json`: with no earlier 
 `compatibility` is required to publish. Every release states the release line of the core it supports (`micelio` in `package.json`) and the minimum Node (`engines`):
 
 ```
-- Micelio release line: 0.11
+- Micelio release line: 0.12
 - Node: 22.19 or later
 ```
 
