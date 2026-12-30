@@ -116,6 +116,43 @@ describe('Install and Remove on the Themes page', () => {
   const installToPreview = (page: Page, label: string) =>
     card(page, label).getByText('Install it to preview it on your pages.', { exact: true })
   const focused = (page: Page) => page.evaluate('document.activeElement.textContent')
+  const alertsOf = (page: Page) => page.getByRole('main').getByRole('alert').allTextContents()
+
+  /** Chooses another site in the picker, without waiting for its page to load. */
+  async function choose(page: Page, slug: string): Promise<void> {
+    await page.getByLabel('Site', { exact: true }).selectOption(slug)
+    await page.waitForURL(new RegExp(`site=${slug}`))
+  }
+
+  /** Focuses the registry's tab, as someone on it would, and returns its text. */
+  async function focusTab(page: Page): Promise<unknown> {
+    await page.getByRole('tab', { name: /^Available in the registry/ }).focus()
+    return focused(page)
+  }
+
+  /** Holds every Install and Remove sent from now on: the test answers each when it wants. */
+  async function holdChanges(page: Page): Promise<Route[]> {
+    const held: Route[] = []
+    await page.route(/\/micelio\/themes\/(add|remove)$/, (route) => {
+      held.push(route)
+    })
+    return held
+  }
+
+  /** Answers a held change, and gives the page ten seconds of its clock to do what it does with it. */
+  async function answerLate(page: Page, answer: () => Promise<void>): Promise<void> {
+    const response = page.waitForResponse(/\/micelio\/themes\/(add|remove)$/)
+    await answer()
+    await response
+    await page.clock.runFor(10_000)
+  }
+
+  const refuse = (route: Route, detail: string) =>
+    route.fulfill({
+      status: 409,
+      contentType: 'application/problem+json',
+      json: { status: 409, detail, code: 'themeListFull' },
+    })
 
   /** The text a button names with `aria-describedby`. */
   async function reasonOf(page: Page, button: Locator): Promise<string | null> {
@@ -153,6 +190,15 @@ describe('Install and Remove on the Themes page', () => {
     documentId = seeded.documentId
     siteName = seeded.name
     await sites.update({ documentId, data: { url: site.origin } as never })
+    await sites.create({
+      locale: 'en',
+      data: {
+        name: 'Second',
+        slug: 'second',
+        url: site.origin,
+        modules: { support: false },
+      } as never,
+    })
     const superAdmin = (await strapi.db.query('admin::role').findOne({
       where: { code: 'strapi-super-admin' },
     })) as { id: number }
@@ -473,6 +519,175 @@ describe('Install and Remove on the Themes page', () => {
       'lienzo@1.0.0 is not an installed theme of this site.'
     )
     await eventually(() => focused(page)).toBe(HEADING)
+  })
+
+  it("keeps a refusal that arrives after a change of site off the other site's page", async () => {
+    const page = await open()
+    await page.clock.install()
+    const held = await holdChanges(page)
+    await install(page, 'sendero 2.1.0').click()
+    await eventually(() => held.length).toBe(1)
+    await choose(page, 'second')
+    await showRegistry(page)
+    const onTab = await focusTab(page)
+
+    await answerLate(page, () => refuse(held[0]!, 'The list is full.'))
+    expect({ alerts: await alertsOf(page), focus: await focused(page) }).toEqual({
+      alerts: [],
+      focus: onTab,
+    })
+  })
+
+  it('keeps a refused Remove that is answered after a change of site off the page', async () => {
+    await setTheme([sendero()])
+    const page = await open()
+    await page.clock.install()
+    const held = await holdChanges(page)
+    await remove(page, 'sendero 2.1.0').click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Remove', exact: true }).click()
+    await eventually(() => held.length).toBe(1)
+    await choose(page, 'second')
+    await showRegistry(page)
+    const onTab = await focusTab(page)
+
+    await answerLate(page, () => refuse(held[0]!, 'It is active.'))
+    expect({ alerts: await alertsOf(page), focus: await focused(page) }).toEqual({
+      alerts: [],
+      focus: onTab,
+    })
+  })
+
+  it('keeps the state of a change on the new site when an answer for the old one arrives', async () => {
+    const page = await open()
+    await page.clock.install()
+    const held = await holdChanges(page)
+    const button = install(page, 'sendero 2.1.0')
+    await button.click()
+    await eventually(() => held.length).toBe(1)
+    await choose(page, 'second')
+    await showRegistry(page)
+    await button.click()
+    await eventually(() => held.length).toBe(2)
+    expect(held.map((route) => route.request().postData())).toEqual([
+      expect.stringContaining('"site":"default"'),
+      expect.stringContaining('"site":"second"'),
+    ])
+
+    await answerLate(page, () => refuse(held[0]!, 'The first list is full.'))
+    expect({ alerts: await alertsOf(page), isSending: await button.isDisabled() }).toEqual({
+      alerts: [],
+      isSending: true,
+    })
+
+    // The answer for the site on the page still shows, and moves the focus.
+    await refuse(held[1]!, 'The second list is full.')
+    await eventually(() => alertsOf(page)).toEqual(['The second list is full.'])
+    await expect(button.isEnabled()).resolves.toBe(true)
+    await eventually(() => focused(page)).toBe(HEADING)
+  })
+
+  it('offers to try again when the first read of the new site fails after a late answer', async () => {
+    const page = await open()
+    await page.clock.install()
+    const held = await holdChanges(page)
+    const reads: Route[] = []
+    let isHeld = true
+    await page.route(
+      (url) => url.pathname === '/micelio/themes' && url.searchParams.get('site') === 'second',
+      async (route) => {
+        if (isHeld) reads.push(route)
+        else await route.continue()
+      }
+    )
+    await install(page, 'sendero 2.1.0').click()
+    await eventually(() => held.length).toBe(1)
+    await choose(page, 'second')
+    await eventually(() => reads.length).toBe(1)
+
+    // The server writes the change of the first site.
+    await answerLate(page, () => held[0]!.continue())
+    await expect(listedIds()).resolves.toEqual(['sendero'])
+    isHeld = false
+    for (const route of reads) await route.abort()
+    const again = page.getByRole('button', { name: 'Try again' })
+    await eventually(() => again.count()).toBe(1)
+    expect(reads).toHaveLength(1)
+
+    await again.click()
+    await showRegistry(page)
+    await expect(install(page, 'sendero 2.1.0').isEnabled()).resolves.toBe(true)
+  })
+
+  it('ignores an answer that arrives with the page back on its site', async () => {
+    const page = await open()
+    await page.clock.install()
+    const held = await holdChanges(page)
+    const reads: string[] = []
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname === '/micelio/themes') reads.push(request.url())
+    })
+    const seen: unknown[] = []
+    const wanted: unknown[] = []
+    for (const answer of [
+      (route: Route) => refuse(route, 'The list is full.'),
+      (route: Route) => route.continue(),
+    ]) {
+      await install(page, 'sendero 2.1.0').click()
+      await eventually(() => held.length).toBe(1)
+      for (const slug of ['second', 'default']) {
+        await choose(page, slug)
+        await showRegistry(page)
+      }
+      const onTab = await focusTab(page)
+      reads.length = 0
+      await answerLate(page, () => answer(held.pop()!))
+      seen.push({
+        alerts: await alertsOf(page),
+        focus: await focused(page),
+        reads: reads.length,
+      })
+      wanted.push({ alerts: [], focus: onTab, reads: 0 })
+    }
+    expect(seen).toEqual(wanted)
+    // The change was not cancelled: the site shows it when it is read again.
+    await expect(listedIds()).resolves.toEqual(['sendero'])
+    await page.reload()
+    await showRegistry(page)
+    await expect(badgeOf(page, 'sendero 2.1.0').textContent()).resolves.toBe('Installed')
+  })
+
+  it('follows the last change sent when the page is loaded again on the same site', async () => {
+    // The notice of a frontend with no status loads the page again.
+    site.themes.behaviour.isStatusDown = true
+    const page = await open()
+    await page.clock.install()
+    const held = await holdChanges(page)
+    const button = install(page, 'sendero 2.1.0')
+    const text = (detail: string) => page.getByText(detail, { exact: true })
+    const sendAndLoadAgain = async () => {
+      const count = held.length
+      await button.click()
+      await eventually(() => held.length).toBe(count + 1)
+      await page.getByRole('button', { name: 'Try again' }).click()
+      await showRegistry(page)
+    }
+
+    // The site did not change: its answer shows.
+    await sendAndLoadAgain()
+    await answerLate(page, () => refuse(held[0]!, 'The list is full.'))
+    await expect(text('The list is full.').count()).resolves.toBe(1)
+
+    // Another change was sent since: the answer to the first leaves its state.
+    await sendAndLoadAgain()
+    await button.click()
+    await eventually(() => held.length).toBe(3)
+    await answerLate(page, () => refuse(held[1]!, 'The earlier answer.'))
+    expect({
+      isShown: (await text('The earlier answer.').count()) > 0,
+      isSending: await button.isDisabled(),
+    }).toEqual({ isShown: false, isSending: true })
+    await answerLate(page, () => refuse(held[2]!, 'The last answer.'))
+    await expect(text('The last answer.').count()).resolves.toBe(1)
   })
 
   it('shows no rebuild note on a built-in code theme while the status is not read', async () => {
