@@ -136,7 +136,9 @@ function ThemesContent() {
     reads,
     poll,
     // `useThemeChange` reads the answer itself while it waits.
-    change.kind === 'waiting' || change.kind === 'installing'
+    change.kind === 'waiting' || change.kind === 'installing',
+    data,
+    chosen
   )
 
   if (state.kind === 'loading') {

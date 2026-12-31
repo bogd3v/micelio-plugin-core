@@ -104,5 +104,7 @@ describe('the cards of the installed list', () => {
     expect([0, 179_999, 180_000, 3_600_000].map(nextReadDelay)).toEqual([
       3000, 3000, 30_000, 30_000,
     ])
+    // Waiting for a frontend that gave no status, with no theme pending.
+    expect(nextReadDelay(null)).toBe(30_000)
   })
 })

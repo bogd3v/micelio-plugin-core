@@ -38,9 +38,10 @@ const FIELDS = [
 ]
 
 // The fields of `micelio-site.modules` and `micelio-site.theme`, as v0.6.0's response lists them.
-const PIN = ['themeId', 'themeVersion', 'themeDigest']
 const MODULES = ['newsletter', 'comments', 'accounts', 'drafts', 'fediverse', 'search', 'support']
 const THEME = ['themeId', 'themeVersion', 'themeDigest', 'defaultMode', 'displayFont']
+// The fields of an entry of `theme.installed`, which v0.6.0 does not have.
+const PIN = ['themeId', 'themeVersion', 'themeDigest']
 
 const pick = (source, keys) => Object.fromEntries(keys.map((key) => [key, source?.[key] ?? null]))
 const image = (value) => (value ? pick(value, IMAGE) : null)

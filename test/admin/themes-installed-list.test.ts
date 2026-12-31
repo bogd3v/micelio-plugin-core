@@ -2,7 +2,14 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import type { AddressInfo } from 'node:net'
 import AxeBuilder from '@axe-core/playwright'
 import type { Core, UID } from '@strapi/strapi'
-import { chromium, type Browser, type BrowserContext, type Page } from 'playwright'
+import {
+  chromium,
+  type Browser,
+  type BrowserContext,
+  type Page,
+  type Request,
+  type Route,
+} from 'playwright'
 import { SITE_UID } from '../../server/src/constants/site'
 import { THEME_ACTIVATION_UID } from '../../server/src/constants/themes'
 import type { ThemePin } from '../../server/src/types/themes'
@@ -416,6 +423,251 @@ describe('the installed themes on the Themes page', () => {
     await page.getByRole('tab', { name: /^Available in the registry/ }).click()
     await eventually(() => badgeOf(page, 'sendero 2.1.0').textContent()).toBe('Installing')
     expect(await timeToRead()).toBeLessThanOrEqual(6000)
+  })
+
+  /** A page on the registry tab with sendero installing, its time stopped. */
+  async function openInstalling(): Promise<Page> {
+    await setList([pin('sendero', '2.1.0')])
+    site.themes.behaviour.installs = {
+      'sendero@2.1.0': { state: 'installing', reason: null, retryable: false },
+    }
+    const page = await open((opened) => opened.clock.install())
+    await eventually(() => badgeOf(page, 'sendero 2.1.0').textContent()).toBe('Installing')
+    // The page's time now moves only when the test moves it.
+    await page.clock.pauseAt(Date.now() + 1000)
+    return page
+  }
+
+  /** Moves the page's time and lets what it started reach the test. */
+  async function move(page: Page, milliseconds: number): Promise<void> {
+    await page.clock.runFor(milliseconds)
+    await page.evaluate('document.title')
+  }
+
+  /** The next read of an installing theme, which the frontend does not answer. */
+  async function goDown(page: Page): Promise<void> {
+    site.themes.behaviour.isDown = true
+    const unanswered = nextRead(page)
+    await page.clock.runFor(3000)
+    await unanswered
+    await eventually(() => badgeOf(page, 'sendero 2.1.0').textContent()).toBe('Unknown')
+    await page.evaluate('document.title')
+  }
+
+  it('reads again on its own after the frontend fails to answer once during an install', async () => {
+    const page = await openInstalling()
+    await page.evaluate('window.stayed = true')
+    await goDown(page)
+    Object.assign(site.themes.behaviour, { isDown: false, installs: {} })
+    const reads = readsOf(page)
+    await move(page, 29_000)
+    expect(reads.count).toBe(0)
+    const answered = nextRead(page)
+    await page.clock.runFor(1000)
+    await answered
+    await eventually(() => badgeOf(page, 'sendero 2.1.0').textContent()).toBe('Installed')
+    await expect(page.evaluate('window.stayed')).resolves.toBe(true)
+  })
+
+  it('does not read on its own when it opens with the frontend down', async () => {
+    await setList([pin('sendero', '2.1.0')])
+    site.themes.behaviour.isDown = true
+    const page = await open((opened) => opened.clock.install())
+    await eventually(() => badgeOf(page, 'sendero 2.1.0').textContent()).toBe('Unknown')
+    await page.clock.pauseAt(Date.now() + 1000)
+    const reads = readsOf(page)
+    await move(page, 120_000)
+    expect(reads.count).toBe(0)
+  })
+
+  it('keeps reading every 30 seconds while the frontend is down, and not while the tab is hidden', async () => {
+    const page = await openInstalling()
+    await goDown(page)
+    const reads = readsOf(page)
+    /** Moves the page's time to the next read, due in 30 seconds and not before. */
+    async function readsAfter30Seconds(): Promise<void> {
+      const before = reads.count
+      await move(page, 29_000)
+      expect(reads.count).toBe(before)
+      const answered = nextRead(page)
+      await page.clock.runFor(1000)
+      await answered
+      expect(reads.count).toBe(before + 1)
+      await page.evaluate('document.title')
+    }
+    await readsAfter30Seconds()
+    await readsAfter30Seconds()
+
+    await setHidden(page, true)
+    await move(page, 90_000)
+    expect(reads.count).toBe(2)
+    const returned = nextRead(page)
+    await setHidden(page, false)
+    for (let step = 0; step < 10 && reads.count === 2; step += 1) await page.clock.runFor(100)
+    await returned
+    expect(reads.count).toBe(3)
+
+    // Try again loads the page anew, and the frontend is still down.
+    const retried = nextRead(page)
+    await page.getByRole('button', { name: 'Try again' }).click()
+    await retried
+    await page.getByRole('tab', { name: /^Available in the registry/ }).click()
+    await eventually(() => badgeOf(page, 'sendero 2.1.0').textContent()).toBe('Unknown')
+    await page.evaluate('document.title')
+    await readsAfter30Seconds()
+
+    // The pending theme leaves the list: the page still waits for the frontend.
+    await setList([])
+    await readsAfter30Seconds()
+    await expect(card(page, 'sendero 2.1.0').locator('[data-badge]').count()).resolves.toBe(0)
+    await readsAfter30Seconds()
+  })
+
+  it('does not read on its own on another site, nor back on the first one', async () => {
+    const sites = strapi.documents(SITE_UID)
+    const other = await sites.create({
+      locale: 'en',
+      data: {
+        name: 'Other',
+        slug: 'other',
+        url: site.origin,
+        modules: { support: false },
+      } as never,
+    })
+    try {
+      const page = await openInstalling()
+      site.themes.behaviour.isDown = true
+      for (const slug of ['other', 'default']) {
+        const loaded = page.waitForResponse((response) =>
+          response.url().endsWith(`/micelio/themes?site=${slug}`)
+        )
+        await page.getByLabel('Site', { exact: true }).selectOption(slug)
+        await loaded
+        await page.getByText('The frontend did not answer').waitFor()
+        await page.evaluate('document.title')
+        const reads: string[] = []
+        const count = (request: Request) => {
+          if (request.url().includes('/micelio/themes')) reads.push(request.url())
+        }
+        page.on('request', count)
+        await move(page, 120_000)
+        expect(reads, slug).toEqual([])
+        page.off('request', count)
+      }
+    } finally {
+      await sites.delete({ documentId: other.documentId })
+    }
+  })
+
+  /**
+   * With a theme pending on the default site and the frontend down, chooses another site, whose read
+   * `meet` answers or not, and goes back once `left` says the page is there. Then no read is due.
+   */
+  async function goBackFromAnotherSite(
+    meet: (route: Route) => unknown,
+    left: (page: Page) => Promise<unknown>
+  ): Promise<void> {
+    const sites = strapi.documents(SITE_UID)
+    const other = await sites.create({
+      locale: 'en',
+      data: {
+        name: 'Other',
+        slug: 'other',
+        url: site.origin,
+        modules: { support: false },
+      } as never,
+    })
+    try {
+      const page = await openInstalling()
+      await goDown(page)
+      let asked = 0
+      await page.route('**/micelio/themes?site=other', async (route) => {
+        asked += 1
+        await meet(route)
+      })
+      await page.getByLabel('Site', { exact: true }).selectOption('other')
+      await eventually(() => asked).toBe(1)
+      await left(page)
+      const back = nextRead(page)
+      await page.goBack()
+      await back
+      await page.getByRole('tab', { name: /^Available in the registry/ }).click()
+      await eventually(() => badgeOf(page, 'sendero 2.1.0').textContent()).toBe('Unknown')
+      await page.evaluate('document.title')
+      const reads = readsOf(page)
+      await move(page, 120_000)
+      expect(reads.count).toBe(0)
+    } finally {
+      await sites.delete({ documentId: other.documentId })
+    }
+  }
+
+  it('does not read on its own after going back while another site is still loading', async () => {
+    // The read is never answered.
+    await goBackFromAnotherSite(
+      () => undefined,
+      (page) => page.getByText('Loading the themes.').waitFor()
+    )
+  })
+
+  it('does not read on its own after going back from another site that failed to load', async () => {
+    await goBackFromAnotherSite(
+      (route) => route.abort(),
+      (page) => page.getByText('The themes could not be loaded.').waitFor()
+    )
+  })
+
+  it('does not read on its own when Try again answers with another default site', async () => {
+    const sites = strapi.documents(SITE_UID)
+    const other = await sites.create({
+      locale: 'en',
+      data: {
+        name: 'Other',
+        slug: 'other',
+        url: site.origin,
+        modules: { support: false },
+      } as never,
+    })
+    try {
+      // The address has no `?site=`, so it asks for whichever site is the default.
+      const page = await openInstalling()
+      await goDown(page)
+      await sites.update({ documentId: other.documentId, data: { isDefault: true } as never })
+      const retried = nextRead(page)
+      await page.getByRole('button', { name: 'Try again' }).click()
+      await retried
+      await page.getByText('The frontend did not answer').waitFor()
+      await expect(page.getByLabel('Site', { exact: true }).inputValue()).resolves.toBe('other')
+      await page.evaluate('document.title')
+      const reads = readsOf(page)
+      await move(page, 120_000)
+      expect(reads.count).toBe(0)
+    } finally {
+      await sites.update({ documentId, data: { isDefault: true } as never })
+      await sites.delete({ documentId: other.documentId })
+    }
+  })
+
+  it('stops once the frontend answered and nothing is pending', async () => {
+    const page = await openInstalling()
+    await goDown(page)
+    Object.assign(site.themes.behaviour, { isDown: false, installs: {} })
+    const answered = nextRead(page)
+    await page.clock.runFor(30_000)
+    await answered
+    await eventually(() => badgeOf(page, 'sendero 2.1.0').textContent()).toBe('Installed')
+
+    // Down again: the page learns it from the read after a Remove.
+    site.themes.behaviour.isDown = true
+    const reread = nextRead(page)
+    await page.getByRole('button', { name: 'Remove sendero 2.1.0', exact: true }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Remove', exact: true }).click()
+    await reread
+    await page.getByText('The frontend did not answer').waitFor()
+    await page.evaluate('document.title')
+    const reads = readsOf(page)
+    await move(page, 120_000)
+    expect(reads.count).toBe(0)
   })
 
   it('has no axe violation in any state', async () => {
