@@ -313,9 +313,12 @@ export function isPending(state: ListedState): boolean {
 /**
  * How long the page waits before it reads the answer again, `elapsedMs` after it first saw a pending
  * theme: 3 seconds for 3 minutes, then 30 seconds.
+ *
+ * @param elapsedMs - `null` while no theme is pending and the page waits for a frontend that gave no
+ * status: 30 seconds.
  */
-export function nextReadDelay(elapsedMs: number): number {
-  return elapsedMs < 3 * 60_000 ? 3000 : 30_000
+export function nextReadDelay(elapsedMs: number | null): number {
+  return elapsedMs !== null && elapsedMs < 3 * 60_000 ? 3000 : 30_000
 }
 
 /** The modes of a theme by name, or by id when one has no name, in the theme's order. */

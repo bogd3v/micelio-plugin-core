@@ -243,7 +243,7 @@ never`; a CMS-wide one is a row of its owner site with `scope: cms`), the `pageT
   cards, `components/ThemeCard.tsx`, built by `themeCards` of `utils/themes.ts`; the registry tab also shows the site's
   installed list (#419): `withInstalledList` joins it with the registry cards, `components/ListedTheme.tsx` and
   `InstalledCounter.tsx` show the states, and `useListPolling` of `hooks/useThemes.ts` reads the answer again while one
-  can change; its registry cards install and remove (#292): `themeActions` of `utils/themes.ts` says which buttons a card
+  can change, and after that while the frontend gives no status; its registry cards install and remove (#292): `themeActions` of `utils/themes.ts` says which buttons a card
   has, `components/ThemeListActions.tsx` draws them with the Remove dialog and `hooks/useThemeList.ts` sends `add` and
   `remove`; they also activate, and install and activate (#420): `components/InstallActivateDialog.tsx` asks first, on a
   card and in the preview, and `hooks/useThemeChange.ts` sends `install-and-activate`, reads the list until the theme is

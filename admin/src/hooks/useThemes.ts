@@ -86,20 +86,32 @@ export function useThemes(site: string | null): {
 /**
  * Calls `poll` while a theme of the installed list is pending: every 3 seconds for 3 minutes from
  * when the page first saw one, then every 30 seconds (`nextReadDelay`); the 3 minutes start again
- * once nothing is pending. Nothing is read while the tab is hidden; a return to it reads at once.
+ * once nothing is pending. A page that saw a pending theme of a site and then gets no status from
+ * its frontend reads every 30 seconds until it gets one. Nothing is read while the tab is hidden; a
+ * return to it reads at once.
  *
  * @param reads - The reads answered so far: the next one is timed from the last answer.
  * @param isPaused - Whether something else reads the answer now, as while the page waits for a switch.
+ * @param answer - What the page shows now; `undefined` while it loads or after a failed load, which
+ * forgets nothing.
+ * @param asked - The site the page's address asks for, `null` for the default one: a change of it
+ * forgets the pending theme, whether or not the new site's load ever answers.
  */
 export function useListPolling(
   isPending: boolean,
   reads: number,
   poll: () => void,
-  isPaused: boolean
+  isPaused: boolean,
+  answer: ThemesAnswer | undefined,
+  asked: string | null
 ): void {
   const [isHidden, setIsHidden] = useState(() => document.hidden)
   const sinceRef = useRef<number | null>(null)
   const wasHiddenRef = useRef(false)
+  // The site on which the page saw a pending theme, until an answer says there is nothing to wait for.
+  const pendingSiteRef = useRef<string | null>(null)
+  const site = answer?.site.slug
+  const isUnanswered = answer?.status === null
 
   useEffect(() => {
     const read = () => setIsHidden(document.hidden)
@@ -107,23 +119,36 @@ export function useListPolling(
     return () => document.removeEventListener('visibilitychange', read)
   }, [])
 
+  // Before the effect that reads it: a change of site is a new visit at once.
   useEffect(() => {
-    if (!isPending) {
+    pendingSiteRef.current = null
+  }, [asked])
+
+  useEffect(() => {
+    const isAwaited = isUnanswered && pendingSiteRef.current === site
+    if (isPending) {
+      pendingSiteRef.current = site ?? null
+      sinceRef.current ??= Date.now()
+    } else {
       sinceRef.current = null
-      wasHiddenRef.current = false
-      return undefined
+      // A frontend that answered, or another site.
+      if (site !== undefined && !isAwaited) pendingSiteRef.current = null
+      if (!isAwaited) {
+        wasHiddenRef.current = false
+        return undefined
+      }
     }
-    sinceRef.current ??= Date.now()
     if (isHidden) {
       wasHiddenRef.current = true
       return undefined
     }
     if (isPaused) return undefined
-    const delay = wasHiddenRef.current ? 0 : nextReadDelay(Date.now() - sinceRef.current)
+    const elapsed = sinceRef.current === null ? null : Date.now() - sinceRef.current
+    const delay = wasHiddenRef.current ? 0 : nextReadDelay(elapsed)
     const timer = window.setTimeout(() => {
       wasHiddenRef.current = false
       poll()
     }, delay)
     return () => window.clearTimeout(timer)
-  }, [isPending, reads, isHidden, isPaused, poll])
+  }, [isPending, reads, isHidden, isPaused, poll, site, isUnanswered])
 }
