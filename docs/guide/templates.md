@@ -23,9 +23,10 @@ The dialog asks for:
 - For each block, **Keep as sample text** or **Clear**, and **Fixed**. The block and its options
   are always kept, and so is the **Currency** of a plan. A cleared block keeps its options and
   the number of its items, empty (a table keeps its rows, with an empty cell for each column, a
-  comparison its cells, less the value of those that held a text, and a plan its currency). Images,
-  links and the date of a step are never kept, whatever you choose. **Fixed** is recorded on the
-  template and enforced on the pages made from it (below).
+  comparison its cells, less the value of those that held a text, an entry of a changelog its tags,
+  and a plan its currency). Images, links and the date of a step or of an entry of a changelog are
+  never kept, whatever you choose. **Fixed** is recorded on the template and enforced on the pages
+  made from it (below).
 - **Available to**: this site only, or every site of the CMS.
 
 The checks show beside it, and the server repeats them when you save:

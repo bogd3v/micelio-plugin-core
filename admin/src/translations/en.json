@@ -598,6 +598,8 @@
   "builder.field.columns": "Columns",
   "builder.field.rows": "Rows",
   "builder.field.feature": "Feature",
+  "builder.field.entries": "Entries",
+  "builder.field.version": "Version",
   "builder.field.density": "Density",
   "builder.field.layout": "Layout",
   "builder.field.width": "Width",

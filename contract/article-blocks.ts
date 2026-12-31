@@ -6,6 +6,7 @@ import {
   BLOCK_ID,
   ITSELF,
   SPRITE_ENTRY,
+  changelogEntry,
   comparisonColumn,
   comparisonRow,
   imageCredit,
@@ -51,7 +52,7 @@ const CODE_LANGUAGES = [
   'markdown',
 ] as const
 
-/** The article blocks, in the catalogue's order; `prose`, `code`, `table`, `callout`, `steps`, `tabs`, `toc`, `comparison` are allowed in a page too. */
+/** The article blocks, in the catalogue's order; `prose`, `code`, `table`, `callout`, `steps`, `tabs`, `toc`, `comparison`, `changelog` are allowed in a page too. */
 export const ARTICLE_BLOCKS: readonly Block[] = [
   {
     id: 'prose',
@@ -333,5 +334,34 @@ export const ARTICLE_BLOCKS: readonly Block[] = [
     static:
       'Itself: a `<table>` whose cells are text, with a decorative icon beside yes, no and partial. ' +
       'In `cards` the same table reflows by CSS at phone width. It needs no JavaScript.',
+  },
+  {
+    // Release notes, one entry per version (micelio-cms#450). The entries are stored in the order the
+    // editor wrote them; the renderer shows the newest first, by `date`. The builder's panel has no
+    // input for a date or for a list inside an item, so `date` and `tags` are set in the Content Manager.
+    id: 'changelog',
+    group: 'both',
+    category: 'writing',
+    synonyms: [
+      'release notes',
+      'releases',
+      'versions',
+      "what's new",
+      'notas de versión',
+      'versiones',
+      'novedades',
+      'registro de cambios',
+    ],
+    schema: part('shared.changelog', {
+      blockId: BLOCK_ID,
+      entries: component(changelogEntry, { repeatable: true, required: true, min: 1 }),
+    }),
+    options: { ...presentation('changelog', 'both', 'density', 'width') },
+    // Not measured yet (the renderer is the third pull request of micelio-cms#450): the CSS and JS of
+    // `prose`, whose Markdown the `body` of each entry is. `docs/blocks.md`, "Changelog".
+    cost: { css: 1895, js: 610, island: null },
+    static:
+      'Itself: the entries, newest first, each with its version, its date and its tags as text. It ' +
+      'needs no JavaScript.',
   },
 ]

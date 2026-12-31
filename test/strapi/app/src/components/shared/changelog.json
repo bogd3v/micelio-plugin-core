@@ -1,0 +1,31 @@
+{
+  "collectionName": "components_shared_changelogs",
+  "info": {
+    "displayName": "Changelog",
+    "icon": "clock",
+    "description": "Release notes: one entry per version, with its date and what changed"
+  },
+  "options": {},
+  "attributes": {
+    "blockId": {
+      "type": "string"
+    },
+    "entries": {
+      "type": "component",
+      "repeatable": true,
+      "component": "shared.changelog-entry",
+      "required": true,
+      "min": 1
+    },
+    "density": {
+      "type": "enumeration",
+      "enum": ["comfortable", "compact"],
+      "default": "comfortable"
+    },
+    "width": {
+      "type": "enumeration",
+      "enum": ["prose", "wide", "full"],
+      "default": "prose"
+    }
+  }
+}

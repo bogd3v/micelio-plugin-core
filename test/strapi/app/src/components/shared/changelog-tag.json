@@ -1,0 +1,16 @@
+{
+  "collectionName": "components_shared_changelog_tags",
+  "info": {
+    "displayName": "Changelog tag",
+    "icon": "priceTag",
+    "description": "A kind of change a version brings; add each kind once"
+  },
+  "options": {},
+  "attributes": {
+    "value": {
+      "type": "enumeration",
+      "enum": ["added", "changed", "fixed", "removed", "security"],
+      "required": true
+    }
+  }
+}

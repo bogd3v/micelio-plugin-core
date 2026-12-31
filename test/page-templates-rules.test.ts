@@ -55,6 +55,17 @@ const COMPONENTS: Record<string, Record<string, object>> = {
     cells: { type: 'component', component: 'shared.comparison-cell', repeatable: true },
   },
   'shared.comparison-cell': { value: { type: 'enumeration' }, text: { type: 'string' } },
+  'shared.changelog': {
+    density: { type: 'enumeration' },
+    entries: { type: 'component', component: 'shared.changelog-entry', repeatable: true },
+  },
+  'shared.changelog-entry': {
+    version: { type: 'string' },
+    date: { type: 'date' },
+    body: { type: 'richtext' },
+    tags: { type: 'component', component: 'shared.changelog-tag', repeatable: true },
+  },
+  'shared.changelog-tag': { value: { type: 'enumeration' } },
   'shared.steps': {
     variant: { type: 'enumeration' },
     items: { type: 'component', component: 'shared.step', repeatable: true },
@@ -180,6 +191,20 @@ describe('what a template keeps of a block', () => {
       'sample'
     )
     expect(shapeContent(attributesOf, 'section.feature-grid', once, 'sample')).toEqual(once)
+  })
+
+  it('keeps the tags of a changelog entry, its texts when kept, and never its date', () => {
+    const tags = [{ value: 'added' }, { value: 'fixed' }]
+    const entry = { version: '1.0.0', body: 'It works.', tags }
+    const changelog = { density: 'compact', entries: [{ ...entry, date: '2026-03-02' }] }
+    expect(shapeContent(attributesOf, 'shared.changelog', changelog, 'sample')).toEqual({
+      density: 'compact',
+      entries: [entry],
+    })
+    expect(shapeContent(attributesOf, 'shared.changelog', changelog, 'clear')).toEqual({
+      density: 'compact',
+      entries: [{ tags }],
+    })
   })
 
   it('keeps the texts of a step and never its date', () => {
