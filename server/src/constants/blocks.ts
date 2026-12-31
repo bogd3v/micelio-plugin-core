@@ -40,6 +40,12 @@ export const CALLOUT_HEADING_INVALID = 'calloutHeadingInvalid'
 /** The `code` of the problem detail a save with a heading in the body of a tab of a `tabs` block answers. */
 export const TABS_HEADING_INVALID = 'tabsHeadingInvalid'
 
+/** The `code` of the problem detail a save with a heading in the body of an entry of a `changelog` block answers. */
+export const CHANGELOG_HEADING_INVALID = 'changelogHeadingInvalid'
+
+/** The `code` of the problem detail a save with a tag named twice in one entry of a `changelog` block answers. */
+export const CHANGELOG_TAGS_INVALID = 'changelogTagsInvalid'
+
 /** The `code` of the problem detail a save with a testimonial rating outside 1 to 5 answers. */
 export const TESTIMONIAL_RATING_INVALID = 'testimonialRatingInvalid'
 

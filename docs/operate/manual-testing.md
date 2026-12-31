@@ -691,10 +691,10 @@ stack's `page` is site-scoped and holds every block, so it shows what the page d
      -d "{\"data\":{\"title\":\"$1\",\"slug\":\"$1\",\"sections\":[$2]}}"; }
    ```
 
-2. Open the page. The table lists the 25 blocks of the catalogue, all on, and the line above it
-   reads "0 disabled on default · 25 enabled". `PALETTE` lists 25 ids, `hero` among them.
-3. Switch **Hero** off. The row turns grey and the line reads "1 disabled on default · 24
-   enabled". `PALETTE` lists 24 ids and no `hero`. **Disabled only** leaves that one row.
+2. Open the page. The table lists the 26 blocks of the catalogue, all on, and the line above it
+   reads "0 disabled on default · 26 enabled". `PALETTE` lists 26 ids, `hero` among them.
+3. Switch **Hero** off. The row turns grey and the line reads "1 disabled on default · 25
+   enabled". `PALETTE` lists 25 ids and no `hero`. **Disabled only** leaves that one row.
 4. Try to add the disabled block:
 
    ```bash
@@ -1129,6 +1129,55 @@ stack's `page` is site-scoped and holds every block, so it shows what the page d
    ```
 
 5. In the builder, open "Comparison": the palette lists **Comparison** under the writing blocks, and typing _comparativa_ finds it. Select the block: the panel shows **Variant**, **Width**, the two **Columns** and the two **Rows**; a column shows **Label** and a row **Feature**. Change the feature of a row and save: the Content Manager's form still shows its cells. Add a column, give it a label and save: the builder says why it is refused.
+
+## Try the changelog
+
+`changelog` (`shared.changelog`) is release notes, one entry per version, in a page and in an article ([`docs/blocks.md`](../blocks.md#changelog)). A frontend that does not render it yet leaves it out of the page.
+
+1. Create the first admin and an API token of type **Full access**, as in [Try the block options](#try-the-block-options): `read -rs TOKEN && export TOKEN`, and `ADMIN` as in [Try the block catalogue](#try-the-block-catalogue).
+2. The catalogue lists the block with its options, the fields of an entry and its cost, with no island:
+
+   ```bash
+   curl -s 'localhost:1337/micelio/blocks?site=default' -H "Authorization: Bearer $ADMIN" \
+     | jq -c '.data[] | select(.id == "changelog") | .group, (.options | map_values(.values)), (.schema.properties.entries.items.properties | keys_unsorted), [.cost.css, .cost.js, .cost.island]'
+   # "both"
+   # {"width":["prose","wide","full"],"density":["comfortable","compact"]}
+   # ["itemId","version","date","title","body","tags"]
+   # [1895,610,null]
+   ```
+
+3. A page takes one, and answers its entries in the order they were written, here the oldest first:
+
+   ```bash
+   curl -s -g -X POST 'localhost:1337/api/pages?status=draft&populate[sections][on][shared.changelog][populate][entries][populate]=tags' \
+     -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+     -d '{"data":{"title":"Releases","slug":"releases","sections":[{"__component":"shared.changelog","density":"compact","entries":[{"version":"1.0.0","date":"2026-03-02"},{"version":"1.1.0","date":"2026-05-04","title":"Search","body":"It **finds** pages.","tags":[{"value":"added"},{"value":"fixed"}]}]}]}}' \
+     | jq -c '.data.sections[] | [.density, .width], (.entries[] | [.version, .date, .title, [.tags[].value], (.itemId | type)])'
+   # ["compact","prose"]
+   # ["1.0.0","2026-03-02",null,[],"string"]
+   # ["1.1.0","2026-05-04","Search",["added","fixed"],"string"]
+   ```
+
+4. A heading in the body of an entry and a tag named twice in one entry are refused, and the answer names the entry; so is a value `density` or `width` does not offer. Nothing is created:
+
+   ```bash
+   CHANGELOG() { curl -s -X POST "localhost:1337/api/$1?status=draft" \
+     -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+     -d "{\"data\":{\"title\":\"No\",\"slug\":\"no-changelog\",\"$2\":[{\"__component\":\"shared.changelog\",$3}]}}" \
+     | jq -c '[.status, .code, .item, .option // .detail]'; }
+   CHANGELOG pages sections '"entries":[{"version":"1"},{"version":"2","body":"Text\n\n### Deep"}]'
+   CHANGELOG articles blocks '"entries":[{"version":"1","body":"## Careful"}]'
+   CHANGELOG pages sections '"entries":[{"version":"1","tags":[{"value":"added"},{"value":"fixed"},{"value":"added"}]}]'
+   CHANGELOG pages sections '"density":"dense"'
+   CHANGELOG articles blocks '"width":"narrow"'
+   # [400,"changelogHeadingInvalid",1,"The changelog block at sections.0 has the h3 \"Deep\" on line 3 of the body of item 1; the body of an entry has no headings"]
+   # [400,"changelogHeadingInvalid",0,"The changelog block at blocks.0 has the h2 \"Careful\" on line 1 of the body of item 0; the body of an entry has no headings"]
+   # [400,"changelogTagsInvalid",0,"The changelog block at sections.0 names the tag \"added\" twice in item 0; an entry names each tag once"]
+   # [400,"blockOptionInvalid",null,"density"]
+   # [400,"blockOptionInvalid",null,"width"]
+   ```
+
+5. In the builder, open "Releases": the palette lists **Changelog** under the writing blocks, and typing _novedades_ finds it. Select the block: the panel shows **Density**, **Width** and the two **Entries**; an entry shows **Version**, **Title** and **Body**. Its date and its tags have no input there: change the title of the second entry, save, and the Content Manager's form still shows them. Type `## Careful` in **Body** and save: the builder says why it is refused, and which item to fix, counted from 0.
 
 ## Try the plans of a pricing
 

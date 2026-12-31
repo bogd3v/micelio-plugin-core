@@ -1,0 +1,33 @@
+{
+  "collectionName": "components_shared_changelog_entries",
+  "info": {
+    "displayName": "Changelog entry",
+    "icon": "file",
+    "description": "One version: its number and date, an optional title, its notes in Markdown without headings, and its tags"
+  },
+  "options": {},
+  "attributes": {
+    "itemId": {
+      "type": "string"
+    },
+    "version": {
+      "type": "string",
+      "required": true
+    },
+    "date": {
+      "type": "date",
+      "required": true
+    },
+    "title": {
+      "type": "string"
+    },
+    "body": {
+      "type": "richtext"
+    },
+    "tags": {
+      "type": "component",
+      "repeatable": true,
+      "component": "shared.changelog-tag"
+    }
+  }
+}

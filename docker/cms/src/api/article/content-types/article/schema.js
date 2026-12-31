@@ -57,6 +57,7 @@ module.exports = withSiteScope(
           'shared.tabs',
           'shared.toc',
           'shared.comparison',
+          'shared.changelog',
           // A page section in both zones (micelio-cms#446); `shared.slider` below is no block of the
           // catalogue any more and stays until micelio-cms retires it.
           'section.gallery',

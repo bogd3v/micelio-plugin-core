@@ -598,6 +598,8 @@
   "builder.field.columns": "Columnas",
   "builder.field.rows": "Filas",
   "builder.field.feature": "Característica",
+  "builder.field.entries": "Entradas",
+  "builder.field.version": "Versión",
   "builder.field.density": "Densidad",
   "builder.field.layout": "Disposición",
   "builder.field.width": "Ancho",

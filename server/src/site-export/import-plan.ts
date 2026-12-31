@@ -21,6 +21,11 @@ import { ComparisonCellsError } from '../comparison-cells/error'
 import { findComparisonViolation } from '../comparison-cells/rules'
 import { TabsHeadingError } from '../tabs-headings/error'
 import { findTabsHeadingViolation } from '../tabs-headings/rules'
+import { ChangelogHeadingError, ChangelogTagsError } from '../changelog-entries/error'
+import {
+  findChangelogHeadingViolation,
+  findChangelogTagsViolation,
+} from '../changelog-entries/rules'
 import { TestimonialRatingError } from '../testimonial-rating/error'
 import { findRatingViolation } from '../testimonial-rating/rules'
 import { findAnchorViolation } from '../section-anchor/rules'
@@ -382,6 +387,21 @@ function checkBlockOptions(type: ExportedType, data: Record<string, unknown>, wh
     throw new ExportError(
       'exportDocumentInvalid',
       `${where}: ${new TabsHeadingError(tabsHeading).message}`
+    )
+  }
+  // And the entries of a `changelog`: no heading in a body, and each tag once.
+  const changelogHeading = findChangelogHeadingViolation(zones)
+  if (changelogHeading) {
+    throw new ExportError(
+      'exportDocumentInvalid',
+      `${where}: ${new ChangelogHeadingError(changelogHeading).message}`
+    )
+  }
+  const changelogTags = findChangelogTagsViolation(zones)
+  if (changelogTags) {
+    throw new ExportError(
+      'exportDocumentInvalid',
+      `${where}: ${new ChangelogTagsError(changelogTags).message}`
     )
   }
   // And the rating of a testimonial.

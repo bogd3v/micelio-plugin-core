@@ -17,6 +17,11 @@ import { ComparisonCellsError } from '../comparison-cells/error'
 import { findComparisonViolation } from '../comparison-cells/rules'
 import { TabsHeadingError } from '../tabs-headings/error'
 import { findTabsHeadingViolation } from '../tabs-headings/rules'
+import { ChangelogHeadingError, ChangelogTagsError } from '../changelog-entries/error'
+import {
+  findChangelogHeadingViolation,
+  findChangelogTagsViolation,
+} from '../changelog-entries/rules'
 import { TestimonialRatingError } from '../testimonial-rating/error'
 import { findRatingViolation } from '../testimonial-rating/rules'
 import { findLogoSvgViolation, storedSvgRule } from '../logo-svg/check'
@@ -42,7 +47,8 @@ type Params = Record<string, unknown> & { data?: Record<string, unknown> }
  * `anchor` that is not a kebab-case slug or that two blocks of the page share (`sectionAnchorInvalid`), and a `prose` block whose Markdown body opens below `h2`, has an `h1` or
  * skips a level (`proseHeadingInvalid`), and a `callout` block with a heading in its body
  * (`calloutHeadingInvalid`), and a `tabs` block with one in the body of a tab
- * (`tabsHeadingInvalid`), and a `testimonials` item whose `rating` is not a whole number from 1 to 5
+ * (`tabsHeadingInvalid`), and a `changelog` block with one in the body of an entry
+ * (`changelogHeadingInvalid`) or with a tag named twice in an entry (`changelogTagsInvalid`), and a `testimonials` item whose `rating` is not a whole number from 1 to 5
  * (`testimonialRatingInvalid`), and a `code` block that highlights a line outside its code
  * (`codeHighlightInvalid`), and a `table` row whose number of cells is not the number of its
  * columns (`tableCellsInvalid`), and a `comparison` row that breaks the same rule or has a `text` cell
@@ -51,7 +57,7 @@ type Params = Record<string, unknown> & { data?: Record<string, unknown> }
  * `feature-grid` badge whose image is an SVG that breaks an element rule of ADR-0021, section 4 (`logoSvgInvalid`), the one check that reads a file.
  *
  * @throws {@link BlockOptionError} with the block, the option and the values it allows, or
- * `SceneBackgroundLimitError` {@link SectionAnchorError} {@link ProseHeadingError} {@link CalloutHeadingError} {@link TabsHeadingError} {@link TestimonialRatingError} {@link CodeHighlightError} {@link TableCellsError} {@link ComparisonCellsError} {@link BlockGroupError} or {@link LogoSvgError}.
+ * `SceneBackgroundLimitError` {@link SectionAnchorError} {@link ProseHeadingError} {@link CalloutHeadingError} {@link TabsHeadingError} {@link ChangelogHeadingError} {@link ChangelogTagsError} {@link TestimonialRatingError} {@link CodeHighlightError} {@link TableCellsError} {@link ComparisonCellsError} {@link BlockGroupError} or {@link LogoSvgError}.
  */
 export function blockOptionsDocuments(
   strapi: Core.Strapi
@@ -79,6 +85,10 @@ export function blockOptionsDocuments(
       if (calloutHeading) throw new CalloutHeadingError(calloutHeading)
       const tabsHeading = findTabsHeadingViolation(zones)
       if (tabsHeading) throw new TabsHeadingError(tabsHeading)
+      const changelogHeading = findChangelogHeadingViolation(zones)
+      if (changelogHeading) throw new ChangelogHeadingError(changelogHeading)
+      const changelogTags = findChangelogTagsViolation(zones)
+      if (changelogTags) throw new ChangelogTagsError(changelogTags)
       const rating = findRatingViolation(zones)
       if (rating) throw new TestimonialRatingError(rating)
       const highlight = findHighlightViolation(zones)

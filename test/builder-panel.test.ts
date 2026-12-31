@@ -72,6 +72,13 @@ describe('the fields of the panel', () => {
     expect(es['builder.field.feature']).toBe('Característica')
   })
 
+  it('names the entries of a changelog and their version in both languages', () => {
+    expect(en['builder.field.entries']).toBe('Entries')
+    expect(es['builder.field.entries']).toBe('Entradas')
+    expect(en['builder.field.version']).toBe('Version')
+    expect(es['builder.field.version']).toBe('Versión')
+  })
+
   it('sorts a component into options, text and items, offering only what the host stores', () => {
     const fields = fieldsOf(grid, { columns: ['2', '3', '4'], tone: ['default'] })
     // `6` is not in the contract’s set for this site; `width` is not exposed; `tone` is not in the host.

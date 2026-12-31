@@ -56,6 +56,8 @@ const CATALOGUE: [string, string, string[]][] = [
   ['toc', 'shared.toc', []],
   // micelio-cms#457: options side by side, as a table or as cards at phone width.
   ['comparison', 'shared.comparison', ['table', 'cards']],
+  // micelio-cms#450: release notes, one entry per version.
+  ['changelog', 'shared.changelog', []],
   // ADR-0022, section 1: a reference to a reusable block.
   ['reusable', 'section.reusable', []],
 ]
@@ -81,6 +83,8 @@ const PARTS: Record<string, string[]> = {
   'shared.comparison-column': ['comparison'],
   'shared.comparison-row': ['comparison'],
   'shared.comparison-cell': ['comparison'],
+  'shared.changelog-entry': ['changelog'],
+  'shared.changelog-tag': ['changelog'],
   'shared.image-credit': ['media', 'gallery'],
 }
 
@@ -148,7 +152,7 @@ const STORED_BEFORE: Record<string, StrapiAttributes> = {
 }
 
 describe('the block catalogue', () => {
-  it('has exactly the 25 blocks of the catalogue (ADR-0018, section 6, less `rich-text` and `slider`, and `reusable` of ADR-0022, `code`, `table`, `callout`, `steps`, `tabs`, `toc` and `comparison`), in its order', () => {
+  it('has exactly the 26 blocks of the catalogue (ADR-0018, section 6, less `rich-text` and `slider`, and `reusable` of ADR-0022, `code`, `table`, `callout`, `steps`, `tabs`, `toc`, `comparison` and `changelog`), in its order', () => {
     expect(BLOCKS.map((block) => [block.id, block.schema.component])).toEqual(
       CATALOGUE.map(([id, component]) => [id, component])
     )
@@ -242,11 +246,11 @@ describe('the block catalogue', () => {
 
   // `section.rich-text` and `shared.slider` are left out with their blocks; they stay components of the
   // host until they are retired.
-  it('accounts for the 53 components of the fixture', () => {
+  it('accounts for the 56 components of the fixture', () => {
     const described = new Set(
       BLOCKS.flatMap((block) => Object.keys(strapiComponents(block).components))
     )
-    expect(Object.keys(components)).toHaveLength(53)
+    expect(Object.keys(components)).toHaveLength(56)
     expect(
       Object.keys(components)
         .filter((uid) => !described.has(uid))
@@ -998,6 +1002,40 @@ describe('the comparison block', () => {
       { rows: [{ ...row, cells: [] }] },
     ]) {
       expect(accepts({ value: 'yes' }, content), JSON.stringify(content)).toBe(false)
+    }
+  })
+})
+
+// micelio-cms#450: release notes, one entry per version.
+describe('the changelog block', () => {
+  const changelog = () => blockOf('changelog')
+  const accepts = (entry: Record<string, unknown>) =>
+    blockContentSchema(changelog()).safeParse({ entries: [entry] }).success
+
+  it('is allowed in both zones and offers density and width, with no variant and no island', () => {
+    expect(changelog().group).toBe('both')
+    expect(optionsOf(changelog())).toEqual([
+      ['width', { values: ['prose', 'wide', 'full'], default: 'prose' }],
+      ['density', { values: ['comfortable', 'compact'], default: 'comfortable' }],
+    ])
+    expect(changelog().cost.island).toBeNull()
+  })
+
+  it('asks for an entry with its version and its day, and takes only the five tags', () => {
+    const entry = { version: '1.0.0', date: '2026-03-02' }
+    expect(accepts(entry)).toBe(true)
+    expect(accepts({ ...entry, title: null, body: null, tags: [] })).toBe(true)
+    const tags = ['added', 'changed', 'fixed', 'removed', 'security'].map((value) => ({ value }))
+    expect(accepts({ ...entry, title: 'First', body: 'It **works**.', tags })).toBe(true)
+    expect(blockContentSchema(changelog()).safeParse({ entries: [] }).success).toBe(false)
+    for (const fields of [
+      { version: null },
+      { date: null },
+      { date: 'last May' },
+      { tags: [{ value: 'deprecated' }] },
+      { tags: [{}] },
+    ]) {
+      expect(accepts({ ...entry, ...fields }), JSON.stringify(fields)).toBe(false)
     }
   })
 })

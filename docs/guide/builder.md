@@ -63,6 +63,8 @@ The address is `/admin/plugins/micelio/builder/<content type>/<documentId>`.
   Manager's form, where each row takes one cell per column, and edit its names here. A row added in
   the builder has no cells, so the page is not saved while it is there, and the server refuses a
   column added or removed while the rows keep their cells.
+  Nor for the date and the tags of an entry of a Changelog. An entry added in the builder is saved
+  without them, and the page is not published until the entry has its date.
   A related entry (the category and the tag of a Post list) is chosen in a select of the entries
   of the page's site in the page's language, each with its state when its type has one
   (_draft_, _published_, _modified_), and **None** to clear it.

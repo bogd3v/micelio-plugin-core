@@ -3045,6 +3045,106 @@
       "required": ["columns", "rows", "variant"],
       "x-strapi": { "type": "component", "component": "shared.comparison", "repeatable": false }
     },
+    "changelog": {
+      "type": "object",
+      "properties": {
+        "blockId": {
+          "anyOf": [{ "type": "string", "x-strapi": { "type": "string" } }, { "type": "null" }]
+        },
+        "entries": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "itemId": {
+                "anyOf": [
+                  { "type": "string", "x-strapi": { "type": "string" } },
+                  { "type": "null" }
+                ]
+              },
+              "version": { "type": "string", "x-strapi": { "type": "string" } },
+              "date": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                "x-strapi": { "type": "date" }
+              },
+              "title": {
+                "anyOf": [
+                  { "type": "string", "x-strapi": { "type": "string" } },
+                  { "type": "null" }
+                ]
+              },
+              "body": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "x-strapi": { "type": "richtext" },
+                    "contentMediaType": "text/markdown"
+                  },
+                  { "type": "null" }
+                ]
+              },
+              "tags": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "value": {
+                          "type": "string",
+                          "enum": ["added", "changed", "fixed", "removed", "security"],
+                          "x-strapi": { "type": "enumeration" }
+                        }
+                      },
+                      "required": ["value"]
+                    },
+                    "x-strapi": {
+                      "type": "component",
+                      "component": "shared.changelog-tag",
+                      "repeatable": true
+                    }
+                  },
+                  { "type": "null" }
+                ]
+              }
+            },
+            "required": ["version", "date"]
+          },
+          "x-strapi": {
+            "type": "component",
+            "component": "shared.changelog-entry",
+            "repeatable": true
+          }
+        },
+        "width": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": ["prose", "wide", "full"],
+              "x-strapi": { "type": "enumeration" },
+              "default": "prose"
+            },
+            { "type": "null" }
+          ]
+        },
+        "density": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": ["comfortable", "compact"],
+              "x-strapi": { "type": "enumeration" },
+              "default": "comfortable"
+            },
+            { "type": "null" }
+          ]
+        }
+      },
+      "required": ["entries"],
+      "x-strapi": { "type": "component", "component": "shared.changelog", "repeatable": false }
+    },
     "reusable": {
       "type": "object",
       "properties": {

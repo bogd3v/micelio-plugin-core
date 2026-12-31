@@ -274,3 +274,23 @@ export const comparisonRow = part('shared.comparison-row', {
   feature: string({ required: true }),
   cells: component(comparisonCell, { repeatable: true, required: true, min: 1 }),
 })
+/**
+ * One kind of change a version brings, shown as text. It has no `itemId`: `micelio-cms` stores none.
+ * At save the same tag twice in one entry is refused (`changelogTagsInvalid`).
+ */
+const changelogTag = part('shared.changelog-tag', {
+  value: enumeration(['added', 'changed', 'fixed', 'removed', 'security'], { required: true }),
+})
+/**
+ * One version of a `changelog` (micelio-cms#450): its number, a text, its day, and optionally a
+ * title, its notes in Markdown and its tags. At save a heading in `body` is refused
+ * (`changelogHeadingInvalid`).
+ */
+export const changelogEntry = part('shared.changelog-entry', {
+  itemId: ITEM_ID,
+  version: string({ required: true }),
+  date: date({ required: true }),
+  title: string(),
+  body: richtext(),
+  tags: component(changelogTag, { repeatable: true }),
+})
